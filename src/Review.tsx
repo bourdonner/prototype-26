@@ -11,6 +11,10 @@ const toFix = (a: Answer, by: Device, at: number): Fix => {
 const SHORT: Record<Key, string> = { timer: 'Running timer', overlap: 'Overlapping entries', gap: 'Empty time' }
 export const ENTRIES: Record<Key, string[]> = { timer: ['timer'], overlap: ['a', 'b'], gap: ['gap'] }
 
+const Effect = ({ day, from, to }: { day: string; from: number; to: number }) => (
+  <p className="effect">{day} {dur(from) === dur(to) ? <b className="same">{dur(to)}, no change</b> : <><span>{dur(from)}</span><IconArrowRight size={16} aria-label="becomes" /><b>{dur(to)}</b></>}</p>
+)
+
 /** Everything one device needs to show and fix yesterday. Both devices use this same hook. */
 export function useReview(state: State, dispatch: (a: Action) => void, now: number, device: Device) {
   const [editing, setEditing] = useState<Key | null>(null)
@@ -41,6 +45,7 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
     state, dispatch, device, at, linked, record, conflicts, disputed, open, active, asking, current, day, list, editing, root, go, act, setDraft,
     running: !disputed.includes('timer') && (!record.timer || record.timer.end === 'running'),
     left: open.length + disputed.length, saved: total(entries(record, now, disputed)), next: total(list),
+    savedToday: total(entries(record, now, disputed), 'today'), nextToday: total(list, 'today'),
     reset: () => { setEditing(null); setDraft(null) },
     answer: (a: Answer) => act({ type: 'fix', key: a.key, fix: toFix(a, device, at) }),
   }
@@ -57,7 +62,7 @@ export function Review({ r, onPreview, before, children }: { before?: React.Reac
         <div className="receipt">
           <h2 tabIndex={-1} data-question>{r.running ? 'Yesterday is checked' : 'Yesterday is fixed'}</h2>
           <div className="big">{dur(saved)}<span>{money(saved)} for {CLIENT}</span></div>
-          {r.running && <p className="q-body">Your call timer is still running, so this total keeps growing.</p>}
+          {r.savedToday > 0 && <p className="q-body">The call went past midnight, so {dur(r.savedToday)} of it belongs to today{r.running ? ', and the timer is still running' : ''}.</p>}
           <p className={phoneOn ? 'sync' : 'sync wait'}>
             {phoneOn ? <IconCloudCheck size={18} aria-hidden="true" /> : <IconCloudOff size={18} aria-hidden="true" />}
             {phoneOn ? `Your ${other} shows the same record.` : device === 'laptop' ? 'Your phone is offline. It will update when it reconnects.' : 'You’re offline. Your laptop will get this when you reconnect.'}
@@ -69,8 +74,8 @@ export function Review({ r, onPreview, before, children }: { before?: React.Reac
       {asking === 'question' && (
         <div>
           {!r.editing && <p className="step">{KEYS.length - r.open.length + 1} of {KEYS.length}</p>}
-          <Question key={active + (r.editing ? '-edit' : '')} k={active!} device={device} onDraft={r.setDraft} onAnswer={r.answer} onCancel={r.editing ? () => r.go(null) : undefined}
-            effect={r.current && <p className="effect" role="status">Yesterday <span>{dur(saved)}</span><IconArrowRight size={16} aria-label="becomes" /><b>{dur(r.next)}</b></p>} />
+          <Question key={active + (r.editing ? '-edit' : '')} k={active!} now={r.at} device={device} onDraft={r.setDraft} onAnswer={r.answer} onCancel={r.editing ? () => r.go(null) : undefined}
+            effect={r.current && <div className="effects" role="status"><Effect day="Yesterday" from={saved} to={r.next} />{r.savedToday + r.nextToday > 0 && <Effect day="Today" from={r.savedToday} to={r.nextToday} />}</div>} />
         </div>
       )}
       {children}

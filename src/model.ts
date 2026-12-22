@@ -43,7 +43,9 @@ export const TIMER_START = h(16, 30)
 export const PLANNED_END = h(17)
 export const OVERLAP = { from: h(13, 50), to: h(14, 10) }
 export const GAP = { from: h(14, 30), to: h(16, 30) }
-export const KEYS: Key[] = ['timer', 'overlap', 'gap']
+export const MIDNIGHT = h(24)
+/** Newest first: the freshest memory helps with the older ones. */
+export const KEYS: Key[] = ['timer', 'gap', 'overlap']
 const EMPTY: Day = { timer: null, overlap: null, gap: null }
 
 export const initial = (): State => ({
@@ -63,8 +65,10 @@ export function entries(day: Day, now: number, disputed: Key[] = []): Entry[] {
   else if (day.timer.end !== null) list.push({ id: 'timer', start: TIMER_START, end: day.timer.end, label: 'Client call', source: 'phone' })
   return list
 }
-/** Adds entries up the way the record would be billed. A disputed entry never counts. */
-export const total = (list: Entry[]) => list.filter((e) => !e.disputed).reduce((sum, e) => sum + e.end - e.start, 0)
+/** An entry can cross midnight. It stays one entry, but each day only gets its own hours. */
+export const split = (e: { start: number; end: number }) => ({ yesterday: Math.min(e.end, MIDNIGHT) - e.start, today: Math.max(0, e.end - MIDNIGHT) })
+/** Adds one day up the way it would be billed. A disputed entry never counts. */
+export const total = (list: Entry[], day: 'yesterday' | 'today' = 'yesterday') => list.filter((e) => !e.disputed).reduce((sum, e) => sum + split(e)[day], 0)
 export const openKeys = (day: Day) => KEYS.filter((k) => !day[k])
 export const conflictKeys = (c: Conflicts) => KEYS.filter((k) => c[k])
 export const settled = (s: State) => !conflictKeys(s.conflicts).length && openKeys(s.cloud).length === 0
@@ -73,6 +77,8 @@ export function clock(min: number) {
   const m = ((Math.floor(min) % 1440) + 1440) % 1440
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 }
+/** Same as clock, but says so when the time is after midnight. */
+export const when = (min: number) => clock(min) + (min >= MIDNIGHT ? ' today' : '')
 export function dur(min: number) {
   const m = Math.floor(min), hours = Math.floor(m / 60), rest = m % 60
   return hours && rest ? `${hours}h ${rest}m` : hours ? `${hours}h` : `${rest}m`
@@ -80,7 +86,7 @@ export function dur(min: number) {
 export const money = (min: number) => `$${((Math.floor(min) * RATE) / 60).toFixed(0).replace(/\B(?=(\d{3})+$)/g, ',')}`
 export const deviceName = (d: Device) => (d === 'phone' ? 'phone' : 'laptop')
 
-/** Reads "16:50", "1650", "4:50 pm" or "5". Afternoon is assumed only when the morning reading cannot fit. */
+/** Reads "16:50", "1650", "4:50 pm" or "5", and picks the first reading that fits the range. "01:00" can be after midnight. */
 export function parseTime(text: string, min: number, max: number): number | null {
   const m = text.trim().toLowerCase().match(/^(\d{1,2})(?:[:.h]?(\d{2}))?\s*(am|pm|a|p)?$/)
   if (!m) return null
@@ -89,7 +95,7 @@ export function parseTime(text: string, min: number, max: number): number | null
   if (hours > 23 || minutes > 59 || (m[3] && (hours < 1 || hours > 12))) return null
   if (m[3]) hours = (hours % 12) + (m[3][0] === 'p' ? 12 : 0)
   const value = h(hours, minutes)
-  const options = !m[3] && hours < 12 ? [value, value + 720] : [value]
+  const options = !m[3] && hours < 12 && m[1][0] !== '0' ? [value, value + 720, value + 1440] : [value, value + 1440]
   return options.find((v) => v >= min && v <= max) ?? null
 }
 
@@ -97,7 +103,7 @@ export function describe(key: Key, day: Day): { before: string; after: string } 
   if (key === 'timer') {
     const before = 'Timer still running since 16:30'
     if (!day.timer) return { before, after: 'Not fixed yet' }
-    return { before, after: day.timer.end === 'running' ? 'Kept as it is, still running' : day.timer.end === null ? 'Entry removed' : `Ended at ${clock(day.timer.end)}, ${dur(day.timer.end - TIMER_START)}` }
+    return { before, after: day.timer.end === 'running' ? 'Kept as it is, still running' : day.timer.end === null ? 'Entry removed' : `Ended at ${when(day.timer.end)}, ${dur(day.timer.end - TIMER_START)}` }
   }
   if (key === 'overlap') return { before: '20 minutes counted twice', after: day.overlap ? `Switched tasks at ${clock(day.overlap.switchAt)}` : 'Not fixed yet' }
   const before = 'Nothing from 14:30 to 16:30'
@@ -107,7 +113,7 @@ export function describe(key: Key, day: Day): { before: string; after: string } 
 }
 
 const eventText = (key: Key, fix: Fix) => {
-  if (key === 'timer') { const { end } = fix as TimerFix; return end === 'running' ? 'Kept the timer running' : end === null ? 'Removed the call entry' : `Ended the timer at ${clock(end)}` }
+  if (key === 'timer') { const { end } = fix as TimerFix; return end === 'running' ? 'Kept the timer running' : end === null ? 'Removed the call entry' : `Ended the timer at ${when(end)}` }
   return describe(key, { ...EMPTY, [key]: fix }).after
 }
 const union = (a: Key[], b: Key[]) => KEYS.filter((k) => a.includes(k) || b.includes(k))

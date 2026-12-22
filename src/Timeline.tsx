@@ -1,47 +1,83 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconDeviceLaptop, IconDeviceMobile, IconPencil } from '@tabler/icons-react'
-import { clock, dur, PLAN, type Entry } from './model'
+import { clock, dur, MIDNIGHT, PLAN, split, when, type Entry } from './model'
 
-/** Everything that is not being asked about steps back, but stays readable. */
 const START = 12 * 60 + 45
-const PX = 2.1
+/** Pixels per minute. Short entries need the close view, a timer that ran all night needs the far one. */
+const CLOSE = 2.1, CLOSEST = 2.6
+type Range = [from: number, to: number]
+type Props = {
+  entries: Entry[]; preview: string[]; disputedText?: Record<string, string>; now: number
+  focus?: { from: number; to: number; text: string } | null
+  /** What the question is about. Everything else steps back, but stays readable. */
+  active: string[] | null
+  /** The stretch to keep in the middle. Null shows everything. */
+  center: Range | null
+  /** Time the timer covered that the current answer leaves out. */
+  dropped: Range | null
+}
 
-export function Timeline({ entries, preview, disputedText, focus, active }: { active: string[] | null; entries: Entry[]; preview: string[]; disputedText?: Record<string, string>; focus?: { from: number; to: number; text: string } | null }) {
-  const last = Math.max(17 * 60 + 45, ...entries.filter((e) => !e.running).map((e) => e.end + 20))
-  const y = (min: number) => (min - START) * PX
-  const hours = Array.from({ length: Math.floor(last / 60) - 12 }, (_, i) => (13 + i) * 60)
+export function Timeline({ entries, preview, disputedText, focus, active, center, dropped, now }: Props) {
+  const box = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState(0)
+  useLayoutEffect(() => {
+    const el = box.current!, read = () => setRoom(el.clientHeight)
+    read()
+    const o = new ResizeObserver(read); o.observe(el)
+    return () => o.disconnect()
+  }, [])
+  const night = !!dropped || entries.some((e) => e.running)
+  const last = night ? now + 30 : Math.max(17 * 60 + 45, ...entries.map((e) => e.end + 20))
+  const fit = room / (last - START)
+  const px = !center ? Math.min(CLOSEST, fit) : center[1] - center[0] > 300 ? (room * 0.9) / (center[1] - center[0]) : Math.max(CLOSE, Math.min(CLOSEST, fit))
+  const y = (min: number) => (min - START) * px
+  const scale = Math.round(px * 50), seen = useRef(false), key = center ? center[0] : 0
+  useEffect(() => {
+    if (!room) return
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    box.current!.scrollTo({ top: center ? y((center[0] + center[1]) / 2) - room / 2 : 0, behavior: seen.current && !calm ? 'smooth' : 'instant' })
+    seen.current = true
+    // The clock ticks every second. Only a new question or a new zoom may move the page under the reader.
+  }, [key, scale, room])
+  const hours = Array.from({ length: Math.floor(last / 60) - 12 }, (_, i) => (13 + i) * 60).filter((t) => !night || Math.abs(t - now) * px > 18)
   const [a, b] = [entries.find((e) => e.id === 'a')!, entries.find((e) => e.id === 'b')!]
   const tone = (id: string) => (!active ? '' : active.includes(id) ? ' now' : ' away')
   const lanes = a.end > b.start
   return (
     <div className="tl">
       <div className="tl-head" aria-hidden="true"><span /><span>Planned</span><span>Recorded</span></div>
-      <div className="tl-body" style={{ height: y(last) }}>
-        <div className="tl-hours" aria-hidden="true">{hours.map((t) => <span key={t} style={{ top: y(t) }}>{clock(t)}</span>)}</div>
-        <ul className="tl-col" aria-label="Planned">
-          {PLAN.map((p) => (
-            <li key={p.id} className={`block plan${tone(p.id)}`} style={{ top: y(p.start) + 1, height: (p.end - p.start) * PX - 2 }}>
-              <strong>{p.label}</strong><span>{clock(p.start)} to {clock(p.end)}</span>
-            </li>
-          ))}
-        </ul>
-        <ul className="tl-col" aria-label="Recorded">
-          {focus && <li className={`hole${focus.text === 'Nothing recorded' ? '' : ' answered'}${tone('gap')}`} style={{ top: y(focus.from) + 1, height: (focus.to - focus.from) * PX - 2 }}>{focus.text}</li>}
-          {entries.map((e) => {
-            const end = e.running ? last : e.end
-            const lane = lanes && (e.id === 'a' || e.id === 'b') ? e.id : ''
-            const Icon = e.source === 'phone' ? IconDeviceMobile : e.source === 'added' ? IconPencil : IconDeviceLaptop
-            const where = e.source === 'phone' ? 'Tracked on phone' : e.source === 'added' ? 'Added this morning' : 'Tracked on laptop'
-            const height = (end - e.start) * PX - 2
-            return (
-              <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 44 && 'short'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + 1, height }}>
-                <strong>{e.label}</strong>
-                <span>{e.running ? `16:30, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${clock(e.end)}`}{!e.disputed && !lane && <> · {dur(e.end - e.start)}</>}</span>
-                {height > 62 && !lane && <span className="src"><Icon size={14} aria-hidden="true" />{where}</span>}
+      <div className="tl-scroll" ref={box} tabIndex={0} role="group" aria-label="Timeline">
+        {room > 0 && <div className="tl-body" style={{ height: y(last) }}>
+          <div className="tl-hours" aria-hidden="true">{hours.map((t) => <span key={t} style={{ top: y(t) }}>{clock(t)}</span>)}{night && <span className="tl-now" style={{ top: y(now) }}>{clock(now)}</span>}</div>
+          <ul className="tl-col" aria-label="Planned">
+            {PLAN.map((p) => (
+              <li key={p.id} className={`block plan${tone(p.id)}${(p.end - p.start) * px < 58 ? ' short' : ''}`} style={{ top: y(p.start) + 1, height: (p.end - p.start) * px - 2 }}>
+                <strong>{p.label}</strong><span>{clock(p.start)} to {clock(p.end)}</span>
               </li>
-            )
-          })}
-          {lanes && <li className={`twice${tone('a')}`} style={{ top: y(b.start), height: (a.end - b.start) * PX }}><span>{dur(a.end - b.start)} counted twice</span></li>}
-        </ul>
+            ))}
+          </ul>
+          <ul className="tl-col" aria-label="Recorded">
+            {focus && <li className={`hole${focus.text === 'Nothing recorded' ? '' : ' answered'}${tone('gap')}`} style={{ top: y(focus.from) + 1, height: (focus.to - focus.from) * px - 2 }}>{focus.text}</li>}
+            {entries.map((e) => {
+              const lane = lanes && (e.id === 'a' || e.id === 'b') ? e.id : ''
+              const Icon = e.source === 'phone' ? IconDeviceMobile : e.source === 'added' ? IconPencil : IconDeviceLaptop
+              const where = e.source === 'phone' ? 'Tracked on phone' : e.source === 'added' ? 'Added this morning' : 'Tracked on laptop'
+              const height = Math.max(20, (e.end - e.start) * px - 2)
+              const parts = split(e)
+              return (
+                <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 58 && 'short'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + 1, height }}>
+                  <strong>{e.label}</strong>
+                  <span>{e.running ? `16:30, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${when(e.end)}`}{!e.disputed && !lane && <> · {dur(e.end - e.start)}</>}</span>
+                  {height > 80 && !lane && <span className="src"><Icon size={14} aria-hidden="true" />{where}</span>}
+                  {parts.today * px > 30 && !e.disputed && <span className="parts" style={{ top: (MIDNIGHT - e.start) * px }}><b>{dur(parts.yesterday)} yesterday</b><b>{dur(parts.today)} today</b></span>}
+                </li>
+              )
+            })}
+            {dropped && dropped[1] > dropped[0] && <li className="dropped" style={{ top: y(dropped[0]) + 3, height: (dropped[1] - dropped[0]) * px - 4 }}>{dur(dropped[1] - dropped[0])} not counted</li>}
+            {lanes && <li className={`twice${tone('a')}`} style={{ top: y(b.start), height: (a.end - b.start) * px }}><span>{dur(a.end - b.start)} counted twice</span></li>}
+          </ul>
+          {last > MIDNIGHT && <div className="midnight" style={{ top: y(MIDNIGHT) }}><span>Yesterday, Dec 22</span><span>Today, Dec 23</span></div>}
+        </div>}
       </div>
     </div>
   )

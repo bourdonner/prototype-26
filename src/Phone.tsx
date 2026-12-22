@@ -3,7 +3,14 @@ import { ActionIcon, Button } from '@mantine/core'
 import { IconAntennaBars5, IconAntennaBarsOff, IconChevronLeft, IconCloudCheck, IconCloudOff, IconPlayerStopFilled } from '@tabler/icons-react'
 import { NoticeCard } from './Notice'
 import { ENTRIES, Review, type ReviewState } from './Review'
-import { clock, dur, GAP, TIMER_START, type Entry } from './model'
+import { clock, dur, GAP, split, TIMER_START, when, type Entry } from './model'
+
+/** A bar for an entry that crossed midnight, cut where the day changes. */
+function Days({ entry }: { entry: Entry }) {
+  const { yesterday, today } = split(entry)
+  if (!today) return null
+  return <div className="days"><div style={{ flexGrow: yesterday }}><i />{dur(yesterday)} yesterday</div><div style={{ flexGrow: today }}><i />{dur(today)} today</div></div>
+}
 
 /** The day as a list. While a question is open, the entries it is about stand out and the rest step back. */
 function DayList({ r, part }: { r: ReviewState; part?: 'now' | 'away' }) {
@@ -13,6 +20,7 @@ function DayList({ r, part }: { r: ReviewState; part?: 'now' | 'away' }) {
   const idOf = (e: Entry | 'hole') => (e === 'hole' ? 'gap' : e.id)
   const shown = part && focus ? rows.filter((e) => focus.includes(idOf(e)) === (part === 'now')) : part === 'now' ? [] : rows
   if (!shown.length) return null
+  shown.reverse()
   const hole = r.day.gap?.kind === 'off' ? 'Not working' : r.day.gap?.kind === 'unsure' ? 'Left out, not sure' : 'Nothing recorded'
   return (
     <ul className="ph-list" aria-label={part === 'now' ? 'About this' : 'Entries'}>
@@ -21,7 +29,7 @@ function DayList({ r, part }: { r: ReviewState; part?: 'now' | 'away' }) {
         const cls = [focus && (focus.includes(id) ? 'now' : 'away'), e !== 'hole' && (e.running || e.disputed) && 'warn', e === 'hole' && !r.day.gap && 'warn'].filter(Boolean).join(' ')
         return e === 'hole'
           ? <li key="hole" className={cls}><span><b>{hole}</b><small>{clock(GAP.from)} to {clock(GAP.to)}</small></span><span>{r.day.gap ? '0m' : '?'}</span></li>
-          : <li key={id} className={cls}><span><b>{e.label}</b><small>{e.disputed ? 'Not counted until you choose' : e.running ? '16:30, still running' : `${clock(e.start)} to ${clock(e.end)}`}</small></span><span>{e.disputed ? '?' : dur(e.end - e.start)}</span></li>
+          : <li key={id} className={cls}><span><b>{e.label}</b><small>{e.disputed ? 'Not counted until you choose' : e.running ? '16:30, still running' : `${clock(e.start)} to ${when(e.end)}`}</small></span><span>{e.disputed ? '?' : dur(e.end - e.start)}</span>{!e.disputed && <Days entry={e} />}</li>
       })}
     </ul>
   )

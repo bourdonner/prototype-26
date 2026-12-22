@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Group, Radio, Stack, TextInput } from '@mantine/core'
-import { clock, dur, GAP, OVERLAP, parseTime, PLANNED_END, TIMER_START, type Conflicts, type Device, type Fix, type Key } from './model'
+import { clock, dur, when, GAP, OVERLAP, parseTime, PLANNED_END, TIMER_START, type Conflicts, type Device, type Fix, type Key } from './model'
 
 type Option = { value: string; title: string; hint?: string; side?: string }
 export type Answer = { key: 'timer'; end: number | null | 'running' } | { key: 'overlap'; switchAt: number } | { key: 'gap'; kind: 'worked'; from: number; to: number; note: string } | { key: 'gap'; kind: 'off' | 'unsure' }
-const LATEST = 23 * 60 + 59
 
 const COPY: Record<Key, { title: string; body: string; options: Option[] }> = {
   timer: {
     title: 'When did this timer end?',
-    body: 'It started on your phone at 16:30 and never stopped.',
+    body: 'It started on your phone at 16:30, ran past midnight and is still going.',
     options: [
       { value: 'plan', title: '17:00', hint: 'When your planned block ended', side: '30m' },
       { value: 'other', title: 'Another time' },
@@ -59,17 +58,17 @@ function Choices({ options, value, onChange, label, name, extra }: { options: Op
 
 function TimeField({ label, value, onChange, min, max, error, base, auto }: { label: string; value: string; onChange: (v: string) => void; min: number; max: number; error?: boolean; base?: number; auto?: boolean }) {
   const read = parseTime(value, min, max)
-  const range = max === LATEST ? `after ${clock(min - 1)}` : `from ${clock(min)} to ${clock(max)}`
+  const range = base ? `between ${clock(min - 1)} and now` : `from ${clock(min)} to ${clock(max)}`
   return (
     <TextInput className="time" label={label} placeholder={clock(min)} value={value} data-autofocus={auto || undefined} autoFocus={auto} autoComplete="off"
       onChange={(e) => onChange(e.currentTarget.value)}
-      description={read !== null ? `We read this as ${clock(read)}${base ? `, ${dur(read - base)}` : ''}` : `Enter a time ${range}`}
+      description={read !== null ? `We read this as ${when(read)}${base ? `, ${dur(read - base)}` : ''}` : `Enter a time ${range}`}
       error={error && read === null ? `That time doesn’t fit. Try one ${range}.` : undefined} />
   )
 }
 
 /** One question. Nothing is preselected: a suggestion is never saved unless the person picks it. */
-export function Question({ k, onDraft, onAnswer, effect, onCancel, device }: { k: Key; onDraft?: (a: Answer | null) => void; onAnswer: (a: Answer) => void; effect?: React.ReactNode; onCancel?: () => void; device: Device }) {
+export function Question({ k, onDraft, onAnswer, effect, onCancel, device, now }: { now: number; k: Key; onDraft?: (a: Answer | null) => void; onAnswer: (a: Answer) => void; effect?: React.ReactNode; onCancel?: () => void; device: Device }) {
   const { title, body, options } = COPY[k]
   const [value, setValue] = useState('')
   const [time, setTime] = useState('')
@@ -79,7 +78,7 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, device }: { k
 
   const answer = ((): Answer | null => {
     if (k === 'timer') {
-      const end = value === 'plan' ? PLANNED_END : value === 'other' ? parseTime(time, TIMER_START + 1, LATEST) : null
+      const end = value === 'plan' ? PLANNED_END : value === 'other' ? parseTime(time, TIMER_START + 1, now) : null
       return value === 'keep' ? { key: 'timer', end: 'running' } : value === 'remove' ? { key: 'timer', end: null } : end === null ? null : { key: 'timer', end }
     }
     if (k === 'overlap') {
@@ -97,7 +96,7 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, device }: { k
   useEffect(() => { draft.current = onDraft })
   useEffect(() => { draft.current?.(JSON.parse(sig)) }, [sig])
 
-  const cta = !answer ? 'Save' : answer.key === 'timer' ? (answer.end === 'running' ? 'Keep it running' : answer.end === null ? 'Remove entry' : `End timer at ${clock(answer.end)}`)
+  const cta = !answer ? 'Save' : answer.key === 'timer' ? (answer.end === 'running' ? 'Keep it running' : answer.end === null ? 'Remove entry' : `End timer at ${when(answer.end)}`)
     : answer.key === 'overlap' ? `Switch at ${clock(answer.switchAt)}` : answer.kind === 'worked' ? `Add ${dur(answer.to - answer.from)}` : answer.kind === 'off' ? 'Keep it empty' : 'Leave it out'
 
   return (
@@ -107,7 +106,7 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, device }: { k
       <Choices options={options} value={value} name={`${k}-${device}`} label={title}
         onChange={(v) => { setValue(v); setTried(false); setTime(''); setTo('') }}
         extra={(v) => (
-          v === 'other' ? <TimeField auto label={k === 'timer' ? 'Ended at' : 'Switched at'} value={time} onChange={setTime} error={tried} min={k === 'timer' ? TIMER_START + 1 : OVERLAP.from} max={k === 'timer' ? LATEST : OVERLAP.to} base={k === 'timer' ? TIMER_START : undefined} />
+          v === 'other' ? <TimeField auto label={k === 'timer' ? 'Ended at' : 'Switched at'} value={time} onChange={setTime} error={tried} min={k === 'timer' ? TIMER_START + 1 : OVERLAP.from} max={k === 'timer' ? now : OVERLAP.to} base={k === 'timer' ? TIMER_START : undefined} />
           : v === 'part' ? <><Group grow gap={8} align="flex-start"><TimeField auto label="From" value={time} onChange={setTime} error={tried} min={GAP.from} max={GAP.to - 1} /><TimeField label="To" value={to} onChange={setTo} error={tried} min={(parseTime(time, GAP.from, GAP.to - 1) ?? GAP.from) + 1} max={GAP.to} /></Group><NoteField value={note} onChange={setNote} /></>
           : v === 'all' ? <NoteField value={note} onChange={setNote} /> : null
         )} />
@@ -137,7 +136,7 @@ export function Conflict({ k, conflicts, device, onChoose, onOther }: { k: Key; 
   const { title, body } = CONFLICT[k]
   const row = (d: Device): Option => {
     const f = pair[d] as Fix
-    const time = 'end' in f ? (f.end === 'running' ? 'Keep it running' : f.end === null ? 'Remove this entry' : clock(f.end)) : 'switchAt' in f ? clock(f.switchAt) : f.kind === 'worked' ? `Worked ${clock(f.from)} to ${clock(f.to)}` : f.kind === 'off' ? 'Not working' : 'Not sure'
+    const time = 'end' in f ? (f.end === 'running' ? 'Keep it running' : f.end === null ? 'Remove this entry' : when(f.end)) : 'switchAt' in f ? clock(f.switchAt) : f.kind === 'worked' ? `Worked ${clock(f.from)} to ${clock(f.to)}` : f.kind === 'off' ? 'Not working' : 'Not sure'
     const side = 'end' in f ? (f.end === 'running' ? undefined : dur((f.end ?? TIMER_START) - TIMER_START)) : 'kind' in f && f.kind === 'worked' ? dur(f.to - f.from) : undefined
     return { value: d, title: time, hint: `Set on your ${d} today at ${clock(f.at)}${f.offline ? ', while offline' : ''}`, side }
   }
