@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@mantine/core'
 import { IconAntennaBars5, IconAntennaBarsOff, IconCalendar, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconClockFilled, IconCloudOff, IconPlayerStopFilled, IconPlus, IconSettings, IconSparkles, IconX } from '@tabler/icons-react'
 import { NoticeCard } from './Notice'
+import { Deck } from './Deck'
 import { Lock } from './Lock'
 import { ENTRIES, Review, Sync, type ReviewState } from './Review'
 import { clock, dur, GAP, plannedIn, split, TIMER_START, when, type Entry } from './model'
@@ -38,6 +39,7 @@ function DayList({ r, part }: { r: ReviewState; part?: 'now' | 'away' }) {
 
 export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: boolean }) {
   const [open, setOpen] = useState(false)
+  const [details, setDetails] = useState(false)
   const [locked, setLocked] = useState(greet)
   // From the notification to the app, then the check comes up over it.
   useEffect(() => { if (!greet || locked) return; const t = setTimeout(() => setOpen(true), 800); return () => clearTimeout(t) }, [greet, locked])
@@ -45,7 +47,7 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
   const { online, pending } = state.phone
   const s = Math.floor((now - TIMER_START) * 60)
   const { running } = r
-  const show = (v: boolean) => { r.reset(); setOpen(v) }
+  const show = (v: boolean, all = false) => { r.reset(); setDetails(all); setOpen(v) }
   const notice = state.notice.phone && <NoticeCard key={state.notice.phone.kind} notice={state.notice.phone} device="phone" state={state}
     onUndo={() => r.act({ type: 'undo', by: 'phone', at })} onRedo={() => r.act({ type: 'redo', by: 'phone', at })} onDismiss={() => dispatch({ type: 'dismiss', device: 'phone' })} />
   const offline = !online && <p className="ph-offline"><IconCloudOff size={16} aria-hidden="true" />{pending.length ? 'No connection. Changes are saved on this device and will sync when it reconnects.' : 'No connection. This data may be out of date.'}</p>
@@ -66,12 +68,12 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
             <div className="ph-card">
               <p>Client call, since 16:30 yesterday</p>
               <div className="ph-timer" role="timer">{clockText}</div>
-              <Button fullWidth size="md" variant="default" leftSection={<IconPlayerStopFilled size={16} />} onClick={() => { show(true); if (r.record.timer) r.go('timer') }}>End timer</Button>
+              <Button fullWidth size="md" variant="default" leftSection={<IconPlayerStopFilled size={16} />} onClick={() => { show(true, !!r.record.timer); if (r.record.timer) r.go('timer') }}>End timer</Button>
             </div>
           )}
           <div className="ph-card">
             <div className="ph-day"><h2>Yesterday</h2><strong>{dur(r.saved)}</strong></div>
-            {r.left > 0 ? <Button fullWidth size="md" onClick={() => show(true)}>Check yesterday, {r.left} left</Button> : <Button fullWidth size="md" variant="default" onClick={() => show(true)}>See what changed</Button>}
+            {r.left > 0 ? <Button fullWidth size="md" onClick={() => show(true)}>Check yesterday, {r.left} left</Button> : <Button fullWidth size="md" variant="default" onClick={() => show(true, true)}>{r.clean ? 'View yesterday' : 'See what changed'}</Button>}
             <DayList r={{ ...r, active: null }} />
             {!r.left && <Sync on={online} here={online} />}
           </div>
@@ -85,19 +87,20 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
           <div className="ph-sheet" role="dialog" aria-label="Check yesterday" onKeyDown={(e) => e.key === 'Escape' && show(false)}>
             <div className="ph-bar">
               <button className="round" aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={() => show(false)}><IconX size={20} /></button>
-              <h2>{r.left ? 'Check yesterday' : 'Yesterday'}</h2>
+              <h2>{r.left ? 'Check yesterday' : details ? 'Yesterday' : 'Daily summary'}</h2>
               <button className="round go-on" aria-label="Done" disabled={!ready} onClick={() => show(false)}><IconCheck size={24} /></button>
             </div>
             <div className="ph-scroll" tabIndex={0}>
               {offline}
               {notice}
-              {r.left > 0 && <div className="ph-sum"><strong>{dur(r.saved)}</strong><p>Recorded yesterday. {r.left === 1 ? '1 item' : `${r.left} items`} to check.</p></div>}
-              <Review r={r} onPreview={() => {}} before={<DayList r={r} part="now" />}><DayList r={r} part="away" /></Review>
+              {details
+                ? <Review r={r} onPreview={() => {}} before={<DayList r={r} part="now" />}><DayList r={r} part="away" /></Review>
+                : <Deck r={r} online={online} entry={<DayList r={r} part="now" />} list={<DayList r={{ ...r, active: null }} />} onDetails={() => setDetails(true)} onEnd={() => show(false)} />}
             </div>
           </div>
         </div>
       )}
-      {greet && <Lock gone={!locked} left={r.left} running={r.open.includes('timer')} online={online} reminder={state.notice.phone?.kind === 'reminder'} onOpen={() => setLocked(false)} />}
+      {greet && <Lock gone={!locked} left={r.left} running={r.open.includes('timer')} saved={r.saved} online={online} reminder={state.notice.phone?.kind === 'reminder'} onOpen={() => setLocked(false)} />}
     </section>
   )
 }

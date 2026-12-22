@@ -1,13 +1,13 @@
 import { IconAntennaBars5, IconAntennaBarsOff, IconBulb, IconCamera, IconClockFilled } from '@tabler/icons-react'
-import { clock, dur, LONG_TIMER, TIMER_START } from './model'
+import { clock, dur, LONG_TIMER, PLANNED_TODAY, TIMER_START } from './model'
 import { REMINDER } from './Notice'
 
 /** The phone before it is unlocked. The notification follows the record, so it never asks for something already done. */
-export function Lock({ gone, left, running, online, reminder, onOpen }: { gone: boolean; left: number; running: boolean; online: boolean; reminder: boolean; onOpen: () => void }) {
+export function Lock({ gone, left, running, saved, online, reminder, onOpen }: { gone: boolean; left: number; running: boolean; saved: number; online: boolean; reminder: boolean; onOpen: () => void }) {
   const cards = [
     ...(reminder ? [{ ...REMINDER, id: 'reminder' }] : []),
     left ? { id: 'check', title: running ? `Timer running for over ${dur(LONG_TIMER)}` : 'Check yesterday', text: `${running ? `Started yesterday at ${clock(TIMER_START)}. ` : ''}${left === 1 ? '1 item' : `${left} items`} to check.` }
-      : { id: 'done', title: 'Yesterday is checked', text: online ? 'All devices synced.' : 'Not synced.' },
+      : { id: 'done', title: `Yesterday: ${dur(saved)} recorded`, text: `${dur(PLANNED_TODAY)} planned today. ${online ? 'All devices synced.' : 'Not synced.'}` },
   ]
   return (
     <div className={gone ? 'lock gone' : 'lock'} inert={gone} aria-hidden={gone}>

@@ -3,7 +3,7 @@ import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, Ico
 import { NoticeCard } from './Notice'
 import { ENTRIES, Review, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
-import { CLIENT, clock, dur, GAP, money, RATE, settled, split, TIMER_START, when, type Key } from './model'
+import { CLIENT, clock, dur, GAP, money, PLANNED_TODAY, RATE, settled, split, TIMER_START, when, type Key } from './model'
 
 const NAV = [
   ['Analyze', [[IconChartBar, 'Reports']]],
@@ -47,7 +47,7 @@ function Tracker({ r, now, onReview, onStop, covered }: { onStop: () => void; r:
             <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><b>{dur(r.savedToday)}</b></div>
             {late ? <ul><li className={late.running ? 'warn' : ''}><strong>{late.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>Since yesterday, {late.running ? 'still running' : `until ${clock(late.end)}`}</span><b>{dur(split(late).today)}</b></li></ul> : <p className="none">No time recorded.</p>}
             <div className="day"><h2>Yesterday</h2><span>Tue, Dec 22</span>
-              {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <><span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span><Button size="xs" variant="subtle" onClick={onReview}>See what changed</Button></>}
+              {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <><span className="pill ok"><IconCheck size={14} aria-hidden="true" />{r.clean ? 'No items to check' : 'Checked'}</span><Button size="xs" variant="subtle" onClick={onReview}>{r.clean ? 'View yesterday' : 'See what changed'}</Button></>}
               <b>{dur(r.saved)}</b></div>
             <ul>{[...r.list].reverse().map((e) => (
               <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><strong>{e.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>{clock(e.start)} – {e.disputed ? '?' : clock(Math.min(e.end, 1440))}</span><b>{e.disputed ? '?' : dur(split(e).yesterday)}</b></li>
@@ -82,8 +82,9 @@ export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; 
             <div className="top">
               <div><h2>{fixed ? 'Yesterday' : 'Check yesterday'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>
               <div className="sum">
-                {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span> : <span className="pill">{r.left} to check</span>}
-                <div><strong className={fixed ? '' : 'off'}>{dur(r.saved)}</strong><small>{money(r.saved)}</small></div>
+                {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />{r.clean ? 'No items to check' : 'Checked'}</span> : <span className="pill">{r.left} to check</span>}
+                <div><strong className={fixed ? '' : 'off'}>{dur(r.saved)}</strong><small>{money(r.saved)} yesterday</small></div>
+                <div className="ahead"><b>{dur(PLANNED_TODAY)}</b><small>planned today</small></div>
                 <CloseButton size="lg" aria-label={fixed ? 'Close' : 'Close and finish later'} onClick={close} />
               </div>
             </div>

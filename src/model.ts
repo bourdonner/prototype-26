@@ -27,6 +27,8 @@ export type State = {
   undone: Day | null
   history: Event[]
   reminder: boolean
+  /** Nothing was flagged. The day was already right. */
+  clean?: boolean
 }
 export type Entry = { id: string; start: number; end: number; label: string; source: 'laptop' | 'phone' | 'added'; running?: boolean; disputed?: boolean }
 
@@ -39,6 +41,12 @@ export const PLAN = [
   { id: 'p1', start: h(13), end: h(15), label: 'Homepage design' },
   { id: 'p2', start: h(15), end: h(17), label: 'Homepage design and call' },
 ]
+export const PLANNED = PLAN.reduce((sum, p) => sum + p.end - p.start, 0)
+export const TODAY = [
+  { id: 't1', start: h(24 + 10), end: h(24 + 12), label: 'Homepage revisions' },
+  { id: 't2', start: h(24 + 13), end: h(24 + 16), label: 'Contact page design' },
+]
+export const PLANNED_TODAY = TODAY.reduce((sum, p) => sum + p.end - p.start, 0)
 /** What was planned during a stretch. It is a reminder of what may be missing, never an answer. */
 export const plannedIn = (from: number, to: number) => PLAN.map((p) => ({ ...p, start: Math.max(p.start, from), end: Math.min(p.end, to) })).filter((p) => p.end > p.start)
 /** A timer running for longer than this is flagged, because it may have been left on. */
@@ -63,7 +71,7 @@ export function entries(day: Day, now: number, disputed: Key[] = []): Entry[] {
     { id: 'b', start: day.overlap ? day.overlap.switchAt : h(13, 50), end: h(14, 30), label: 'Homepage copy', source: 'laptop' },
   ]
   if (disputed.includes('gap')) list.push({ id: 'gap', start: GAP.from, end: GAP.to, label: 'Empty time', source: 'added', disputed: true })
-  else if (day.gap?.kind === 'worked') list.push({ id: 'gap', start: day.gap.from, end: day.gap.to, label: day.gap.note || 'Client work', source: 'added' })
+  else if (day.gap?.kind === 'worked') list.push({ id: 'gap', start: day.gap.from, end: day.gap.to, label: day.gap.note || 'Client work', source: day.gap.at < MIDNIGHT ? 'laptop' : 'added' })
   if (disputed.includes('timer')) list.push({ id: 'timer', start: TIMER_START, end: PLANNED_END, label: 'Client call', source: 'phone', disputed: true })
   else if (!day.timer || day.timer.end === 'running') list.push({ id: 'timer', start: TIMER_START, end: now, label: 'Client call', source: 'phone', running: true })
   else if (day.timer.end !== null) list.push({ id: 'timer', start: TIMER_START, end: day.timer.end, label: 'Client call', source: 'phone' })
@@ -131,6 +139,7 @@ export type Action =
   | { type: 'fix'; key: Key; fix: Fix }
   | { type: 'choose'; key: Key; from: Device; by: Device; at: number }
   | { type: 'online'; online: boolean; at: number }
+  | { type: 'clear'; key: Key; by: Device; at: number }
   | { type: 'undo' | 'redo'; by: Device; at: number }
   | { type: 'dismiss'; device: Device }
   | { type: 'reminder'; on: boolean }
@@ -189,6 +198,18 @@ export function reduce(s: State, a: Action): State {
         notice: tell(a.by, { kind: 'chosen', from: a.by, key: a.key }), history: [...s.history, { by: a.by, at: a.at, text: `Conflict resolved: ${eventText(a.key, fix).toLowerCase()}` }],
       })
     }
+    case 'clear': {
+      const { key, by } = a
+      if (by === 'phone' && !s.phone.online) return { ...s, phone: { ...s.phone, pending: s.phone.pending.filter((k) => k !== key), view: { ...s.phone.view, [key]: s.phone.base[key] } } }
+      const old = s.cloud[key]
+      if (!old) return s
+      const other: Device = by === 'phone' ? 'laptop' : 'phone', told = s.notice[other]
+      const keys = told?.kind === 'updated' ? told.keys.filter((k) => k !== key) : []
+      return mirror({
+        ...s, cloud: { ...s.cloud, [key]: null }, undone: null, notice: { ...s.notice, [other]: told?.kind === 'updated' ? (keys.length ? { ...told, keys } : null) : told },
+        history: [...s.history, { by, at: a.at, text: `Undone: ${eventText(key, old).toLowerCase()}` }],
+      })
+    }
     case 'undo': case 'redo': {
       const back = a.type === 'undo'
       return mirror({
@@ -203,11 +224,16 @@ export function reduce(s: State, a: Action): State {
   }
 }
 
-export type Scenario = 'online' | 'same' | 'different'
+export type Scenario = 'online' | 'clean' | 'same' | 'different'
 /** Offline cases start with the timer already ended on the phone, at 8:40, before it could sync. */
 export function scenario(kind: Scenario): State {
   const s = initial()
   if (kind === 'online') return s
+  if (kind === 'clean') {
+    const stamp = { by: 'laptop' as const, at: PLANNED_END }
+    const day: Day = { timer: { ...stamp, end: PLANNED_END }, overlap: { ...stamp, switchAt: OVERLAP.to }, gap: { ...stamp, kind: 'worked', ...GAP, note: 'Homepage design' } }
+    return { ...s, clean: true, cloud: day, phone: { online: true, view: day, base: day, pending: [] } }
+  }
   const fix: TimerFix = { by: 'phone', at: h(24 + 8, 40), end: kind === 'same' ? PLANNED_END : h(16, 50) }
   return reduce(reduce(s, { type: 'online', online: false, at: fix.at }), { type: 'fix', key: 'timer', fix })
 }

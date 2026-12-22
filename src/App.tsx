@@ -51,7 +51,7 @@ export default function App() {
       <header className="demo" aria-label="Prototype controls">
         <h1>Prototype controls</h1>
         <Select aria-label="Situation" size="xs" w={300} allowDeselect={false} value={kind} onChange={(v) => v && start(v as Scenario)}
-          data={[{ value: 'online', label: 'Phone online' }, { value: 'same', label: 'Phone ended the timer offline: same time' }, { value: 'different', label: 'Phone ended the timer offline: other time' }]} />
+          data={[{ value: 'online', label: 'Phone online' }, { value: 'clean', label: 'Nothing to check' }, { value: 'same', label: 'Phone ended the timer offline: same time' }, { value: 'different', label: 'Phone ended the timer offline: other time' }]} />
         <Switch size="sm" label="Phone has signal" checked={state.phone.online} onChange={(e) => dispatch({ type: 'online', online: e.currentTarget.checked, at: Math.floor(now) })} />
         <Button size="xs" variant="default" leftSection={<IconRefresh size={14} />} onClick={() => start(kind)}>Start over</Button>
         <SegmentedControl className="tabs" size="xs" aria-label="Screens" value={shown} onChange={(v) => setView(v as View)} data={[...(narrow ? [] : [{ value: 'both', label: 'Both' }]), { value: 'laptop', label: 'Laptop' }, { value: 'phone', label: 'Phone' }]} />
@@ -60,7 +60,7 @@ export default function App() {
         <section className="laptop" aria-label="Laptop" ref={screen.ref} style={screen.box}>
           <div className="screen" style={screen.inner}><Desktop r={laptop} now={now} open={open} setOpen={setOpen} onPreview={() => narrow && setView('phone')} /></div>
         </section>
-        <Phone key={run} greet={kind === 'online'} r={phone} now={now} />
+        <Phone key={run} greet={kind === 'online' || kind === 'clean'} r={phone} now={now} />
       </main>
     </>
   )

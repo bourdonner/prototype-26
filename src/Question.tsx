@@ -59,7 +59,7 @@ function Choices({ options, value, onChange, label, name, extra }: { options: Op
 }
 
 /** One question. Nothing is preselected: a suggestion is never saved unless the person picks it. */
-export function Question({ k, onDraft, onAnswer, effect, onCancel, device, now, note: context }: { note?: string; now: number; k: Key; onDraft?: (a: Answer | null) => void; onAnswer: (a: Answer) => void; effect?: React.ReactNode; onCancel?: () => void; device: Device }) {
+export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, device, now, note: context }: { onLater?: () => void; note?: string; now: number; k: Key; onDraft?: (a: Answer | null) => void; onAnswer: (a: Answer) => void; effect?: React.ReactNode; onCancel?: () => void; device: Device }) {
   const { title, body, options } = COPY[k]
   const [value, setValue] = useState('')
   const [time, setTime] = useState(0)
@@ -103,6 +103,7 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, device, now, 
       {tried && !value && <p className="err" role="alert">Select an option.</p>}
       {effect}
       <Group gap={8} mt="md" className="actions">
+        {onLater && <Button size="md" variant="default" onClick={onLater}>Later</Button>}
         <Button type="submit" size="md" flex={1}>{cta}</Button>
         {onCancel && <Button size="md" variant="default" onClick={onCancel}>Cancel</Button>}
       </Group>
@@ -119,7 +120,7 @@ const CONFLICT: Record<Key, { title: string; body: string }> = {
   gap: { title: 'Which answer is correct for 14:30 to 16:30?', body: 'This period has two answers saved on different devices. It is not counted until you select one.' },
 }
 /** Same question on both devices. Neither version wins by being newer. */
-export function Conflict({ k, conflicts, device, onChoose, onOther }: { k: Key; conflicts: Conflicts; device: Device; onChoose: (from: Device) => void; onOther: () => void }) {
+export function Conflict({ k, conflicts, device, onChoose, onOther, onLater }: { onLater?: () => void; k: Key; conflicts: Conflicts; device: Device; onChoose: (from: Device) => void; onOther: () => void }) {
   const [value, setValue] = useState('')
   const [tried, setTried] = useState(false)
   const pair = conflicts[k]!
@@ -136,7 +137,7 @@ export function Conflict({ k, conflicts, device, onChoose, onOther }: { k: Key; 
       <p className="q-body">{body}</p>
       <Choices options={[row('laptop'), row('phone')]} value={value} onChange={(v) => { setValue(v); setTried(false) }} name={`conflict-${k}-${device}`} label={title} />
       {tried && !value && <p className="err" role="alert">Select an option.</p>}
-      <Button type="submit" size="md" fullWidth mt="md">{value ? 'Save this answer' : 'Save on all devices'}</Button>
+      <Group gap={8} mt="md" className="actions">{onLater && <Button size="md" variant="default" onClick={onLater}>Later</Button>}<Button type="submit" size="md" flex={1}>{value ? 'Save this answer' : 'Save on all devices'}</Button></Group>
       <Button variant="subtle" fullWidth mt={4} onClick={onOther}>Neither is correct</Button>
     </form>
   )

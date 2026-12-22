@@ -24,6 +24,12 @@ test('the plan shows what may be missing, but adds nothing', () => {
   assert.deepEqual(m.plannedIn(870, 990).map((p) => [p.id, p.start, p.end]), [['p1', 870, 900], ['p2', 900, 990]]); assert.equal(sum(run(m.initial(), timer(1020))), 140)
 })
 test('the timer is over the limit that flags it', () => assert.ok(m.MORNING - m.TIMER_START > m.LONG_TIMER))
+test('an answer can be taken back alone', () => {
+  const s = m.reduce(run(m.initial(), timer(1020)), { type: 'clear', key: 'timer', by: 'phone', at: 2000 }); assert.equal(s.cloud.timer, null); assert.equal(s.phone.view.timer, null)
+})
+test('a clean day has nothing to check and matches its plan', () => {
+  const s = m.scenario('clean'); assert.ok(m.settled(s)); assert.equal(m.total(m.entries(s.cloud, m.MORNING)), m.PLANNED); assert.equal(m.PLANNED_TODAY, 300)
+})
 test('any switch time gives the same total', () => { for (const t of [830, 840, 850]) assert.equal(sum(run(m.initial(), timer(1020), overlap(t))), 120) })
 test('one phone notice collects the whole correction', () => {
   const s = run(m.initial(), timer(1020), overlap(850), gap(worked))

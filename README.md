@@ -11,12 +11,14 @@ The laptop page and the phone app behind the check are modelled on the time trac
 ## What to try
 Use the dark bar at the top. It is not part of the product.
 
-1. **Phone online.** The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
-2. **Phone ended the timer offline: same time.** Check yesterday with 17:00, then turn the phone's signal on. The two edits join.
-3. **Phone ended the timer offline: other time.** Do the same. Now both devices ask which time is right.
-4. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.
+1. **Phone online.** On the phone the check is a set of cards: pick an answer and swipe right to save, or swipe left to leave it for later. The buttons do the same. The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
+2. **Nothing to check.** The same summary opens on a day with no problems: hours recorded yesterday, hours planned today.
+3. **Phone ended the timer offline: same time.** Check yesterday with 17:00, then turn the phone's signal on. The two edits join.
+4. **Phone ended the timer offline: other time.** Do the same. Now both devices ask which time is right.
+5. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.
 
 ## Rules the record follows
+- A swipe never picks an answer. Right saves what was picked, left leaves the item for later, and each saved card can be undone.
 - Three things are flagged: a timer running for more than 8h, planned time with nothing recorded, and entries that overlap. Each question states the rule that flagged it.
 - A long timer can be right, so keeping it as it is, still running, is one of the answers.
 - An entry that crosses midnight stays one entry, but each day only counts its own hours.
