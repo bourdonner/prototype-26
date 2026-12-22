@@ -75,7 +75,7 @@ await Promise.all([
   flow('hello', W, async (h) => {
     const w = h.L.locator('.hello'), size = () => h.L.locator('.modal').evaluate((e) => getComputedStyle(e).clipPath)
     assert.match(await w.innerText(), /^Yesterday’s work needs a review\s+3 alerts$/); const small = await size(); await h.p.waitForTimeout(900); await h.shot('1'); await w.waitFor({ state: 'detached', timeout: 9000 }); await h.p.waitForTimeout(800); assert.notEqual(await size(), small, 'it opens in full'); await h.shot('2')
-    const [a, b] = [await h.L.locator('.total strong').boundingBox(), await h.L.locator('.total small').boundingBox()]; assert.ok(b.x > a.x + a.width - 1 && Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 8, 'hours and money share a line')
+    const [a, b] = [await h.L.locator('.total strong').boundingBox(), await h.L.locator('.total .money').boundingBox()]; assert.ok(b.x > a.x + a.width - 1 && Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 8, 'hours and money share a line')
     await h.L.getByRole('button', { name: 'Skip' }).click(); await h.today(h.L); assert.match(await h.L.locator('[data-head=yesterday] strong').innerText(), /^18h 3/); await h.L.getByRole('button', { name: /^Check yesterday/ }).click(); assert.equal(await w.count(), 0, 'it is said once')
     await h.P.locator('.lock-card').click(); await h.P.locator('.hello').waitFor(); await h.p.waitForTimeout(700); await h.shot('3-phone'); await h.P.locator('.hello').waitFor({ state: 'detached', timeout: 9000 }); await h.P.getByRole('button', { name: 'Skip' }).click(); assert.equal(await h.P.locator('.day-page').count(), 0)
   }),
@@ -83,7 +83,7 @@ await Promise.all([
     // Back in time for yesterday, ahead for today, and to now again after each one.
     const turn = (s) => s.locator('.sky').evaluate(async (e) => { const c = getComputedStyle(e), v = () => Math.round(parseFloat(c.getPropertyValue('--sky'))), k = [...document.styleSheets].flatMap((x) => [...x.cssRules]).find((r) => r instanceof CSSKeyframesRule && r.name === c.animationName)?.cssRules[0].style.getPropertyValue('--sky').trim(), a = k ? Number(k) : NaN; if (Number.isNaN(a)) throw new Error('Firefox needs plain numbers in the keyframes: ' + k); await Promise.all(e.getAnimations().map((x) => x.finished)); return [Math.round(a), v()] })
     await main(h); const back = await turn(h.L.locator('.checked')); assert.ok(back[0] < 0 && back[1] === 0, 'from yesterday to now'); await h.L.locator('.checked .sky-check').waitFor(); await h.settle(); await h.p.waitForTimeout(1800); await h.shot('1-checked')
-    await h.L.getByRole('button', { name: 'Done' }).click(); const d = h.L.getByRole('dialog', { name: 'Check today' }); await d.waitFor(); assert.match(await d.locator('.hello').innerText(), /^5h planned today/); assert.equal((await turn(d))[1], 180, 'ahead to tonight')
+    await h.L.getByRole('button', { name: 'Done' }).click(); const d = h.L.getByRole('dialog', { name: 'Check today' }); await d.waitFor(); assert.match(await d.locator('.hello').innerText(), /^Plan what is coming today\s+5h planned, \$300/); assert.equal((await turn(d))[1], 180, 'ahead to tonight')
     await d.locator('.hello').waitFor({ state: 'detached', timeout: 9000 }); await d.getByRole('button', { name: 'Done' }).click(); assert.match(await d.locator('.hello').innerText(), /^Today is planned/); assert.equal((await turn(d))[1], 0, 'back to now'); assert.equal(await d.locator('.sky-check').count(), 1)
     await d.waitFor({ state: 'detached', timeout: 9000 }); assert.equal(await h.L.getByRole('dialog').count(), 0)
   }),

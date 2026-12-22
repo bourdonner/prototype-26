@@ -7,7 +7,6 @@ export type Edge = 'end' | 'switch' | 'from' | 'to'
 export type Live = { edge: Edge; at: number } | null
 type Handle = { edge: Edge; label: string; at: number; min: number; max: number; set: boolean }
 
-export const HINT: Record<Key, string> = { timer: 'Set the end time here', overlap: 'Set the switch time here', gap: 'Set the hours here' }
 
 const TIP: Record<Key, string> = { timer: 'Set end time', overlap: 'Set switch time', gap: 'Set hours' }
 

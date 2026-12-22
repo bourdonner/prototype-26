@@ -85,7 +85,7 @@ function TodayModal({ r, notice, onPreview, onClose }: { r: ReviewState; notice:
         <TodayHello r={r} phase={phase} onWork={() => { setPhase('work'); setTimeout(() => focusQuestion(root.current)) }} onClose={onClose} />
         <div className="top" inert={still}>
           <div><h2>Check today</h2><p>Wednesday, December 23 · {CLIENT}, ${RATE}/h</p></div>
-          <div className="sum"><div className="total"><Total value={`${dur(planned(r.today))} planned`} /><small>{money(planned(r.today))}</small></div><CloseButton size="lg" aria-label="Close" onClick={onClose} /></div>
+          <div className="sum"><div className="total"><Total value={`${dur(planned(r.today))} planned`} /><i className="dot" aria-hidden="true" /><span className="money">{money(planned(r.today))}</span></div><CloseButton size="lg" aria-label="Close" onClick={onClose} /></div>
         </div>
         <TodayWork r={r} still={still} notice={notice} onPreview={onPreview} onDone={() => setPhase('planned')} />
       </div>
@@ -123,16 +123,15 @@ export function Desktop({ r, now, open, setOpen, onPreview, hello, endHello }: {
             <div className="top" inert={hello || finished}>
               <div><h2>{fixed ? 'Yesterday' : 'Check yesterday'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>
               <div className="sum">
-                {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span> : <span className="pill">{alerts(r.left)}</span>}
-                <div className="total"><Total value={dur(r.saved)} className={fixed ? '' : 'off'} /><small>{money(r.saved)}</small></div>
-                {!fixed && <Button size="xs" variant="default" onClick={close}>Skip</Button>}
+                {fixed && <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span>}
+                <div className="total"><Total value={dur(r.saved)} className={fixed ? '' : 'off'} /><i className="dot" aria-hidden="true" /><span className={fixed ? 'money' : 'money off'}>{money(r.saved)}</span></div>
                 <CloseButton size="lg" aria-label={fixed ? 'Close' : 'Close and finish later'} onClick={close} />
               </div>
             </div>
             <div className="work" inert={hello || finished}>
               <Timeline noPlan={noPlan} onPlan={setNoPlan} {...calendar(r)} center={asksTimer ? [TIMER_START, MIDNIGHT] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null}
                 flags={waitingFor(r).filter((k) => k !== r.active)} picked={null} onPick={r.pick} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} settled={r.settled} onChange={r.go} adjust={r.adjusting} onAdjust={r.adjust} />
-              <div className="panel">{n && !aboutToday(n) && notice}{!finished && <Review r={r} />}</div>
+              <div className="panel">{n && !aboutToday(n) && notice}{!finished && <Review r={r} />}{!fixed && <Button className="skip" variant="default" onClick={close}>Skip</Button>}</div>
             </div>
           </div>
         </div>

@@ -87,7 +87,7 @@ function Calendar({ t, zoom }: { t: Today; zoom?: boolean }) {
   const grips = t.grips(live, start + 15, end - 15)
   return (
     <div className={live ? 'tl today-cal dragging' : 'tl today-cal'}>
-      {!zoom && <div className="tl-head" aria-hidden="true"><span /><span>Planned{block && <em>{mode === 'split' ? 'Set the split time here' : 'Set the hours here'}</em>}</span></div>}
+      {!zoom && <div className="tl-head" aria-hidden="true"><span /><span>Planned</span></div>}
       <div className="tl-scroll" ref={box} tabIndex={0} role="group" aria-label="Timeline">
         {room > 0 && <div className="tl-body" style={{ height: y(end) }}>
           <div className="tl-hours" aria-hidden="true">{hours.map((h) => <span key={h} style={{ top: y(h) }}>{clock(h)}</span>)}</div>
@@ -149,7 +149,7 @@ export type TodayPhase = 'hello' | 'work' | 'planned'
 /** Goes ahead to tonight before the plan, and back to now after it. */
 export function TodayHello({ r, phase, onWork, onClose }: { r: ReviewState; phase: TodayPhase; onWork: () => void; onClose: () => void }) {
   const total = planned(r.today)
-  if (phase === 'hello') return <Hello key="hello" text={`${dur(total)} planned today`} note={`${money(total)} for ${CLIENT}`} turn="tonight" onDone={onWork} />
+  if (phase === 'hello') return <Hello key="hello" text="Plan what is coming today" note={`${dur(total)} planned, ${money(total)} for ${CLIENT}`} turn="tonight" onDone={onWork} />
   return phase === 'planned' ? <Hello key="planned" text="Today is planned" note={`${dur(total)} · ${money(total)} for ${CLIENT}`} turn="from-tonight" done onDone={onClose} /> : null
 }
 

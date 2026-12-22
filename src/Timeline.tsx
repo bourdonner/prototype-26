@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconPencil } from '@tabler/icons-react'
-import { Adjust, HINT, withLive, type Live } from './Adjust'
+import { Adjust, withLive, type Live } from './Adjust'
 import { Pages, TabBar, type Tab } from './Pages'
 import type { Answer } from './Question'
 import { PlanToggle } from './PlanSwitch'
@@ -111,7 +111,7 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
   )
   return (
     <div className={`tl${live ? ' dragging' : ''}${noPlan ? ' no-plan' : ''}`}>
-      {tabs ? <TabBar tab={tab} setTab={setTab} /> : <div className="tl-head"><span /><span><span aria-hidden="true">Planned</span>{onPlan && !noPlan && <PlanToggle hidden={false} onChange={onPlan} />}</span><span><span aria-hidden="true">Recorded{adjust && <em>{HINT[adjust]}</em>}</span>{onPlan && noPlan && <PlanToggle hidden onChange={onPlan} />}</span></div>}
+      {tabs ? <TabBar tab={tab} setTab={setTab} /> : <div className="tl-head"><span /><span><span aria-hidden="true">Planned</span>{onPlan && !noPlan && <PlanToggle hidden={false} onChange={onPlan} />}</span><span><span aria-hidden="true">Recorded</span>{onPlan && noPlan && <PlanToggle hidden onChange={onPlan} />}</span></div>}
       <div className="tl-scroll" ref={box} tabIndex={0} role="group" aria-label="Timeline">
         {room > 0 && <div className="tl-body" style={{ height: y(last) }}>
           <div className="tl-hours" aria-hidden="true">{hours.map((t) => <span key={t} className={t % 60 ? 'minor' : ''} style={{ top: y(t) }}>{clock(t)}</span>)}</div>

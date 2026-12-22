@@ -118,7 +118,7 @@ export function Review({ r, before, children }: { before?: React.ReactNode; r: R
       {asking === 'conflict' && <Ask r={r} />}
       {asking === 'question' && (
         <div>
-          {!r.editing && <p className="step">{KEYS.length - r.open.length + 1} of {KEYS.length}</p>}
+          {!r.editing && <p className="step">{KEYS.length - r.open.length + 1} of {KEYS.length} alerts</p>}
           <Ask r={r} />
         </div>
       )}

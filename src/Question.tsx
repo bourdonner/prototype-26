@@ -19,8 +19,8 @@ const COPY: Record<Key, { options: Option[] }> = {
   },
   overlap: {
     options: [
-      { value: 'start', title: 'Switched at 13:50', hint: 'Homepage copy started' },
-      { value: 'end', title: 'Switched at 14:10', hint: 'Homepage layout ended' },
+      { value: 'start', title: 'Switched at 13:50' },
+      { value: 'end', title: 'Switched at 14:10' },
       { value: 'other', title: 'Switched at another time' },
     ],
   },
@@ -29,7 +29,7 @@ const COPY: Record<Key, { options: Option[] }> = {
       { value: 'all', title: 'Worked 14:30 to 16:30', side: '2h' },
       { value: 'part', title: 'Worked part of it' },
       { value: 'off', title: 'Not worked' },
-      { value: 'unsure', title: 'Not sure', hint: 'Not added to the total' },
+      { value: 'unsure', title: 'Not sure', hint: 'Will not be added to the total' },
     ],
   },
 }
