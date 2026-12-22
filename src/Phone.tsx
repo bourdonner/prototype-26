@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { Button } from '@mantine/core'
 import { IconAntennaBars5, IconAntennaBarsOff, IconCalendar, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconClockFilled, IconCloudOff, IconPlayerStopFilled, IconPlus, IconSettings, IconSparkles, IconX } from '@tabler/icons-react'
 import { NoticeCard } from './Notice'
-import { Deck } from './Deck'
 import { Lock } from './Lock'
+import { Steps } from './Steps'
 import { ENTRIES, Review, Sync, type ReviewState } from './Review'
-import { clock, dur, GAP, plannedIn, split, TIMER_START, when, type Entry } from './model'
+import { clock, dur, GAP, planned, plannedIn, split, TIMER_START, when, type Entry } from './model'
 
 /** A bar for an entry that crossed midnight, cut where the day changes. */
 function Days({ entry }: { entry: Entry }) {
@@ -95,12 +95,12 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
               {notice}
               {details
                 ? <Review r={r} onPreview={() => {}} before={<DayList r={r} part="now" />}><DayList r={r} part="away" /></Review>
-                : <Deck r={r} online={online} entry={<DayList r={r} part="now" />} list={<DayList r={{ ...r, active: null }} />} onDetails={() => setDetails(true)} onEnd={() => show(false)} />}
+                : <Steps r={r} online={online} entry={<DayList r={r} part="now" />} list={<DayList r={{ ...r, active: null }} />} onDetails={() => setDetails(true)} onEnd={() => show(false)} />}
             </div>
           </div>
         </div>
       )}
-      {greet && <Lock gone={!locked} left={r.left} running={r.open.includes('timer')} saved={r.saved} online={online} reminder={state.notice.phone?.kind === 'reminder'} onOpen={() => setLocked(false)} />}
+      {greet && <Lock gone={!locked} left={r.left} running={r.open.includes('timer')} saved={r.saved} ahead={planned(r.today)} online={online} reminder={state.notice.phone?.kind === 'reminder'} onOpen={() => setLocked(false)} />}
     </section>
   )
 }

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Accordion, Button, Switch } from '@mantine/core'
 import { IconArrowBackUp, IconArrowRight, IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
 import { Conflict, Question, type Answer } from './Question'
-import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, PLANNED, PLANNED_TODAY, TODAY, total, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
+import { Voice } from './Voice'
+import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, planned, PLANNED, total, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
 
 const toFix = (a: Answer, by: Device, at: number): Fix => {
   const { key: _key, ...rest } = a
@@ -55,6 +56,7 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
     running: !disputed.includes('timer') && (!record.timer || record.timer.end === 'running'),
     left: open.length + disputed.length, saved: total(entries(record, now, disputed)), next: total(list),
     savedToday: total(entries(record, now, disputed), 'today'), nextToday: total(list, 'today'),
+    today: device === 'laptop' ? state.today : state.phone.today,
     clean: !!state.clean, skipped,
     skip: (key: Key) => { go(null); setSkipped((s) => [...s, key]) },
     clear: (key: Key) => act({ type: 'clear', key, by: device, at }),
@@ -71,9 +73,10 @@ export function TodayPlan({ r }: { r: ReviewState }) {
   return (
     <div className="today">
       <h2 tabIndex={-1} data-question>Today</h2>
-      <div className="big">{dur(PLANNED_TODAY)}<span>Planned today</span><span>{money(PLANNED_TODAY)} for {CLIENT}</span></div>
-      <ul>{TODAY.map((t) => <li key={t.id}><span><b>{t.label}</b><small>{clock(t.start)} to {clock(t.end)}</small></span><span>{dur(t.end - t.start)}</span></li>)}</ul>
+      <div className="big">{dur(planned(r.today))}<span>Planned today</span><span>{money(planned(r.today))} for {CLIENT}</span></div>
+      <ul>{r.today.map((t) => <li key={t.id}><span><b>{t.label}</b><small>{clock(t.start)} to {clock(t.end)}</small></span><span>{dur(t.end - t.start)}</span></li>)}</ul>
       {r.savedToday > 0 && <p className="q-body">{dur(r.savedToday)} already recorded today, after midnight.{r.running && ' The timer is still running.'}</p>}
+      <Voice plan={r.today} online={r.linked} onApply={(today, text) => r.dispatch({ type: 'plan', today, text, by: r.device, at: r.at })} />
     </div>
   )
 }

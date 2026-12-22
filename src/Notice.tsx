@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, CloseButton, Group } from '@mantine/core'
 import { IconArrowBackUp, IconBellRinging, IconCheck, IconDevices } from '@tabler/icons-react'
-import { conflictKeys, describe, openKeys, type Day, type Device, type Key, type Notice, type State } from './model'
+import { conflictKeys, describe, dur, openKeys, planned, type Day, type Device, type Key, type Notice, type State } from './model'
 
 export const REMINDER = { title: 'Timer past its planned end', text: 'Client call was planned until 17:00 and is still running.' }
 
@@ -35,6 +35,9 @@ export function NoticeCard({ notice: n, device, state, onUndo, onRedo, onDismiss
   } else if (n.kind === 'redone') {
     title = 'Changes restored on another device'
     text = 'The previous answers are saved again.'
+  } else if (n.kind === 'plan') {
+    title = 'Today’s plan changed on another device'
+    text = `${dur(planned(device === 'phone' ? state.phone.today : state.today))} planned today.`
   } else {
     ({ title, text } = REMINDER)
   }

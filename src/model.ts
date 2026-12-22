@@ -17,12 +17,15 @@ export type Notice =
   | { kind: 'undone'; from: Device }
   | { kind: 'redone'; from: Device }
   | { kind: 'reminder' }
+  | { kind: 'plan'; from: Device }
 export type Event = Stamp & { text: string }
 export type State = {
   cloud: Day
   conflicts: Conflicts
   /** base is what the phone last received. pending lists what it changed since, while offline. */
-  phone: { online: boolean; view: Day; base: Day; pending: Key[] }
+  phone: { online: boolean; view: Day; base: Day; pending: Key[]; today: Block[] }
+  /** What is planned for today */
+  today: Block[]
   notice: { laptop: Notice | null; phone: Notice | null }
   undone: Day | null
   history: Event[]
@@ -42,11 +45,12 @@ export const PLAN = [
   { id: 'p2', start: h(15), end: h(17), label: 'Homepage design and call' },
 ]
 export const PLANNED = PLAN.reduce((sum, p) => sum + p.end - p.start, 0)
-export const TODAY = [
+export type Block = { id: string; start: number; end: number; label: string }
+export const TODAY: Block[] = [
   { id: 't1', start: h(24 + 10), end: h(24 + 12), label: 'Homepage revisions' },
   { id: 't2', start: h(24 + 13), end: h(24 + 16), label: 'Contact page design' },
 ]
-export const PLANNED_TODAY = TODAY.reduce((sum, p) => sum + p.end - p.start, 0)
+export const planned = (list: Block[]) => list.reduce((sum, p) => sum + p.end - p.start, 0)
 /** What was planned during a stretch. It is a reminder of what may be missing, never an answer. */
 export const plannedIn = (from: number, to: number) => PLAN.map((p) => ({ ...p, start: Math.max(p.start, from), end: Math.min(p.end, to) })).filter((p) => p.end > p.start)
 /** A timer running for longer than this is flagged, because it may have been left on. */
@@ -61,7 +65,7 @@ export const KEYS: Key[] = ['timer', 'gap', 'overlap']
 const EMPTY: Day = { timer: null, overlap: null, gap: null }
 
 export const initial = (): State => ({
-  cloud: EMPTY, conflicts: {}, phone: { online: true, view: EMPTY, base: EMPTY, pending: [] },
+  cloud: EMPTY, conflicts: {}, phone: { online: true, view: EMPTY, base: EMPTY, pending: [], today: TODAY }, today: TODAY,
   notice: { laptop: null, phone: null }, undone: null, history: [], reminder: false,
 })
 
@@ -132,13 +136,14 @@ export function same(a: Fix, b: Fix): boolean {
 }
 
 /** Copies the cloud to the phone while it is online. Offline, the phone keeps its own view. */
-const mirror = (s: State): State => (s.phone.online ? { ...s, phone: { online: true, view: s.cloud, base: s.cloud, pending: [] } } : s)
+const mirror = (s: State): State => (s.phone.online ? { ...s, phone: { online: true, view: s.cloud, base: s.cloud, pending: [], today: s.today } } : s)
 const without = (c: Conflicts, keys: Key[]): Conflicts => Object.fromEntries(Object.entries(c).filter(([k]) => !keys.includes(k as Key)))
 
 export type Action =
   | { type: 'fix'; key: Key; fix: Fix }
   | { type: 'choose'; key: Key; from: Device; by: Device; at: number }
   | { type: 'online'; online: boolean; at: number }
+  | { type: 'plan'; today: Block[]; text: string; by: Device; at: number }
   | { type: 'clear'; key: Key; by: Device; at: number }
   | { type: 'undo' | 'redo'; by: Device; at: number }
   | { type: 'dismiss'; device: Device }
@@ -183,7 +188,7 @@ export function reduce(s: State, a: Action): State {
       const both = taken.length > 0 && arrived.length > 0
       const laptop: Notice | null = matched.length ? { kind: 'match', matched, keys: taken } : both ? { kind: 'combined', keys: taken } : taken.length ? { kind: 'updated', from: 'phone', keys: taken } : pending.length ? null : s.notice.laptop
       const phone: Notice | null = matched.length ? { kind: 'match', matched, keys: arrived } : both ? { kind: 'combined', keys: arrived }
-        : arrived.length ? (arrived.every((k) => !s.cloud[k]) ? { kind: 'undone', from: 'laptop' } : { kind: 'updated', from: 'laptop', keys: arrived }) : pending.length ? null : s.notice.phone
+        : arrived.length ? (arrived.every((k) => !s.cloud[k]) ? { kind: 'undone', from: 'laptop' } : { kind: 'updated', from: 'laptop', keys: arrived }) : pending.length ? null : s.phone.today !== s.today ? { kind: 'plan', from: 'laptop' } : s.notice.phone
       return mirror({
         ...s, cloud: cloud as Day, conflicts, undone: taken.length ? null : s.undone, phone: { ...s.phone, online: true }, notice: { laptop, phone },
         history: [...s.history, ...pending.map((k): Event => ({ by: 'phone', at: view[k]!.at, offline: true, text: eventText(k, view[k]!) }))],
@@ -198,6 +203,7 @@ export function reduce(s: State, a: Action): State {
         notice: tell(a.by, { kind: 'chosen', from: a.by, key: a.key }), history: [...s.history, { by: a.by, at: a.at, text: `Conflict resolved: ${eventText(a.key, fix).toLowerCase()}` }],
       })
     }
+    case 'plan': return mirror({ ...s, today: a.today, notice: tell(a.by, { kind: 'plan', from: a.by }), history: [...s.history, { by: a.by, at: a.at, text: a.text }] })
     case 'clear': {
       const { key, by } = a
       if (by === 'phone' && !s.phone.online) return { ...s, phone: { ...s.phone, pending: s.phone.pending.filter((k) => k !== key), view: { ...s.phone.view, [key]: s.phone.base[key] } } }
@@ -232,7 +238,7 @@ export function scenario(kind: Scenario): State {
   if (kind === 'clean') {
     const stamp = { by: 'laptop' as const, at: PLANNED_END }
     const day: Day = { timer: { ...stamp, end: PLANNED_END }, overlap: { ...stamp, switchAt: OVERLAP.to }, gap: { ...stamp, kind: 'worked', ...GAP, note: 'Homepage design' } }
-    return { ...s, clean: true, cloud: day, phone: { online: true, view: day, base: day, pending: [] } }
+    return { ...s, clean: true, cloud: day, phone: { ...s.phone, view: day, base: day } }
   }
   const fix: TimerFix = { by: 'phone', at: h(24 + 8, 40), end: kind === 'same' ? PLANNED_END : h(16, 50) }
   return reduce(reduce(s, { type: 'online', online: false, at: fix.at }), { type: 'fix', key: 'timer', fix })

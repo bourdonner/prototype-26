@@ -3,7 +3,7 @@ import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, Ico
 import { NoticeCard } from './Notice'
 import { ENTRIES, Review, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
-import { CLIENT, clock, dur, GAP, money, PLANNED_TODAY, RATE, settled, split, TIMER_START, when, type Key } from './model'
+import { CLIENT, clock, dur, GAP, money, planned, RATE, settled, split, TIMER_START, when, type Key } from './model'
 
 const NAV = [
   ['Analyze', [[IconChartBar, 'Reports']]],
@@ -84,7 +84,7 @@ export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; 
               <div className="sum">
                 {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />{r.clean ? 'No items to check' : 'Checked'}</span> : <span className="pill">{r.left} to check</span>}
                 <div><strong className={fixed ? '' : 'off'}>{dur(r.saved)}</strong><small>{money(r.saved)} yesterday</small></div>
-                <div className="ahead"><b>{dur(PLANNED_TODAY)}</b><small>planned today</small></div>
+                <div className="ahead"><b>{dur(planned(r.today))}</b><small>planned today</small></div>
                 <CloseButton size="lg" aria-label={fixed ? 'Close' : 'Close and finish later'} onClick={close} />
               </div>
             </div>

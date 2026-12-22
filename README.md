@@ -11,14 +11,19 @@ The laptop page and the phone app behind the check are modelled on the time trac
 ## What to try
 Use the dark bar at the top. It is not part of the product.
 
-1. **Phone online.** On the phone the check is a set of cards: pick an answer and swipe right to save, or swipe left to leave it for later. The buttons do the same. The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
+1. **Phone online.** The phone shows one step at a time, with a progress bar. An item can be left for later. The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
 2. **Nothing to check.** The same summary opens on a day with no problems: hours recorded yesterday, hours planned today.
 3. **Phone ended the timer offline: same time.** Check yesterday with 17:00, then turn the phone's signal on. The two edits join.
 4. **Phone ended the timer offline: other time.** Do the same. Now both devices ask which time is right.
 5. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.
 
+## Speaking to the AI
+The microphone sits next to today's plan. Say or type a change, for example "Move contact page design to 2 pm", "I can only work 3 hours today" or "Add invoice review at 4 pm for 1 hour". The proposal shows before and after, and only Apply changes the plan.
+
+The voice is real where the browser supports it (Chrome, Edge, Safari), in English. The browser may send the audio to its own speech service. The understanding is a stand-in: `src/plan.ts` handles a small set of requests with rules, with no AI model behind it. A real version would put a model there and keep the same proposal step.
+
 ## Rules the record follows
-- A swipe never picks an answer. Right saves what was picked, left leaves the item for later, and each saved card can be undone.
+- On the phone, the last saved answer can be undone on its own.
 - Three things are flagged: a timer running for more than 8h, planned time with nothing recorded, and entries that overlap. Each question states the rule that flagged it.
 - A long timer can be right, so keeping it as it is, still running, is one of the answers.
 - An entry that crosses midnight stays one entry, but each day only counts its own hours.
@@ -39,7 +44,7 @@ Use the dark bar at the top. It is not part of the product.
 - The timer belongs to a client call.
 
 ## Not built
-Several separate stretches inside the empty time, invoices, and a native phone app.
+A real AI model, speaking to change yesterday's record, several separate stretches inside the empty time, invoices, and a native phone app.
 
 ## Run it
 ```
