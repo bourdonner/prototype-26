@@ -4,16 +4,20 @@ A working prototype: a freelancer repairs yesterday's time record on a laptop, a
 
 **[Open the prototype](https://bourdonner.github.io/toggl-assignment/)**
 
-Everything is fake data and frontend only. The phone is a second screen in the same page. Reloading starts over.
+Everything is fake data and frontend only. The laptop is a 1920 × 1080 screen that scales to fit your window, next to a phone. Reloading starts over.
+
+The page behind the check is modelled on the time tracker I used while researching. It is rebuilt with Mantine: no code, logo or assets were copied. Only what the task needs is interactive.
 
 ## What to try
 Use the dark bar at the top. It is not part of the product.
 
-1. **Phone online.** Answer the three questions and watch the phone change with you.
+1. **Phone online.** Answer the three questions on either device and watch the other one follow.
 2. **Phone ended the timer offline: same time.** Fix yesterday with 17:00, then turn the phone's signal on. The two edits join.
 3. **Phone ended the timer offline: other time.** Do the same. Now both devices ask which time is right.
+4. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.
 
 ## Rules the record follows
+- A long timer can be right, so keeping it as it is, still running, is one of the answers.
 - The app never fills time on its own. The plan is shown as a hint, and nothing is preselected.
 - Every answer shows the new total before it is saved.
 - If two devices disagree, the entry stays out of the total until the person chooses. The newest edit does not win silently.
@@ -26,7 +30,7 @@ Use the dark bar at the top. It is not part of the product.
 - The timer belongs to a client call.
 
 ## Not built
-Conflicts in anything but the timer's end, several separate stretches inside the empty time, invoices, and a native phone app.
+Several separate stretches inside the empty time, invoices, and a native phone app.
 
 ## Run it
 ```

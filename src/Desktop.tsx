@@ -1,0 +1,95 @@
+import { Button, CloseButton } from '@mantine/core'
+import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClock, IconDots, IconFileInvoice, IconFolder, IconLayoutSidebar, IconList, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconReceipt, IconSettings, IconSparkles, IconTag, IconTimeline, IconUmbrella, IconUser, IconUsers } from '@tabler/icons-react'
+import { NoticeCard } from './Notice'
+import { ENTRIES, Review, type ReviewState } from './Review'
+import { Timeline } from './Timeline'
+import { CLIENT, clock, dur, GAP, money, RATE, settled, TIMER_START, type Key } from './model'
+
+const NAV = [
+  ['Analyze', [[IconChartBar, 'Reports']]],
+  ['Plan', [[IconFolder, 'Projects'], [IconChecklist, 'Tasks'], [IconTimeline, 'Timeline']]],
+  ['Manage', [[IconUsers, 'Members'], [IconCircleCheck, 'Approvals'], [IconUmbrella, 'Time off'], [IconCalendarStats, 'Capacity']]],
+  ['Billing', [[IconUser, 'Clients'], [IconFileInvoice, 'Invoices'], [IconReceipt, 'Expenses']]],
+] as const
+const FOCUS: Record<Key, string[]> = { timer: ['timer', 'p2'], overlap: ['a', 'b'], gap: ['gap', 'p1', 'p2'] }
+const hms = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+
+/** The time tracker behind the review, rebuilt from a real account. Only what the task needs is interactive. */
+function Tracker({ r, now, onReview, onStop, covered }: { onStop: () => void; r: ReviewState; now: number; onReview: () => void; covered: boolean }) {
+  const running = r.running
+  const time = hms(Math.floor((now - TIMER_START) * 60))
+  return (
+    <div className="app" inert={covered}>
+      <aside className="side" aria-label="Main menu">
+        <div className="ws"><b>My workspace</b><IconChevronDown size={16} /><IconLayoutSidebar size={18} /></div>
+        <div className="ask"><IconSparkles size={18} />Ask anything<kbd>Ctrl K</kbd></div>
+        <div className="nav on"><IconClock size={20} />{running ? time : 'Timer'}{running && <i className="stop"><IconPlayerStopFilled size={10} /></i>}</div>
+        {NAV.map(([title, items]) => (
+          <div key={title}><p>{title} <IconChevronDown size={12} /></p>{items.map(([Icon, name]) => <div className="nav" key={name}><Icon size={20} />{name}</div>)}</div>
+        ))}
+        <div className="side-end"><div className="nav"><IconSettings size={20} />Settings</div><div className="nav me"><i>F</i>Freelancer<IconBell size={18} /></div></div>
+      </aside>
+      <div className="main">
+        <div className="bar1">
+          <span className={running ? 'what' : 'what idle'}>{running ? 'Client call' : 'What are you working on?'}</span>
+          <span className="chip"><IconPlus size={14} />Project or task</span><span className="chip"><IconTag size={14} />Tags</span>
+          <span className="clock">{running ? time : '0:00:00'}</span>
+          {running ? <button className="go stop" aria-label="Stop timer" onClick={onStop}><IconPlayerStopFilled size={16} /></button> : <span className="go"><IconPlayerPlayFilled size={16} /></span>}
+          <IconDots size={18} />
+        </div>
+        <div className="bar2"><span className="week"><IconChevronLeft size={16} /><IconCalendar size={18} />This week · W52<IconChevronRight size={16} /></span><span className="views"><IconCalendar size={18} /><b><IconList size={18} />List</b></span></div>
+        <div className="bar3">Tracked<i><b style={{ width: `${Math.min(100, (r.saved / 1440) * 100)}%` }} /></i><span>{dur(r.saved)}</span></div>
+        <div className="cols">
+          <div className="log">
+            <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><b>0m</b></div>
+            <p className="none">Nothing tracked yet.</p>
+            <div className="day"><h2>Yesterday</h2><span>Tue, Dec 22</span>
+              {r.left ? <Button size="xs" onClick={onReview}>Fix yesterday, {r.left} to check</Button> : <><span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked by you</span><Button size="xs" variant="subtle" onClick={onReview}>See what changed</Button></>}
+              <b>{dur(r.saved)}</b></div>
+            <ul>{[...r.list].reverse().map((e) => (
+              <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><strong>{e.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>{clock(e.start)} – {e.running ? '' : e.disputed ? '?' : clock(e.end)}</span><b>{e.disputed ? '?' : e.running ? time : dur(e.end - e.start)}</b></li>
+            ))}</ul>
+          </div>
+          <aside className="goals" aria-label="Goals and tasks">
+            <h2>Goals</h2><div className="ghost">Work 5 hours every day<small>Example</small></div>
+            <h2>Tasks</h2><div className="task"><b>Homepage design</b><em><IconFolder size={14} />{CLIENT}</em></div><div className="ghost">Add a task</div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; now: number; open: boolean; setOpen: (v: boolean) => void; onPreview: () => void }) {
+  const { state, dispatch, at } = r
+  const n = state.notice.laptop
+  const notice = n && <NoticeCard key={n.kind} notice={n} device="laptop" state={state} onUndo={() => r.act({ type: 'undo', by: 'laptop', at })} onRedo={() => r.act({ type: 'redo', by: 'laptop', at })} onDismiss={() => dispatch({ type: 'dismiss', device: 'laptop' })} />
+  const close = () => { r.reset(); setOpen(false) }
+  const ends = state.conflicts.timer && [state.conflicts.timer.laptop.end, state.conflicts.timer.phone.end].map((e) => (e === null ? 'removed' : e === 'running' ? 'still running' : clock(e))).join(' or ')
+  const fixed = settled(state)
+  return (
+    <>
+      <Tracker r={r} now={now} covered={open} onReview={() => { r.reset(); setOpen(true) }} onStop={() => { setOpen(true); if (r.record.timer) r.go('timer') }} />
+      {!open && notice && <div className="toast">{notice}</div>}
+      {open && (
+        <div className="veil">
+          <div className="modal" role="dialog" aria-label="Fix yesterday" onKeyDown={(e) => e.key === 'Escape' && close()}>
+            <div className="top">
+              <div><h2>{fixed ? 'Yesterday' : 'Welcome back. Yesterday needs a quick check'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>
+              <div className="sum">
+                {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked by you</span> : <span className="pill">{r.left} to check</span>}
+                <div><strong className={fixed ? '' : 'off'}>{dur(r.saved)}</strong><small>{money(r.saved)}</small></div>
+                <CloseButton size="lg" aria-label={fixed ? 'Close' : 'Close and finish later'} onClick={close} />
+              </div>
+            </div>
+            <div className="work">
+              <Timeline entries={r.list} active={r.active ? FOCUS[r.active] : null} preview={r.current ? ENTRIES[r.current.key] : []} disputedText={{ timer: `Ends ${ends}, not counted`, gap: 'Two answers, not counted' }}
+                focus={r.day.gap?.kind === 'worked' || r.disputed.includes('gap') ? null : { ...GAP, text: r.day.gap?.kind === 'off' ? 'Not working' : r.day.gap?.kind === 'unsure' ? 'Left out, not sure' : 'Nothing recorded' }} />
+              <div className="panel">{notice}<Review r={r} onPreview={onPreview} />{fixed && !r.editing && <Button size="md" className="finish" onClick={close}>Done</Button>}</div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}

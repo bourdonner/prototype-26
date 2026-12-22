@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Group, Radio, Stack, Text, TextInput } from '@mantine/core'
-import { clock, dur, GAP, OVERLAP, parseTime, PLANNED_END, TIMER_START, type Device, type Key, type State, type TimerFix } from './model'
+import { Button, Group, Radio, Stack, TextInput } from '@mantine/core'
+import { clock, dur, GAP, OVERLAP, parseTime, PLANNED_END, TIMER_START, type Conflicts, type Device, type Fix, type Key } from './model'
 
 type Option = { value: string; title: string; hint?: string; side?: string }
-export type Answer = { key: 'timer'; end: number | null } | { key: 'overlap'; switchAt: number } | { key: 'gap'; kind: 'worked'; from: number; to: number; note: string } | { key: 'gap'; kind: 'off' | 'unsure' }
+export type Answer = { key: 'timer'; end: number | null | 'running' } | { key: 'overlap'; switchAt: number } | { key: 'gap'; kind: 'worked'; from: number; to: number; note: string } | { key: 'gap'; kind: 'off' | 'unsure' }
 const LATEST = 23 * 60 + 59
 
 const COPY: Record<Key, { title: string; body: string; options: Option[] }> = {
   timer: {
     title: 'When did this timer end?',
-    body: 'You started it on your phone at 16:30 and it never stopped.',
+    body: 'It started on your phone at 16:30 and never stopped.',
     options: [
       { value: 'plan', title: '17:00', hint: 'When your planned block ended', side: '30m' },
       { value: 'other', title: 'Another time' },
+      { value: 'keep', title: 'Keep it as it is', hint: 'I’ve been working since 16:30' },
       { value: 'remove', title: 'Remove this entry', hint: 'It wasn’t work' },
     ],
   },
@@ -68,7 +69,7 @@ function TimeField({ label, value, onChange, min, max, error, base, auto }: { la
 }
 
 /** One question. Nothing is preselected: a suggestion is never saved unless the person picks it. */
-export function Question({ k, onDraft, onAnswer, effect, onCancel, compact }: { k: Key; onDraft?: (a: Answer | null) => void; onAnswer: (a: Answer) => void; effect?: React.ReactNode; onCancel?: () => void; compact?: boolean }) {
+export function Question({ k, onDraft, onAnswer, effect, onCancel, device }: { k: Key; onDraft?: (a: Answer | null) => void; onAnswer: (a: Answer) => void; effect?: React.ReactNode; onCancel?: () => void; device: Device }) {
   const { title, body, options } = COPY[k]
   const [value, setValue] = useState('')
   const [time, setTime] = useState('')
@@ -79,7 +80,7 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, compact }: { 
   const answer = ((): Answer | null => {
     if (k === 'timer') {
       const end = value === 'plan' ? PLANNED_END : value === 'other' ? parseTime(time, TIMER_START + 1, LATEST) : null
-      return value === 'remove' ? { key: 'timer', end: null } : end === null ? null : { key: 'timer', end }
+      return value === 'keep' ? { key: 'timer', end: 'running' } : value === 'remove' ? { key: 'timer', end: null } : end === null ? null : { key: 'timer', end }
     }
     if (k === 'overlap') {
       const at = value === 'start' ? OVERLAP.from : value === 'end' ? OVERLAP.to : value === 'other' ? parseTime(time, OVERLAP.from, OVERLAP.to) : null
@@ -96,25 +97,25 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, compact }: { 
   useEffect(() => { draft.current = onDraft })
   useEffect(() => { draft.current?.(JSON.parse(sig)) }, [sig])
 
-  const cta = !answer ? 'Save' : answer.key === 'timer' ? (answer.end === null ? 'Remove entry' : `End timer at ${clock(answer.end)}`)
+  const cta = !answer ? 'Save' : answer.key === 'timer' ? (answer.end === 'running' ? 'Keep it running' : answer.end === null ? 'Remove entry' : `End timer at ${clock(answer.end)}`)
     : answer.key === 'overlap' ? `Switch at ${clock(answer.switchAt)}` : answer.kind === 'worked' ? `Add ${dur(answer.to - answer.from)}` : answer.kind === 'off' ? 'Keep it empty' : 'Leave it out'
 
   return (
     <form className="question" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (answer) onAnswer(answer) }}>
       <h2 tabIndex={-1} data-question>{title}</h2>
-      <Text c="dimmed" size="sm" mb="md">{body}</Text>
-      <Choices options={compact ? options.filter((o) => o.value !== 'remove') : options} value={value} name={`${k}-${compact ? 'phone' : 'laptop'}`} label={title}
+      <p className="q-body">{body}</p>
+      <Choices options={options} value={value} name={`${k}-${device}`} label={title}
         onChange={(v) => { setValue(v); setTried(false); setTime(''); setTo('') }}
         extra={(v) => (
           v === 'other' ? <TimeField auto label={k === 'timer' ? 'Ended at' : 'Switched at'} value={time} onChange={setTime} error={tried} min={k === 'timer' ? TIMER_START + 1 : OVERLAP.from} max={k === 'timer' ? LATEST : OVERLAP.to} base={k === 'timer' ? TIMER_START : undefined} />
           : v === 'part' ? <><Group grow gap={8} align="flex-start"><TimeField auto label="From" value={time} onChange={setTime} error={tried} min={GAP.from} max={GAP.to - 1} /><TimeField label="To" value={to} onChange={setTo} error={tried} min={(parseTime(time, GAP.from, GAP.to - 1) ?? GAP.from) + 1} max={GAP.to} /></Group><NoteField value={note} onChange={setNote} /></>
           : v === 'all' ? <NoteField value={note} onChange={setNote} /> : null
         )} />
-      {tried && !value && <Text className="err" size="sm" mt={8} role="alert">Choose an option to continue.</Text>}
+      {tried && !value && <p className="err" role="alert">Choose an option to continue.</p>}
       {effect}
       <Group gap={8} mt="md">
-        <Button type="submit" flex={1}>{cta}</Button>
-        {onCancel && <Button variant="default" onClick={onCancel}>Cancel</Button>}
+        <Button type="submit" size="md" flex={1}>{cta}</Button>
+        {onCancel && <Button size="md" variant="default" onClick={onCancel}>Cancel</Button>}
       </Group>
     </form>
   )
@@ -123,26 +124,31 @@ const NoteField = ({ value, onChange }: { value: string; onChange: (v: string) =
   <TextInput className="time" label="What did you work on? (optional)" placeholder="Homepage design" value={value} maxLength={60} onChange={(e) => onChange(e.currentTarget.value)} />
 )
 
+const CONFLICT: Record<Key, { title: string; body: string }> = {
+  timer: { title: 'Which end time is right?', body: 'Your phone and laptop have different times for this call. It stays out of your total until you choose.' },
+  overlap: { title: 'Which switch time is right?', body: 'Your phone and laptop have different times. Your total is the same either way.' },
+  gap: { title: 'What is right for 14:30 to 16:30?', body: 'Your phone and laptop have different answers. This time stays out of your total until you choose.' },
+}
 /** Same question on both devices. Neither version wins by being newer. */
-export function Conflict({ conflict, device, onChoose }: { conflict: NonNullable<State['conflict']>; device: Device; onChoose: (end: TimerFix['end']) => void }) {
+export function Conflict({ k, conflicts, device, onChoose, onOther }: { k: Key; conflicts: Conflicts; device: Device; onChoose: (from: Device) => void; onOther: () => void }) {
   const [value, setValue] = useState('')
-  const [time, setTime] = useState('')
   const [tried, setTried] = useState(false)
+  const pair = conflicts[k]!
+  const { title, body } = CONFLICT[k]
   const row = (d: Device): Option => {
-    const f = conflict[d]
-    return { value: d, title: f.end === null ? 'Remove this entry' : clock(f.end), hint: `Set on your ${d} today at ${clock(f.at)}${f.offline ? ', while offline' : ''}`, side: f.end === null ? '0m' : dur(f.end - TIMER_START) }
+    const f = pair[d] as Fix
+    const time = 'end' in f ? (f.end === 'running' ? 'Keep it running' : f.end === null ? 'Remove this entry' : clock(f.end)) : 'switchAt' in f ? clock(f.switchAt) : f.kind === 'worked' ? `Worked ${clock(f.from)} to ${clock(f.to)}` : f.kind === 'off' ? 'Not working' : 'Not sure'
+    const side = 'end' in f ? (f.end === 'running' ? undefined : dur((f.end ?? TIMER_START) - TIMER_START)) : 'kind' in f && f.kind === 'worked' ? dur(f.to - f.from) : undefined
+    return { value: d, title: time, hint: `Set on your ${d} today at ${clock(f.at)}${f.offline ? ', while offline' : ''}`, side }
   }
-  const other = parseTime(time, TIMER_START + 1, LATEST)
-  const picked = value === 'laptop' || value === 'phone' ? conflict[value].end : other
-  const ok = value === 'laptop' || value === 'phone' || (value === 'other' && other !== null)
   return (
-    <form className="question" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (ok) onChoose(picked) }}>
-      <h2 tabIndex={-1} data-question>Which end time is right?</h2>
-      <Text c="dimmed" size="sm" mb="md">Your phone and laptop have different times for this call. It stays out of your total until you choose.</Text>
-      <Choices options={[row('laptop'), row('phone'), { value: 'other', title: 'Another time' }]} value={value} onChange={(v) => { setValue(v); setTried(false) }} name={`conflict-${device}`} label="Which end time is right?"
-        extra={(v) => v === 'other' && <TimeField auto label="Ended at" value={time} onChange={setTime} error={tried} min={TIMER_START + 1} max={LATEST} base={TIMER_START} />} />
-      {tried && !value && <Text className="err" size="sm" mt={8} role="alert">Choose a time to continue.</Text>}
-      <Button type="submit" fullWidth mt="md">{!ok ? 'Save on both devices' : picked === null ? 'Remove on both devices' : `Use ${clock(picked)} on both devices`}</Button>
+    <form className="question" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (value) onChoose(value as Device) }}>
+      <h2 tabIndex={-1} data-question>{title}</h2>
+      <p className="q-body">{body}</p>
+      <Choices options={[row('laptop'), row('phone')]} value={value} onChange={(v) => { setValue(v); setTried(false) }} name={`conflict-${k}-${device}`} label={title} />
+      {tried && !value && <p className="err" role="alert">Choose one to continue.</p>}
+      <Button type="submit" size="md" fullWidth mt="md">{value ? `Keep the ${value} version` : 'Save on both devices'}</Button>
+      <Button variant="subtle" fullWidth mt={4} onClick={onOther}>Neither is right</Button>
     </form>
   )
 }

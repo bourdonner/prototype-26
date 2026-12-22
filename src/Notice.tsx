@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, CloseButton, Group } from '@mantine/core'
 import { IconArrowBackUp, IconBellRinging, IconCheck, IconDeviceLaptop, IconDeviceMobile } from '@tabler/icons-react'
-import { clock, describe, openKeys, type Day, type Device, type Key, type Notice, type State } from './model'
+import { conflictKeys, describe, openKeys, type Day, type Device, type Key, type Notice, type State } from './model'
 
 export function Changes({ keys, day }: { keys: Key[]; day: Day }) {
   return <ul className="changes">{keys.map((k) => { const d = describe(k, day); return <li key={k}><s>{d.before}</s><b>{d.after}</b></li> })}</ul>
@@ -12,22 +12,22 @@ export function NoticeCard({ notice: n, device, state, onUndo, onRedo, onDismiss
   const [open, setOpen] = useState(device === 'laptop')
   const day = device === 'phone' ? state.phone.view : state.cloud
   const other = device === 'phone' ? 'laptop' : 'phone'
-  const left = openKeys(day).length + (state.conflict ? 1 : 0)
+  const left = openKeys(day).length + conflictKeys(state.conflicts).length
   const keys = 'keys' in n ? n.keys.filter((k) => day[k]) : []
   let title = '', text = ''
   if (n.kind === 'updated') {
     title = `Yesterday was updated on your ${n.from}`
     text = `${keys.length === 1 ? describe(keys[0], day).after : `${keys.length} changes`}.`
-    if (left && device === 'phone' && !state.conflict) text += ` ${left} still to check.`
+    if (left && device === 'phone' && !conflictKeys(state.conflicts).length) text += ` ${left} still to check.`
   } else if (n.kind === 'match') {
     title = 'Your phone and laptop match'
-    text = n.end === null ? 'You removed the call on both. Nothing else to do.' : `You ended the timer at ${clock(n.end)} on both, so we kept one entry.`
+    text = n.matched.length === 1 ? `Both say: ${describe(n.matched[0], day).after}. We kept one.` : `${n.matched.length} answers were the same on both. We kept one of each.`
   } else if (n.kind === 'combined') {
     title = 'Changes from both devices were combined'
     text = 'They were about different entries, so nothing was replaced.'
   } else if (n.kind === 'chosen') {
-    title = `You chose an end time on your ${n.from}`
-    text = n.end === null ? 'The call was removed here too.' : `The call now ends at ${clock(n.end)} here too.`
+    title = `You settled this on your ${n.from}`
+    text = `Here too: ${describe(n.key, day).after}.`
   } else if (n.kind === 'undone') {
     title = `Changes were undone on your ${n.from}`
     text = 'Yesterday is back to how it was, with the timer running.'
@@ -39,7 +39,7 @@ export function NoticeCard({ notice: n, device, state, onUndo, onRedo, onDismiss
     text = 'Your planned block ended at 17:00 and the timer is still running.'
   }
   const Icon = n.kind === 'match' ? IconCheck : n.kind === 'undone' ? IconArrowBackUp : n.kind === 'reminder' ? IconBellRinging : other === 'laptop' ? IconDeviceLaptop : IconDeviceMobile
-  const canUndo = (n.kind === 'updated' || n.kind === 'redone') && !state.conflict
+  const canUndo = (n.kind === 'updated' || n.kind === 'redone') && !conflictKeys(state.conflicts).length
   const offline = device === 'phone' && !state.phone.online
   return (
     <section className={`notice ${n.kind}`} role="status">

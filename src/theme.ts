@@ -1,6 +1,6 @@
 import { createTheme, type MantineColorsTuple } from '@mantine/core'
 
-const plum: MantineColorsTuple = ['#faeef8', '#f1dcee', '#e2b7dc', '#d28fc9', '#c46db9', '#b553a9', '#a23a97', '#8b2f81', '#7d2474', '#5f1758']
+const plum: MantineColorsTuple = ['#faeef8', '#f1dcee', '#e2b7dc', '#d28fc9', '#c46db9', '#b553a9', '#a84c9d', '#8f3d85', '#7d2474', '#5f1758']
 
 export const theme = createTheme({
   primaryColor: 'plum',

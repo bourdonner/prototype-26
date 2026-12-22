@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState } from 'react'
+import { Accordion, Button, Switch } from '@mantine/core'
+import { IconArrowBackUp, IconArrowRight, IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
+import { Conflict, Question, type Answer } from './Question'
+import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, total, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
+
+const toFix = (a: Answer, by: Device, at: number): Fix => {
+  const { key: _key, ...rest } = a
+  return { ...rest, by, at } as Fix
+}
+const SHORT: Record<Key, string> = { timer: 'Running timer', overlap: 'Overlapping entries', gap: 'Empty time' }
+export const ENTRIES: Record<Key, string[]> = { timer: ['timer'], overlap: ['a', 'b'], gap: ['gap'] }
+
+/** Everything one device needs to show and fix yesterday. Both devices use this same hook. */
+export function useReview(state: State, dispatch: (a: Action) => void, now: number, device: Device) {
+  const [editing, setEditing] = useState<Key | null>(null)
+  const [draft, setDraft] = useState<Answer | null>(null)
+  const moved = useRef(false)
+  const root = useRef<HTMLDivElement>(null)
+  const linked = device === 'laptop' || state.phone.online
+  const record: Day = device === 'laptop' ? state.cloud : state.phone.view
+  const conflicts = linked ? state.conflicts : {}
+  const disputed = conflictKeys(conflicts)
+  const open = openKeys(record)
+  const active: Key | null = editing ?? disputed.at(0) ?? open.at(0) ?? null
+  const asking = active && !editing && disputed.includes(active) ? 'conflict' : active ? 'question' : 'done'
+  const at = Math.floor(now)
+  const current = draft && draft.key === active && asking === 'question' ? draft : null
+  const day: Day = current ? { ...record, [current.key]: toFix(current, device, at) } : record
+  const stillDisputed = current ? disputed.filter((k) => k !== current.key) : disputed
+  const list = entries(day, now, stillDisputed).sort((a, b) => a.start - b.start)
+  const stepId = `${asking}-${active}`
+  useEffect(() => {
+    if (!moved.current) return
+    moved.current = false
+    root.current?.querySelector<HTMLElement>('[data-question]')?.focus()
+  }, [stepId])
+  const go = (key: Key | null) => { moved.current = true; setDraft(null); setEditing(key) }
+  const act = (a: Action) => { go(null); dispatch(a) }
+  return {
+    state, dispatch, device, at, linked, record, conflicts, disputed, open, active, asking, current, day, list, editing, root, go, act, setDraft,
+    running: !disputed.includes('timer') && (!record.timer || record.timer.end === 'running'),
+    left: open.length + disputed.length, saved: total(entries(record, now, disputed)), next: total(list),
+    reset: () => { setEditing(null); setDraft(null) },
+    answer: (a: Answer) => act({ type: 'fix', key: a.key, fix: toFix(a, device, at) }),
+  }
+}
+export type ReviewState = ReturnType<typeof useReview>
+
+export function Review({ r, onPreview, before, children }: { before?: React.ReactNode; r: ReviewState; onPreview: () => void; children?: React.ReactNode }) {
+  const { state, device, active, asking, linked, saved } = r
+  const other = device === 'laptop' ? 'phone' : 'laptop'
+  const phoneOn = state.phone.online
+  return (
+    <div className="review" ref={r.root}>
+      {asking === 'done' && (
+        <div className="receipt">
+          <h2 tabIndex={-1} data-question>{r.running ? 'Yesterday is checked' : 'Yesterday is fixed'}</h2>
+          <div className="big">{dur(saved)}<span>{money(saved)} for {CLIENT}</span></div>
+          {r.running && <p className="q-body">Your call timer is still running, so this total keeps growing.</p>}
+          <p className={phoneOn ? 'sync' : 'sync wait'}>
+            {phoneOn ? <IconCloudCheck size={18} aria-hidden="true" /> : <IconCloudOff size={18} aria-hidden="true" />}
+            {phoneOn ? `Your ${other} shows the same record.` : device === 'laptop' ? 'Your phone is offline. It will update when it reconnects.' : 'You’re offline. Your laptop will get this when you reconnect.'}
+          </p>
+        </div>
+      )}
+      {before}
+      {asking === 'conflict' && <Conflict key={active} k={active!} conflicts={r.conflicts} device={device} onOther={() => r.go(active)} onChoose={(from) => r.act({ type: 'choose', key: active!, from, by: device, at: r.at })} />}
+      {asking === 'question' && (
+        <div>
+          {!r.editing && <p className="step">{KEYS.length - r.open.length + 1} of {KEYS.length}</p>}
+          <Question key={active + (r.editing ? '-edit' : '')} k={active!} device={device} onDraft={r.setDraft} onAnswer={r.answer} onCancel={r.editing ? () => r.go(null) : undefined}
+            effect={r.current && <p className="effect" role="status">Yesterday <span>{dur(saved)}</span><IconArrowRight size={16} aria-label="becomes" /><b>{dur(r.next)}</b></p>} />
+        </div>
+      )}
+      {children}
+      {r.open.length < KEYS.length && (
+        <ul className="fixed">
+          {KEYS.filter((k) => r.record[k] && !r.disputed.includes(k) && k !== r.editing).map((k) => (
+            <li key={k}><span><small>{SHORT[k]}</small><b>{describe(k, r.record).after}</b></span><Button size="compact-md" variant="subtle" aria-label={`Change: ${SHORT[k]}`} onClick={() => r.go(k)}>Change</Button></li>
+          ))}
+        </ul>
+      )}
+      {asking === 'done' && (
+        <>
+          <div className="next">
+            <Switch checked={state.reminder} onChange={(e) => r.dispatch({ type: 'reminder', on: e.currentTarget.checked })} label="Tell me when a timer runs past my plan" description="You’ll get a message on your phone at the planned end, not the next morning." />
+            {state.reminder && <Button variant="default" mt="sm" disabled={!phoneOn} onClick={() => { r.dispatch({ type: 'preview' }); onPreview() }}>{device === 'laptop' ? 'Show an example on the phone' : 'Show an example'}</Button>}
+          </div>
+          {linked && <Button className="undo" variant="subtle" leftSection={<IconArrowBackUp size={16} />} onClick={() => r.act({ type: 'undo', by: device, at: r.at })}>Undo all changes</Button>}
+        </>
+      )}
+      {state.history.length > 0 && linked && (
+        <Accordion variant="default" className="history"><Accordion.Item value="h"><Accordion.Control>Change history ({state.history.length})</Accordion.Control><Accordion.Panel>
+          <ol>{[...state.history].reverse().map((e, i) => <li key={i}><b>{e.text}</b><small>{clock(e.at)} on your {e.by}{e.offline ? ', while offline' : ''}</small></li>)}</ol>
+        </Accordion.Panel></Accordion.Item></Accordion>
+      )}
+    </div>
+  )
+}
+export const shortNames = (keys: Key[]) => keys.map((k) => SHORT[k])
