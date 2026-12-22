@@ -3,6 +3,7 @@ import { IconPencil } from '@tabler/icons-react'
 import { Adjust, HINT, withLive, type Live } from './Adjust'
 import { Pages, TabBar, type Tab } from './Pages'
 import type { Answer } from './Question'
+import { PlanToggle } from './PlanSwitch'
 import { clock, dur, MIDNIGHT, PLAN, GAP, OVERLAP, plannedIn, TIMER_START, when, type Entry, type Key } from './model'
 
 const START = 12 * 60 + 45
@@ -29,12 +30,12 @@ type Props = {
   /** One column at a time, for a narrow screen */
   tabs?: boolean
   /** Only what was recorded */
-  noPlan?: boolean
+  noPlan?: boolean; onPlan?: (v: boolean) => void
 }
 const NAME: Record<Key, string> = { timer: 'Client call', overlap: 'Homepage layout and Homepage copy', gap: '14:30 to 16:30' }
 
 /** One day only. An entry that goes past midnight is cut there, and what comes after belongs to the next day. */
-export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel, settled = [], onChange, adjust, onAdjust, tabs, noPlan }: Props) {
+export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel, settled = [], onChange, adjust, onAdjust, tabs, noPlan, onPlan }: Props) {
   const [tab, setTab] = useState<Tab>('recorded')
   // Questions are about what was recorded.
   useEffect(() => setTab('recorded'), [adjust, picked])
@@ -110,7 +111,7 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
   )
   return (
     <div className={`tl${live ? ' dragging' : ''}${noPlan ? ' no-plan' : ''}`}>
-      {tabs ? <TabBar tab={tab} setTab={setTab} /> : <div className="tl-head" aria-hidden="true"><span /><span>Planned</span><span>Recorded{adjust && <em>{HINT[adjust]}</em>}</span></div>}
+      {tabs ? <TabBar tab={tab} setTab={setTab} /> : <div className="tl-head"><span /><span><span aria-hidden="true">Planned</span>{onPlan && !noPlan && <PlanToggle hidden={false} onChange={onPlan} />}</span><span><span aria-hidden="true">Recorded{adjust && <em>{HINT[adjust]}</em>}</span>{onPlan && noPlan && <PlanToggle hidden onChange={onPlan} />}</span></div>}
       <div className="tl-scroll" ref={box} tabIndex={0} role="group" aria-label="Timeline">
         {room > 0 && <div className="tl-body" style={{ height: y(last) }}>
           <div className="tl-hours" aria-hidden="true">{hours.map((t) => <span key={t} className={t % 60 ? 'minor' : ''} style={{ top: y(t) }}>{clock(t)}</span>)}</div>

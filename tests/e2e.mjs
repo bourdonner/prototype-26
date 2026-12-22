@@ -99,7 +99,7 @@ await Promise.all([
     await next('Overlapping entries'); await h.shot('1'); await answer('14:10', 'Switch at 14:10'); await next('Planned time not recorded'); await answer('Worked 14:30', 'Add 2h'); await next('Timer running for over 8h'); await answer('17:00', 'End timer at 17:00'); assert.equal(await h.sum(), '4h')
   }),
   flow('hide-in-check', W, async (h) => {
-    await h.L.locator('.modal').getByRole('button', { name: 'Hide previously planned' }).click(); await h.shot('1'); assert.ok(!(await h.L.locator('.tl .plan').first().isVisible())); await h.L.locator('.modal').getByRole('button', { name: 'Show previously planned' }).click(); await h.p.waitForTimeout(500); assert.ok(await h.L.locator('.tl .plan').first().isVisible())
+    await h.L.locator('.modal').getByRole('button', { name: 'Hide planned' }).click(); await h.shot('1'); assert.ok(!(await h.L.locator('.tl .plan').first().isVisible())); { const show = h.L.locator('.modal').getByRole('button', { name: 'Show planned' }); assert.ok(await show.evaluate((e) => e === document.activeElement), 'focus stays on the switch'); await show.click() } await h.p.waitForTimeout(500); assert.ok(await h.L.locator('.tl .plan').first().isVisible())
   }),
   flow('timeline', W, async (h) => {
     const slider = (s, n) => s.getByRole('slider', { name: n }), drag = async (el, dy) => { const b = await el.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await h.p.mouse.move(x, y); await h.p.mouse.down(); await h.p.mouse.move(x, y + dy / 2, { steps: 4 }); await h.p.mouse.move(x, y + dy, { steps: 4 }) }
