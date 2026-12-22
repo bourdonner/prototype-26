@@ -13,7 +13,7 @@ const sum = (s: m.State) => m.total(m.entries(s.cloud, at, m.conflictKeys(s.conf
 const phoneSum = (s: m.State) => m.total(m.entries(s.phone.view, at, s.phone.online ? m.conflictKeys(s.conflicts) : []))
 const worked = { kind: 'worked', from: 870, to: 990, note: '' }
 
-test('starts wrong: overlap counted twice and a timer that ran past midnight', () => { assert.equal(sum(m.initial()), 70 + 40 + 450); assert.equal(m.total(m.entries(m.initial().cloud, at), 'today'), 552) })
+test('starts wrong: overlap counted twice and a timer that ran past midnight', () => { assert.equal(sum(m.initial()), 70 + 40 + 1002) })
 test('each answer moves the total to the right place', () => {
   let s = run(m.initial(), timer(1020)); assert.equal(sum(s), 140)
   s = run(s, overlap(850)); assert.equal(sum(s), 120)
@@ -114,11 +114,11 @@ test('answering again settles a conflict', () => {
   const s = run(m.scenario('different'), timer(1020), online(true), timer(1015)); assert.deepEqual(s.conflicts, {}); assert.equal(s.cloud.timer?.end, 1015)
 })
 test('a long timer can be right: keeping it changes nothing and it keeps counting', () => {
-  const s = run(m.initial(), timer('running' as never)); assert.equal(sum(s), 70 + 40 + 450); assert.ok(!m.openKeys(s.cloud).includes('timer'))
-  assert.equal(m.total(m.entries(s.cloud, at + 10)), 560); assert.equal(m.total(m.entries(s.cloud, at + 10), 'today'), 562)
+  const s = run(m.initial(), timer('running' as never)); assert.equal(sum(s), 70 + 40 + 1002); assert.ok(!m.openKeys(s.cloud).includes('timer'))
+  assert.equal(m.total(m.entries(s.cloud, at + 10)), 1122)
 })
-test('a timer can end after midnight, and each day gets its own hours', () => {
-  const list = m.entries(run(m.initial(), timer(1500)).cloud, at); assert.equal(m.total(list), 560); assert.equal(m.total(list, 'today'), 60); assert.equal(m.when(1500), '01:00 next day')
+test('a timer can end after midnight, and all its hours stay on the day it started', () => {
+  const list = m.entries(run(m.initial(), timer(1500)).cloud, at); assert.equal(m.total(list), 620); assert.equal(m.when(1500), '01:00 next day')
 })
 
 test('check today is seen once, and a phone that saw it offline tells the others', () => {

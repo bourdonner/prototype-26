@@ -37,7 +37,7 @@ When a planned block names two tasks, such as "Contact page design and call", Ch
 - On the phone, the last saved answer can be undone on its own.
 - Three things are flagged: a timer running for more than 8h, planned time with nothing recorded, and entries that overlap. Each question states the rule that flagged it.
 - A long timer can be right, so keeping it as it is, still running, is one of the answers.
-- An entry that crosses midnight stays one entry, but each day only counts its own hours.
+- An entry belongs to the day it started, with all its hours, even when it ends after midnight. It never appears under today.
 - Questions go from the newest entry to the oldest, because the freshest memory helps with the older ones.
 - The timeline zooms to what is being asked, so a 16 hour timer never hides a 20 minute problem.
 - Planned work with nothing recorded is drawn as a dashed block, as a reminder. It never counts by itself.

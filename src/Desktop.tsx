@@ -4,7 +4,7 @@ import { aboutToday, NoticeCard } from './Notice'
 import { problem } from './YesterdayPage'
 import { calendar, waitingFor, Reminder, Review, TodayPlan, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
-import { CLIENT, clock, dur, GAP, money, planned, RATE, settled, MIDNIGHT, split, TIMER_START, type Key } from './model'
+import { CLIENT, clock, dur, GAP, money, planned, RATE, settled, MIDNIGHT, TIMER_START, when, type Key } from './model'
 
 const NAV = [
   ['Analyze', [[IconChartBar, 'Reports']]],
@@ -20,7 +20,6 @@ const hms = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) 
 /** The time tracker behind the review, rebuilt from a real account. Only what the task needs is interactive. */
 function Tracker({ r, now, onReview, onToday, onStop, covered }: { onToday: () => void; onStop: () => void; r: ReviewState; now: number; onReview: () => void; covered: boolean }) {
   const running = r.running
-  const late = r.list.find((e) => !e.disputed && split(e).today > 0)
   const time = hms(Math.floor((now - TIMER_START) * 60))
   return (
     <div className="app" inert={covered}>
@@ -42,16 +41,16 @@ function Tracker({ r, now, onReview, onToday, onStop, covered }: { onToday: () =
           <IconDots size={18} />
         </div>
         <div className="bar2"><span className="week"><IconChevronLeft size={16} /><IconCalendar size={18} />This week · W52<IconChevronRight size={16} /></span><span className="views"><IconCalendar size={18} /><b><IconList size={18} />List</b></span></div>
-        <div className="bar3">Tracked<i><b style={{ width: `${Math.min(100, ((r.saved + r.savedToday) / 1440) * 100)}%` }} /></i><span>{dur(r.saved + r.savedToday)}</span></div>
+        <div className="bar3">Tracked<i><b style={{ width: `${Math.min(100, (r.saved / 1440) * 100)}%` }} /></i><span>{dur(r.saved)}</span></div>
         <div className="cols">
           <div className="log">
-            <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><Button size="xs" variant="subtle" onClick={onToday}>Check today, {dur(planned(r.today))} planned</Button><b>{dur(r.savedToday)}</b></div>
-            {late ? <ul><li className={late.running ? 'warn' : ''}><strong>{late.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>Since yesterday, {late.running ? 'still running' : `until ${clock(late.end)}`}</span><b>{dur(split(late).today)}</b></li></ul> : <p className="none">No time recorded.</p>}
+            <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><Button size="xs" variant="subtle" onClick={onToday}>Check today, {dur(planned(r.today))} planned</Button><b>0m</b></div>
+            <p className="none">No time recorded.</p>
             <div className="day"><h2>Yesterday</h2><span>Tue, Dec 22</span>
               {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <><span className="pill ok"><IconCheck size={14} aria-hidden="true" />{r.clean ? 'No items to check' : 'Checked'}</span>{!r.clean && <Button size="xs" variant="subtle" onClick={onReview}>See what changed</Button>}</>}
               <b>{dur(r.saved)}</b></div>
             <ul>{[...r.list].reverse().map((e) => (
-              <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><strong>{e.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>{clock(e.start)} – {e.disputed ? '?' : clock(Math.min(e.end, 1440))}</span><b>{e.disputed ? '?' : dur(split(e).yesterday)}</b></li>
+              <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><strong>{e.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>{clock(e.start)} – {e.disputed ? '?' : e.running ? 'still running' : when(e.end)}</span><b>{e.disputed ? '?' : dur(e.end - e.start)}</b></li>
             ))}</ul>
           </div>
           <aside className="goals" aria-label="Goals and tasks">

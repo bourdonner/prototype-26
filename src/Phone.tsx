@@ -5,14 +5,7 @@ import { aboutToday, NoticeCard } from './Notice'
 import { Lock } from './Lock'
 import { YesterdayPage } from './YesterdayPage'
 import { Reminder, Sync, TodayPlan, type ReviewState } from './Review'
-import { clock, dur, GAP, planned, split, TIMER_START, when, type Entry } from './model'
-
-/** A bar for an entry that crossed midnight, cut where the day changes. */
-function Days({ entry }: { entry: Entry }) {
-  const { yesterday, today } = split(entry)
-  if (!today) return null
-  return <div className="days"><div style={{ flexGrow: yesterday }}><i />{dur(yesterday)} yesterday</div><div style={{ flexGrow: today }}><i />{dur(today)} today</div></div>
-}
+import { clock, dur, GAP, planned, TIMER_START, when, type Entry } from './model'
 
 /** Yesterday on the home screen, as a list */
 function DayList({ r }: { r: ReviewState }) {
@@ -23,7 +16,7 @@ function DayList({ r }: { r: ReviewState }) {
     <ul className="ph-list" aria-label="Entries">
       {rows.reverse().map((e) => e === 'hole'
         ? <li key="hole" className={r.day.gap ? '' : 'warn'}><span><b>{hole}</b><small>{clock(GAP.from)} to {clock(GAP.to)}</small></span><span>{r.day.gap ? '0m' : '?'}</span></li>
-        : <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><span><b>{e.label}</b><small>{e.disputed ? 'Not counted until you select one' : e.running ? '16:30, still running' : `${clock(e.start)} to ${when(e.end)}`}</small></span><span>{e.disputed ? '?' : dur(e.end - e.start)}</span>{!e.disputed && <Days entry={e} />}</li>)}
+        : <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><span><b>{e.label}</b><small>{e.disputed ? 'Not counted until you select one' : e.running ? '16:30, still running' : `${clock(e.start)} to ${when(e.end)}`}</small></span><span>{e.disputed ? '?' : dur(e.end - e.start)}</span></li>)}
     </ul>
   )
 }

@@ -4,7 +4,7 @@ import { IconArrowBackUp, IconArrowRight, IconCloudCheck, IconCloudOff } from '@
 import { Conflict, Question, type Answer } from './Question'
 import { SplitTask } from './Split'
 import { Voice } from './Voice'
-import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, GAP, MIDNIGHT, planned, PLANNED, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
+import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, GAP, planned, PLANNED, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
 
 const toFix = (a: Answer, by: Device, at: number): Fix => {
   const { key: _key, ...rest } = a
@@ -57,7 +57,6 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
     state, dispatch, device, at, linked, record, conflicts, disputed, open, active, asking, current, day, list, editing, root, go, act, setDraft,
     running: !disputed.includes('timer') && (!record.timer || record.timer.end === 'running'),
     left: open.length + disputed.length, saved: total(entries(record, now, disputed)), next: total(list),
-    savedToday: total(entries(record, now, disputed), 'today'),
     todaySeen: device === 'laptop' ? state.todaySeen : state.phone.todaySeen,
     today: device === 'laptop' ? state.today : state.phone.today,
     clean: !!state.clean,
@@ -82,7 +81,7 @@ export function calendar(r: ReviewState) {
   const ends = timer && [timer.laptop.end, timer.phone.end].map((e) => (e === null ? 'removed' : e === 'running' ? 'still running' : when(e))).join(' or ')
   return {
     entries: r.list, preview: r.current ? ENTRIES[r.current.key] : [], disputedText: { timer: `Ends ${ends}, not counted`, gap: 'Two answers, not counted' },
-    dropped: r.active === 'timer' && r.asking === 'question' && !call?.running ? [call?.end ?? TIMER_START, MIDNIGHT] as [number, number] : null,
+    dropped: r.active === 'timer' && r.asking === 'question' && !call?.running ? [call?.end ?? TIMER_START, r.at] as [number, number] : null,
     focus: gap === 'worked' || r.disputed.includes('gap') ? null : { ...GAP, text: gap === 'off' ? 'Not worked' : gap === 'unsure' ? 'Not sure, not counted' : 'Nothing recorded' },
   }
 }
@@ -97,7 +96,6 @@ export function TodayPlan({ r, onPending }: { r: ReviewState; onPending?: (v: bo
     <div className="today">
       <div className="big">{dur(planned(r.today))}<span>Planned today</span><span>{money(planned(r.today))} for {CLIENT}</span></div>
       <ul>{r.today.map((t) => <li key={t.id}><span><b>{t.label}</b><small>{clock(t.start)} to {clock(t.end)}</small></span><span>{dur(t.end - t.start)}</span></li>)}</ul>
-      {r.savedToday > 0 && <p className="q-body">{dur(r.savedToday)} recorded today.{r.running && ' The timer is still running.'}</p>}
       {r.linked && <SplitTask plan={r.today} kept={r.kept} onKeep={r.keep} onApply={(today, text) => r.dispatch({ type: 'plan', today, text, by: r.device, at: r.at })} />}
       <Voice onPending={onPending} plan={r.today} online={r.linked} onApply={(today, text) => r.dispatch({ type: 'plan', today, text, by: r.device, at: r.at })} />
     </div>

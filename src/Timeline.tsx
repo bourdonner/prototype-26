@@ -48,6 +48,7 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
   const entries = withLive(all, live).map((e) => ({ ...e, end: Math.min(e.end, MIDNIGHT), over: e.end > MIDNIGHT, until: e.end }))
   const ending = live?.edge === 'end'
   const dropped = ending ? [live.at, MIDNIGHT] : left && [left[0], Math.min(left[1], MIDNIGHT)]
+  const uncounted = left ? left[1] - left[0] : 0
   // While an edge is being dragged the scale stays still, or the time would slide away from the finger.
   const night = !!dropped || entries.some((e) => e.over)
   const last = night ? MIDNIGHT + (center && room ? Math.max(20, (28 * (center[1] - center[0])) / (room * 0.74)) : 20) : Math.max(17 * 60 + 45, ...entries.map((e) => e.end + 20))
@@ -92,13 +93,13 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
         return (
           <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.over && 'over', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 58 && 'short'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + 1, height }}>
             <strong>{e.label}</strong>
-            <span>{e.running ? `16:30, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${when(e.until)}`}{!e.disputed && !lane && !e.over && <i className="len"> · {dur(e.end - e.start)}</i>}</span>
+            <span>{e.running ? `16:30, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${when(e.until)}`}{!e.disputed && !lane && <i className="len"> · {dur(e.until - e.start)}</i>}</span>
             {height > 80 && e.source === 'added' && <span className="src"><IconPencil size={14} aria-hidden="true" />Added manually</span>}
-            {e.over && height > 100 && !e.disputed && <span className="past">{dur(e.end - e.start)} until midnight</span>}
+            {e.over && height > 100 && !e.disputed && <span className="past">Continues after midnight</span>}
           </li>
         )
       })}
-      {dropped && dropped[1] > dropped[0] && <li className="dropped" style={{ top: y(dropped[0]) + 3, height: (dropped[1] - dropped[0]) * px - 4 }}>{!ending && `${dur(dropped[1] - dropped[0])} not counted`}</li>}
+      {dropped && dropped[1] > dropped[0] && <li className="dropped" style={{ top: y(dropped[0]) + 3, height: (dropped[1] - dropped[0]) * px - 4 }}>{!ending && `${dur(uncounted)} not counted`}</li>}
       {lanes && <li className={`twice${tone('a')}`} style={{ top: y(b.start), height: (a.end - b.start) * px }}><span>{dur(a.end - b.start)} counted twice</span></li>}
       {onChange && settled.filter((k) => k !== 'timer' || entries.some((e) => e.id === 'timer')).map((k) => <li key={k} className="pin settled" style={own(k)}><button aria-label={`Adjust: ${NAME[k]}`} onClick={() => onChange(k)} /></li>)}
       {adjust && onAdjust && <Adjust key={adjust} k={adjust} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={onAdjust} tips={tabs} />}

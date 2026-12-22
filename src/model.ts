@@ -83,10 +83,8 @@ export function entries(day: Day, now: number, disputed: Key[] = []): Entry[] {
   else if (day.timer.end !== null) list.push({ id: 'timer', start: TIMER_START, end: day.timer.end, label: 'Client call', source: 'phone' })
   return list
 }
-/** An entry can cross midnight. It stays one entry, but each day only gets its own hours. */
-export const split = (e: { start: number; end: number }) => ({ yesterday: Math.min(e.end, MIDNIGHT) - e.start, today: Math.max(0, e.end - MIDNIGHT) })
-/** Adds one day up the way it would be billed. A disputed entry never counts. */
-export const total = (list: Entry[], day: 'yesterday' | 'today' = 'yesterday') => list.filter((e) => !e.disputed).reduce((sum, e) => sum + split(e)[day], 0)
+/** Adds yesterday up. An entry belongs to the day it started, with all its hours, even past midnight. A disputed entry never counts. */
+export const total = (list: Entry[]) => list.filter((e) => !e.disputed).reduce((sum, e) => sum + e.end - e.start, 0)
 export const openKeys = (day: Day) => KEYS.filter((k) => !day[k])
 export const conflictKeys = (c: Conflicts) => KEYS.filter((k) => c[k])
 export const settled = (s: State) => !conflictKeys(s.conflicts).length && openKeys(s.cloud).length === 0
