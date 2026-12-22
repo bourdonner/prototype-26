@@ -90,11 +90,11 @@ export function calendar(r: ReviewState) {
 export const waitingFor = (r: ReviewState) => KEYS.filter((k) => (r.open.includes(k) || r.disputed.includes(k)))
 export const alerts = (n: number) => (n === 1 ? '1 alert' : `${n} alerts`)
 
-export function Reminder({ r, onPreview }: { r: ReviewState; onPreview: () => void }) {
+export function Reminder({ r }: { r: ReviewState }) {
   return (
     <div className="next">
       <Switch checked={r.state.reminder} onChange={(e) => r.dispatch({ type: 'reminder', on: e.currentTarget.checked })} label="Notify me when a timer reaches its planned end" />
-      {r.state.reminder && <Button variant="default" mt="sm" disabled={!r.state.phone.online} onClick={() => { r.dispatch({ type: 'preview' }); onPreview() }}>Show an example</Button>}
+      {r.state.reminder && <Button variant="default" mt="sm" disabled={!!r.state.nudge} onClick={() => r.dispatch({ type: 'preview' })}>Show an example</Button>}
     </div>
   )
 }

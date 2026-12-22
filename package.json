@@ -16,7 +16,8 @@
     "@mantine/hooks": "^9.9.1",
     "@tabler/icons-react": "^3.61.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "voice-glow": "^0.5.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

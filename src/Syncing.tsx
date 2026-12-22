@@ -11,6 +11,7 @@ const TRIP = 1500, REST = 1800
 function origin(a: Action): Device | 'phone back' | null {
   if (a.type === 'fix') return a.fix.by
   if (a.type === 'choose' || a.type === 'plan' || a.type === 'clear' || a.type === 'rename' || a.type === 'undo' || a.type === 'redo') return a.by
+  if (a.type === 'nudge') return a.by ?? null
   return a.type === 'online' && a.online ? 'phone back' : null
 }
 

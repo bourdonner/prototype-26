@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Group, Radio, Stack, TextInput } from '@mantine/core'
 import { TimeWheel } from './Wheel'
+import { useSuggestion } from './suggest'
 import { clock, dur, when, GAP, LONG_TIMER, OVERLAP, PLANNED_END, TIMER_START, type Conflicts, type Device, type Fix, type Key } from './model'
 
 type Option = { value: string; title: string; hint?: string; side?: string }
@@ -90,9 +91,6 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, devi
   useEffect(() => { draft.current = onDraft })
   useEffect(() => { draft.current?.(JSON.parse(sig)) }, [sig])
 
-  const cta = !answer ? 'Save' : answer.key === 'timer' ? (answer.end === 'running' ? 'Keep it running' : answer.end === null ? 'Remove entry' : `End timer at ${when(answer.end)}`)
-    : answer.key === 'overlap' ? `Switch at ${clock(answer.switchAt)}` : answer.kind === 'worked' ? `Add ${dur(answer.to - answer.from)}` : answer.kind === 'off' ? 'Save as not worked' : 'Leave out of total'
-
   return (
     <form className={tried && !value ? 'question bad' : 'question'} noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (answer) onAnswer(answer); else if (!value) shake(e.currentTarget) }}>
       <h2 tabIndex={-1} data-question>{title}</h2>
@@ -100,15 +98,15 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, devi
       <Choices options={options} value={value} name={`${k}-${device}`} label={title}
         onChange={(v) => { setValue(v); setTried(false); setTime(k === 'timer' ? PLANNED_END : k === 'overlap' ? (OVERLAP.from + OVERLAP.to) / 2 : GAP.from); setTo(GAP.to) }}
         extra={(v) => (
-          v === 'other' ? <TimeWheel label={k === 'timer' ? 'Ended at' : 'Switched at'} value={time} onChange={setTime} min={k === 'timer' ? TIMER_START + 1 : OVERLAP.from} max={k === 'timer' ? now : OVERLAP.to} base={k === 'timer' ? TIMER_START : undefined} />
-          : v === 'part' ? <><div className="wheels"><TimeWheel label="From" value={time} onChange={(v) => { setTime(v); setTo(Math.max(to, v + 1)) }} min={GAP.from} max={GAP.to - 1} /><TimeWheel label="To" value={to} onChange={setTo} min={time + 1} max={GAP.to} /></div><NoteField value={note} onChange={setNote} /></>
+          v === 'other' ? <TimeWheel label={k === 'timer' ? 'Ended at' : 'Switched at'} value={time} onChange={setTime} min={k === 'timer' ? TIMER_START + 1 : OVERLAP.from} max={k === 'timer' ? now : OVERLAP.to} base={k === 'timer' ? TIMER_START : undefined} why={k === 'timer' ? 'The timer started at 16:30.' : 'The entries overlap in this interval.'} />
+          : v === 'part' ? <><div className="wheels"><TimeWheel label="From" value={time} onChange={(v) => { setTime(v); setTo(Math.max(to, v + 1)) }} min={GAP.from} max={GAP.to - 1} why="Other entries take the rest." /><TimeWheel label="To" value={to} onChange={setTo} min={time + 1} max={GAP.to} why="Other entries take the rest." /></div><NoteField value={note} onChange={setNote} /></>
           : v === 'all' ? <NoteField value={note} onChange={setNote} /> : null
         )} />
       {tried && !value && <p className="err" role="alert">Select an option.</p>}
       {effect}
       <Group gap={8} mt="md" className="actions">
         {onLater && <Button size="md" variant="default" onClick={onLater}>Later</Button>}
-        <Button type="submit" size="md" flex={1}>{cta}</Button>
+        <Button type="submit" size="md" flex={1}>Save</Button>
         {onCancel && <Button size="md" variant="default" onClick={onCancel}>Cancel</Button>}
       </Group>
     </form>
@@ -123,7 +121,7 @@ const shake = (form: HTMLElement) => {
   el.addEventListener('animationend', (e) => e.target === el && el.classList.remove('is-shaking'))
 }
 const NoteField = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-  <TextInput className="time" label="Description (optional)" placeholder="Homepage design" value={value} maxLength={60} onChange={(e) => onChange(e.currentTarget.value)} />
+  <TextInput className="time" label="Description (optional)" {...useSuggestion(value, 'Homepage design', onChange)} value={value} maxLength={60} onChange={(e) => onChange(e.currentTarget.value)} />
 )
 
 export const CONFLICT: Record<Key, string> = {
@@ -148,7 +146,7 @@ export function Conflict({ k, conflicts, device, onChoose, onOther, onLater }: {
       <h2 tabIndex={-1} data-question>{title}</h2>
       <Choices options={[row('laptop'), row('phone')]} value={value} onChange={(v) => { setValue(v); setTried(false) }} name={`conflict-${k}-${device}`} label={title} />
       {tried && !value && <p className="err" role="alert">Select an option.</p>}
-      <Group gap={8} mt="md" className="actions">{onLater && <Button size="md" variant="default" onClick={onLater}>Later</Button>}<Button type="submit" size="md" flex={1}>{value ? 'Save this answer' : 'Save on all devices'}</Button></Group>
+      <Group gap={8} mt="md" className="actions">{onLater && <Button size="md" variant="default" onClick={onLater}>Later</Button>}<Button type="submit" size="md" flex={1}>Save</Button></Group>
       <Button variant="subtle" fullWidth mt={4} onClick={onOther}>Neither is correct</Button>
     </form>
   )

@@ -18,7 +18,7 @@ Use the dark bar at the top. It is not part of the product.
 5. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.
 
 ## Speaking to the AI
-The microphone sits next to today's plan. Say or type a change, for example "Move blog images to 2 pm", "I can only work 3 hours today" or "Add invoice review at 4 pm for 1 hour". The proposal shows before and after, and only Apply changes the plan.
+A floating button in Check today opens a chat. Say or type a change, for example "Move blog images to 2 pm", "I can only work 3 hours today" or "Add invoice review at 4 pm for 1 hour". The proposal shows before and after, and only Apply changes the plan.
 
 The voice is real where the browser supports it (Chrome, Edge, Safari), in English. The browser may send the audio to its own speech service. The understanding is a stand-in: `src/plan.ts` handles a small set of requests with rules, with no AI model behind it. A real version would put a model there and keep the same proposal step.
 
@@ -41,7 +41,7 @@ Check yesterday first appears as a small card with one sentence, then opens in f
 The device that saves shows its change at once. The other one keeps what it had until the change arrives, and both show a small "Syncing devices" panel, then "All devices synced". Offline, the panel says that it is not synced. The delay is simulated: there is no server.
 
 ## Check today
-The plan sits on the calendar. Click a block to drag its edges, set the times on a wheel or remove it. Voice proposals show on the calendar as dashed blocks before they are applied. Every change can be undone.
+The plan sits on the calendar. Click a block to drag its edges, set the times on a wheel or remove it. Voice proposals show on the calendar as highlighted blocks before they are applied. Every change can be undone.
 
 ## Two checks
 - **Check yesterday** opens only when something was flagged or two devices disagree.
@@ -83,5 +83,18 @@ npm run test:e2e                       # full flows and accessibility, needs Mic
 
 Built with React and [Mantine](https://mantine.dev), and written with Claude Code. The rules live in `src/model.ts`, apart from the interface.
 
+## A task past its planned end
+A forgotten timer is cheaper to catch while it runs. Twenty minutes after the planned end, a browser notification and a Live Activity on the phone ask the same question. "Still working" keeps the timer going. "Finished" asks for the end: the planned one, now, or another time. Without an answer the timer keeps running and is left for the next check.
+
+Both are simulated here. In a real product the notification would come from the browser extension, and the Live Activity from the iOS app. Choose "Timer past its planned end" in the prototype controls to see it.
+
+## Two phone layouts
+"Phone A" keeps the calendar behind every question. "Phone B" asks one thing at a time and only shows the part of the day it is about. Both use the same record and rules.
+
+## When something is not possible
+It is blocked, and the reason shows in the same place: the limit of a dragged edge, a time that has passed, the AI without a connection. A day without a plan says so.
+
 ## Credits
+The glow of the chat while it listens is [`voice-glow`](https://libraries.dev/voice.html), by Jakub Antalik (MIT).
+
 The error shake and the check mark use CSS from [transitions.dev](https://transitions.dev) by Jakub Antalik, under its own license (see `src/transitions.css`).

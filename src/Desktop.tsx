@@ -7,6 +7,8 @@ import { problem } from './YesterdayPage'
 import { alerts, calendar, waitingFor, Review, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
 import { focusQuestion } from './focus'
+import { Invite } from './Invite'
+import { elapsed } from './Nudge'
 import { Checked } from './Checked'
 import { Total } from './Total'
 import { Hello } from './Hello'
@@ -25,8 +27,8 @@ const CENTER: Record<Key, [number, number]> = { timer: [TIMER_START - 30, TIMER_
 const hms = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 
 /** The time tracker behind the review, rebuilt from a real account. Only what the task needs is interactive. */
-function Tracker({ r, now, onReview, onToday, onStop, covered, noPlan, setNoPlan }: { noPlan: boolean; setNoPlan: (v: boolean) => void; onToday: () => void; onStop: () => void; r: ReviewState; now: number; onReview: () => void; covered: boolean }) {
-  const running = r.running
+function Tracker({ late, r, now, onReview, onToday, onStop, covered, noPlan, setNoPlan }: { late: number; noPlan: boolean; setNoPlan: (v: boolean) => void; onToday: () => void; onStop: () => void; r: ReviewState; now: number; onReview: () => void; covered: boolean }) {
+  const nudge = r.state.nudge, task = nudge && nudge.status !== 'ended' ? nudge : null, running = r.running || !!task
   const goals = (
     <aside className="goals" aria-label="Goals and tasks">
       <h2>Goals</h2><div className="ghost">Work 5 hours every day<small>Example</small></div>
@@ -34,7 +36,7 @@ function Tracker({ r, now, onReview, onToday, onStop, covered, noPlan, setNoPlan
     </aside>
   )
   const [view, setView] = useState<'calendar' | 'list'>('calendar')
-  const time = hms(Math.floor((now - TIMER_START) * 60))
+  const time = task ? elapsed(task, late) : hms(Math.floor((now - TIMER_START) * 60))
   return (
     <div className="app" inert={covered}>
       <aside className="side" aria-label="Main menu">
@@ -48,16 +50,16 @@ function Tracker({ r, now, onReview, onToday, onStop, covered, noPlan, setNoPlan
       </aside>
       <div className="main">
         <div className="bar1">
-          <span className={running ? 'what' : 'what idle'}>{running ? nameOf(r.record, 'timer') : 'What are you working on?'}</span>
+          <span className={running ? 'what' : 'what idle'}>{task ? task.block.label : running ? nameOf(r.record, 'timer') : 'What are you working on?'}</span>
           <span className="chip"><IconPlus size={14} />Project or task</span><span className="chip"><IconTag size={14} />Tags</span>
           <span className="clock">{running ? time : '0:00:00'}</span>
-          {running ? <button className="go stop" aria-label="Stop timer" onClick={onStop}><IconPlayerStopFilled size={16} /></button> : <span className="go"><IconPlayerPlayFilled size={16} /></span>}
+          {running ? <button className="go stop" aria-label="Stop timer" onClick={task ? () => r.dispatch({ type: 'nudge', status: 'ended', end: Math.floor(late), by: 'laptop' }) : onStop}><IconPlayerStopFilled size={16} /></button> : <span className="go"><IconPlayerPlayFilled size={16} /></span>}
           <IconDots size={18} />
         </div>
         <div className="bar2"><span className="week"><IconChevronLeft size={16} /><IconCalendar size={18} />This week · W52<IconChevronRight size={16} /></span><span className="views" role="group" aria-label="View"><button aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}><IconCalendar size={18} aria-hidden="true" />Calendar</button><button aria-pressed={view === 'list'} onClick={() => setView('list')}><IconList size={18} aria-hidden="true" />List</button></span></div>
         <div className="bar3">Tracked<i><b style={{ width: `${Math.min(100, (r.saved / 1440) * 100)}%` }} /></i><span>{dur(r.saved)}</span></div>
         <div className="cols">
-          {view === 'calendar' ? <Week r={r} now={now} covered={covered} onReview={onReview} onToday={onToday} noPlan={noPlan} setNoPlan={setNoPlan} /> : <div className="log">
+          {view === 'calendar' ? <Week late={late} r={r} now={now} covered={covered} onReview={onReview} onToday={onToday} noPlan={noPlan} setNoPlan={setNoPlan} /> : <div className="log">
             <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><Button size="xs" variant="subtle" onClick={onToday}>Check today, {dur(planned(r.today))} planned</Button><b>0m</b></div>
             <p className="none">No time recorded.</p>
             <div className="day"><h2>Yesterday</h2><span>Tue, Dec 22</span>
@@ -82,27 +84,29 @@ const outside = (close: () => void) => {
   }
 }
 
-export type Check = 'yesterday' | 'today'
+/** invite: Check today is offered, and the page behind it can still be used */
+export type Check = 'yesterday' | 'today' | 'invite'
 
-function TodayModal({ r, notice, onPreview, onClose }: { r: ReviewState; notice: React.ReactNode; onPreview: () => void; onClose: () => void }) {
-  const [phase, setPhase] = useState<TodayPhase>(r.todaySeen ? 'work' : 'hello')
+function TodayModal({ r, notice, onClose }: { r: ReviewState; notice: React.ReactNode; onClose: () => void }) {
+  const [phase, setPhase] = useState<TodayPhase>('work')
   const root = useRef<HTMLDivElement>(null), still = phase !== 'work'
   const [shown, setShown] = useState(planned(r.today))
+  useEffect(() => focusQuestion(root.current), [])
   return (
     <div className="veil" {...outside(onClose)}>
-      <div className={still ? 'modal opening' : 'modal'} ref={root} role="dialog" aria-label="Check today" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <TodayHello r={r} phase={phase} onWork={() => { setPhase('work'); setTimeout(() => focusQuestion(root.current)) }} onClose={onClose} />
+      <div className={still ? 'modal opening float' : 'modal'} ref={root} role="dialog" aria-label="Check today" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+        <TodayHello r={r} phase={phase} onClose={onClose} />
         <div className="top" inert={still}>
           <div><h2>Check today</h2><p>Wednesday, December 23 · {CLIENT}, ${RATE}/h</p></div>
           <div className="sum"><div className="total"><Total value={`${dur(shown)} planned`} /><i className="dot" aria-hidden="true" /><Total tag="span" className="money" value={money(shown)} /></div><CloseButton size="lg" aria-label="Close" onClick={onClose} /></div>
         </div>
-        <TodayWork r={r} onTotal={setShown} still={still} notice={notice} onPreview={onPreview} onDone={() => setPhase('planned')} />
+        <TodayWork r={r} onTotal={setShown} still={still} notice={notice} onDone={() => (r.today.length ? setPhase('planned') : onClose())} />
       </div>
     </div>
   )
 }
 
-export function Desktop({ r, now, open, setOpen, onPreview, hello, endHello }: { hello: boolean; endHello: () => void; r: ReviewState; now: number; open: Check | null; setOpen: (v: Check | null, wait?: number) => void; onPreview: () => void }) {
+export function Desktop({ r, now, open, setOpen, late, hello, endHello }: { hello: boolean; endHello: () => void; r: ReviewState; now: number; open: Check | null; setOpen: (v: Check | null, wait?: number) => void; late: number }) {
   const { state, dispatch, at } = r
   const [noPlan, setNoPlan] = useState(false)
   // The header of the check follows the open answer, before it is saved. The week behind it only shows what is saved.
@@ -113,8 +117,8 @@ export function Desktop({ r, now, open, setOpen, onPreview, hello, endHello }: {
   /** Check yesterday comes first, because it is about a problem. Check today follows, unless it was already seen. */
   const close = () => {
     endHello()
-    if (open === 'yesterday' && !r.todaySeen) { r.reset(); setOpen(null); setOpen('today', 500); return }
-    if (open === 'today') dispatch({ type: 'seen', by: 'laptop' })
+    if (open === 'yesterday' && !r.todaySeen) { r.reset(); setOpen(null); setOpen('invite', 500); return }
+    if (open === 'today' || open === 'invite') dispatch({ type: 'seen', by: 'laptop' })
     r.reset(); setOpen(null)
   }
   const fixed = settled(state)
@@ -123,9 +127,10 @@ export function Desktop({ r, now, open, setOpen, onPreview, hello, endHello }: {
   const asksTimer = r.active === 'timer' && r.asking === 'question'
   return (
     <>
-      <Tracker noPlan={noPlan} setNoPlan={setNoPlan} r={r} now={now} covered={!!open} onToday={() => setOpen('today')} onReview={() => { r.reset(); setOpen('yesterday') }} onStop={() => { r.reset(); setOpen('yesterday'); if (r.record.timer) r.go('timer') }} />
-      {!open && notice && <div className="toast">{notice}</div>}
-      {open === 'today' && <TodayModal r={r} notice={n && aboutToday(n) && notice} onPreview={onPreview} onClose={close} />}
+      <Tracker late={late} noPlan={noPlan} setNoPlan={setNoPlan} r={r} now={now} covered={!!open && open !== 'invite'} onToday={() => setOpen('today')} onReview={() => { r.reset(); setOpen('yesterday') }} onStop={() => { r.reset(); setOpen('yesterday'); if (r.record.timer) r.go('timer') }} />
+      {(!open || open === 'invite') && notice && <div className="toast">{notice}</div>}
+      {open === 'invite' && !r.todaySeen && <Invite r={r} onOpen={() => setOpen('today')} onClose={close} />}
+      {open === 'today' && <TodayModal r={r} notice={n && aboutToday(n) && notice} onClose={close} />}
       {open === 'yesterday' && (
         <div className="veil" {...outside(close)}>
           <div className={hello ? 'modal opening' : finished ? 'modal opening finished' : 'modal'} ref={box} role="dialog" aria-label="Check yesterday" onKeyDown={(e) => e.key === 'Escape' && close()}>

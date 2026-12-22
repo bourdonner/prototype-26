@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import { Button, CloseButton, Group } from '@mantine/core'
-import { IconArrowBackUp, IconBellRinging, IconCheck, IconDevices } from '@tabler/icons-react'
+import { IconArrowBackUp, IconCheck, IconDevices } from '@tabler/icons-react'
 import { conflictKeys, describe, dur, openKeys, planned, type Day, type Device, type Key, type Notice, type State } from './model'
 
-export const REMINDER = { title: 'Timer past its planned end', text: 'Client call was planned until 17:00 and is still running.' }
-
 /** Today's messages stay out of Check yesterday, and the other way round. */
-export const aboutToday = (n: Notice) => n.kind === 'plan' || n.kind === 'reminder'
+export const aboutToday = (n: Notice) => n.kind === 'plan'
 
 export function Changes({ keys, day }: { keys: Key[]; day: Day }) {
   return <ul className="changes">{keys.map((k) => { const d = describe(k, day); return <li key={k}><s>{d.before}</s><b>{d.after}</b></li> })}</ul>
@@ -38,13 +36,11 @@ export function NoticeCard({ notice: n, device, state, onUndo, onRedo, onDismiss
   } else if (n.kind === 'redone') {
     title = 'Changes restored on another device'
     text = 'The previous answers are saved again.'
-  } else if (n.kind === 'plan') {
+  } else {
     title = 'Today’s plan changed on another device'
     text = `${dur(planned(device === 'phone' ? state.phone.today : state.today))} planned today.`
-  } else {
-    ({ title, text } = REMINDER)
   }
-  const Icon = n.kind === 'match' ? IconCheck : n.kind === 'undone' ? IconArrowBackUp : n.kind === 'reminder' ? IconBellRinging : IconDevices
+  const Icon = n.kind === 'match' ? IconCheck : n.kind === 'undone' ? IconArrowBackUp : IconDevices
   const canUndo = (n.kind === 'updated' || n.kind === 'redone') && !conflictKeys(state.conflicts).length
   const offline = device === 'phone' && !state.phone.online
   return (
@@ -54,9 +50,7 @@ export function NoticeCard({ notice: n, device, state, onUndo, onRedo, onDismiss
         <p className="n-title">{title}</p>
         <p>{text}</p>
         {open && keys.length > 0 && <Changes keys={keys} day={day} />}
-        {n.kind === 'reminder'
-          ? <><Group gap={8} mt={10}><Button size="xs" onClick={onDismiss}>End at 17:00</Button><Button size="xs" variant="default" onClick={onDismiss}>Keep running</Button></Group><p className="example">Example. The record does not change.</p></>
-          : (keys.length > 0 && device === 'phone') || canUndo || (n.kind === 'undone' && state.undone)
+        {(keys.length > 0 && device === 'phone') || canUndo || (n.kind === 'undone' && state.undone)
             ? <Group gap={8} mt={10}>
                 {keys.length > 0 && device === 'phone' && <Button size="xs" variant="default" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide changes' : 'See changes'}</Button>}
                 {canUndo && !offline && <Button size="xs" variant="subtle" onClick={onUndo}>Undo</Button>}

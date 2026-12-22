@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Answer } from './Question'
 import { clock, dur, fit, GAP, MIDNIGHT, OVERLAP, plannedIn, TIMER_START, when, type Entry, type Key } from './model'
 
 export type Edge = 'end' | 'switch' | 'from' | 'to'
 /** Where an edge sits while it is being dragged. Nothing leaves the timeline until it is released. */
 export type Live = { edge: Edge; at: number } | null
-type Handle = { edge: Edge; label: string; at: number; min: number; max: number; set: boolean }
+type Handle = { edge: Edge; label: string; at: number; min: number; max: number; set: boolean; /** Why the edge stops at each limit */ stop?: [string, string] }
 
 
 const TIP: Record<Key, string> = { timer: 'Set end time', overlap: 'Set switch time', gap: 'Set hours' }
@@ -22,22 +22,26 @@ export function withLive(entries: Entry[], live: Live): Entry[] {
 
 function handles(k: Key, entries: Entry[]): Handle[] {
   const of = (id: string) => entries.find((e) => e.id === id)
-  if (k === 'timer') { const t = of('timer'); return t ? [{ edge: 'end', label: 'End of Client call', at: Math.min(t.end, MIDNIGHT), min: TIMER_START + 1, max: MIDNIGHT, set: !t.running }] : [] }
-  if (k === 'overlap') { const a = of('a')!, b = of('b')!, set = a.end <= b.start; return [{ edge: 'switch', label: 'Switch between tasks', at: set ? a.end : (OVERLAP.from + OVERLAP.to) / 2, min: OVERLAP.from, max: OVERLAP.to, set }] }
+  if (k === 'timer') { const t = of('timer'); return t ? [{ edge: 'end', label: 'End of Client call', at: Math.min(t.end, MIDNIGHT), min: TIMER_START + 1, max: MIDNIGHT, set: !t.running, stop: ['Timer started at 16:30', 'After midnight: Ended at another time'] }] : [] }
+  if (k === 'overlap') { const a = of('a')!, b = of('b')!, set = a.end <= b.start; return [{ edge: 'switch', label: 'Switch between tasks', at: set ? a.end : (OVERLAP.from + OVERLAP.to) / 2, min: OVERLAP.from, max: OVERLAP.to, set, stop: ['Overlap starts at 13:50', 'Overlap ends at 14:10'] }] }
   const g = of('gap'), from = g?.start ?? GAP.from, to = g?.end ?? GAP.to
-  return [{ edge: 'from', label: 'Start of work', at: from, min: GAP.from, max: to - 1, set: !!g }, { edge: 'to', label: 'End of work', at: to, min: from + 1, max: GAP.to, set: !!g }]
+  return [{ edge: 'from', label: 'Start of work', at: from, min: GAP.from, max: to - 1, set: !!g, stop: ['Previous entry ends at 14:30', '1m minimum'] }, { edge: 'to', label: 'End of work', at: to, min: from + 1, max: GAP.to, set: !!g, stop: ['1m minimum', 'Next entry starts at 16:30'] }]
 }
 
 /** An edge to drag, or to move with the arrow keys. Nothing is committed until it is released. */
-export function Grip({ edge, label, at, min, max, set, y, px, step, snap, live, setLive, commit, length, tip, say = when }: Handle & { y: (min: number) => number; px: number; step: number; snap: number; live: Live; setLive: (v: Live) => void; commit: (edge: Edge, at: number) => void; length: number; tip?: string; say?: (min: number) => string }) {
+export function Grip({ edge, label, at, min, max, set, y, px, step, snap, live, setLive, commit, length, tip, stop, say = when }: Handle & { y: (min: number) => number; px: number; step: number; snap: number; live: Live; setLive: (v: Live) => void; commit: (edge: Edge, at: number) => void; length: number; tip?: string; say?: (min: number) => string }) {
   const drag = useRef<{ y: number; at: number; scale: number } | null>(null)
   const moving = live?.edge === edge
+  /** The limit the edge was pushed against. It stays long enough to be read. */
+  const [held, setHeld] = useState<0 | 1 | null>(null)
+  useEffect(() => { if (held === null || moving) return; const t = setTimeout(() => setHeld(null), 2600); return () => clearTimeout(t) }, [held, moving])
+  const push = (raw: number) => setHeld(raw < min - snap / 2 ? 0 : raw > max + snap / 2 ? 1 : null)
   return (
     <li className={`handle ${edge}${moving ? ' live' : ''}`} style={{ top: y(at) }}>
       <div role="slider" tabIndex={0} aria-orientation="vertical" aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={at} aria-valuetext={set ? say(at) : 'Not set'}
         onKeyDown={(e) => {
           const page = Math.max(15, step * 4), to = { ArrowDown: at + step, ArrowUp: at - step, PageDown: at + page, PageUp: at - page, Home: min, End: max }[e.key]
-          if (to !== undefined) { e.preventDefault(); commit(edge, fit(to, min, max)) }
+          if (to !== undefined) { e.preventDefault(); if (e.key !== 'Home' && e.key !== 'End') push(at === fit(to, min, max) ? to + Math.sign(to - at) * snap : to); commit(edge, fit(to, min, max)) }
         }}
         onPointerDown={(e) => {
           if (e.button) return
@@ -47,12 +51,15 @@ export function Grip({ edge, label, at, min, max, set, y, px, step, snap, live, 
         onPointerMove={(e) => {
           const d = drag.current
           if (!d || (!live && Math.abs(e.clientY - d.y) < 4)) return
-          setLive({ edge, at: fit(Math.round((d.at + (e.clientY - d.y) / d.scale / px) / snap) * snap, min, max) })
+          const raw = d.at + (e.clientY - d.y) / d.scale / px
+          push(raw)
+          setLive({ edge, at: fit(Math.round(raw / snap) * snap, min, max) })
         }}
         onPointerUp={() => { drag.current = null; if (live) { commit(live.edge, live.at); setLive(null) } }}
         onPointerCancel={() => { drag.current = null; setLive(null) }}><i aria-hidden="true" /></div>
       {tip && !set && !live && <em aria-hidden="true">{tip}</em>}
       {moving && <b aria-hidden="true">{say(at)}{length > 0 && ` · ${dur(length)}`}</b>}
+      {held !== null && stop && <strong className="limit" role="alert">{stop[held]}</strong>}
     </li>
   )
 }

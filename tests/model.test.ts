@@ -130,3 +130,16 @@ test('check today is seen once, and a phone that saw it offline tells the others
   const off = m.reduce(m.reduce(m.initial(), { type: 'online', online: false, at: 1 }), { type: 'seen', by: 'phone' }); assert.equal(off.todaySeen, false); assert.equal(off.phone.todaySeen, true)
   assert.equal(m.reduce(off, { type: 'online', online: true, at: 2 }).todaySeen, true)
 })
+
+test('a task past its planned end is asked about, and only an answer ends it', () => {
+  let s = m.scenario('over')
+  assert.equal(s.nudge?.status, 'soon')
+  s = m.reduce(s, { type: 'nudge', status: 'ask' })
+  assert.equal(m.reduce(s, { type: 'nudge', status: 'quiet' }).nudge?.end, undefined, 'closing the question does not end the timer')
+  s = m.reduce(s, { type: 'nudge', status: 'ended', end: 720 + 1440, by: 'phone' })
+  assert.equal(s.nudge?.end, 720 + 1440)
+  assert.equal(m.reduce(s, { type: 'nudge', status: 'ask', by: 'phone' }).nudge?.end, undefined, 'undo')
+  const sample = m.reduce(m.initial(), { type: 'preview' })
+  assert.equal(m.reduce(sample, { type: 'nudge', status: 'quiet' }).nudge, null, 'a sample leaves no trace')
+  assert.deepEqual(sample.cloud, m.initial().cloud)
+})

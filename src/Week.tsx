@@ -19,8 +19,9 @@ const KEY: Record<string, Key> = { a: 'overlap', b: 'overlap', timer: 'timer', g
 const FIRST = 7.5 * 60
 
 /** The week behind the checks. It draws what is saved, from any device, and everything on it can be changed here too. */
-export function Week({ r, now, covered, onReview, onToday, noPlan, setNoPlan }: { noPlan: boolean; setNoPlan: (v: boolean) => void; r: ReviewState; now: number; covered: boolean; onReview: () => void; onToday: () => void }) {
+export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPlan }: { late: number; noPlan: boolean; setNoPlan: (v: boolean) => void; r: ReviewState; now: number; covered: boolean; onReview: () => void; onToday: () => void }) {
   const t = useToday(r, false)
+  const nudge = r.state.nudge, task = nudge && { ...nudge.block, until: nudge.end ?? late, on: nudge.status !== 'ended' }
   const [key, setKey] = useState<Key | null>(null)
   /** The block whose settings are open, with its problem. Without one, `key` is a question opened from its icon. */
   const [entry, setEntry] = useState<string | null>(null)
@@ -150,7 +151,7 @@ export function Week({ r, now, covered, onReview, onToday, noPlan, setNoPlan }: 
     if (entry && block) {
       const mixed = t.hint?.id === block.id
       return <Details key={block.id} kind="Planned block" day={DAY} name={block.label} dirty={t.changed} length={t.to - t.from} onClose={shut} problem={mixed ? { title: '2 tasks planned in one block', ai: true, choices: [{ label: 'Split into 2 tasks', pick: () => openToday(block.id, false) }, { label: 'Keep as one', pick: () => r.keep(block.label) }] } : undefined}
-        from={{ value: t.from, min: DAY, max: DAY * 2 - 2, onChange: (v) => t.setTimes({ from: v, to: Math.max(t.to, v + 1) }) }} to={{ value: t.to, min: t.from + 1, max: DAY * 2 - 1, onChange: (v) => t.setTimes({ from: t.from, to: v }) }}
+        from={{ value: t.from, min: t.first, why: 'Earlier times have passed.', max: DAY * 2 - 2, onChange: (v) => t.setTimes({ from: v, to: Math.max(t.to, v + 1) }) }} to={{ value: t.to, min: t.from + 1, max: DAY * 2 - 1, onChange: (v) => t.setTimes({ from: t.from, to: v }) }}
         onSave={(name) => { t.save(r.today.map((x) => (x.id === block.id ? { ...x, label: name, start: t.from, end: t.to } : x)), `${name} changed`); setEntry(null) }} onDelete={() => { t.save(r.today.filter((x) => x.id !== block.id), `${block.label} removed`); setEntry(null) }} />
     }
     const gone = r.current?.key === 'gap' && r.current.kind !== 'worked'
@@ -159,9 +160,9 @@ export function Week({ r, now, covered, onReview, onToday, noPlan, setNoPlan }: 
     const set = (a: Answer) => r.setDraft(a)
     const worked = (from: number, to: number) => set({ key: 'gap', kind: 'worked', from, to, note: '' })
     const isNew = e.id === 'gap' && r.record.gap?.kind !== 'worked'
-    const from = e.id === 'gap' ? { value: e.start, min: GAP.from, max: GAP.to - 1, onChange: (v: number) => worked(v, Math.max(e.end, v + 1)) } : e.id === 'b' ? { value: e.start, min: OVERLAP.from, max: OVERLAP.to, onChange: (v: number) => set({ key: 'overlap', switchAt: v }) } : { value: e.start }
-    const to = e.id === 'gap' ? { value: e.end, min: e.start + 1, max: GAP.to, onChange: (v: number) => worked(e.start, v) } : e.id === 'a' ? { value: e.end, min: OVERLAP.from, max: OVERLAP.to, onChange: (v: number) => set({ key: 'overlap', switchAt: v }) }
-      : e.id === 'timer' ? { value: e.end, min: TIMER_START + 1, max: r.at, running: e.running, onChange: (v: number) => set({ key: 'timer', end: v }), onEnd: () => set({ key: 'timer', end: PLANNED_END }) } : { value: e.end }
+    const from = e.id === 'gap' ? { value: e.start, min: GAP.from, max: GAP.to - 1, why: 'Other entries take the rest.', onChange: (v: number) => worked(v, Math.max(e.end, v + 1)) } : e.id === 'b' ? { value: e.start, min: OVERLAP.from, max: OVERLAP.to, why: 'The entries overlap in this interval.', onChange: (v: number) => set({ key: 'overlap', switchAt: v }) } : { value: e.start }
+    const to = e.id === 'gap' ? { value: e.end, min: e.start + 1, max: GAP.to, why: 'Other entries take the rest.', onChange: (v: number) => worked(e.start, v) } : e.id === 'a' ? { value: e.end, min: OVERLAP.from, max: OVERLAP.to, why: 'The entries overlap in this interval.', onChange: (v: number) => set({ key: 'overlap', switchAt: v }) }
+      : e.id === 'timer' ? { value: e.end, min: TIMER_START + 1, max: r.at, why: 'The timer started at 16:30.', running: e.running, onChange: (v: number) => set({ key: 'timer', end: v }), onEnd: () => set({ key: 'timer', end: PLANNED_END }) } : { value: e.end }
     return <Details key={e.id} kind={isNew ? 'New time entry' : 'Time entry'} name={e.label} dirty={!!r.current} from={from} to={to} empty={gone} length={gone ? 0 : e.end - e.start} onClose={shut} onSave={saveEntry}
       problem={flags.includes(key) ? { title: problem(key, r.disputed.includes(key), now).title, choices: quick(key).map((c) => ({ label: c.label, on: alike(c.answer, r.current), pick: () => set(c.answer) })) } : undefined}
       onDelete={isNew || e.id === 'a' || e.id === 'b' ? undefined : () => { remember(key); if (e.id === 'gap') r.clear('gap'); else r.answer({ key: 'timer', end: null }); setKey(null); setEntry(null) }} />
@@ -173,7 +174,7 @@ export function Week({ r, now, covered, onReview, onToday, noPlan, setNoPlan }: 
         {head(OTHERS[0])}
         <div className="wk-head" data-head="yesterday"><b>22</b><span>Tue<small>{twice && !live && <IconLayersIntersect size={14} role="img" aria-label="Overlapping entries" />}{!r.left && <IconCheck size={14} role="img" aria-label="Checked" />}<Total value={dur(r.saved)} /> / {dur(PLANNED)}</small></span>
           {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <PlanSwitch hidden={noPlan} onChange={setNoPlan} />}</div>
-        <div className="wk-head is-today" data-head="today"><b>23</b><span>Wed<small><strong>0m</strong> / {dur(planned(r.today))}</small></span><Button size="xs" variant="default" onClick={onToday}>Check today</Button></div>
+        <div className="wk-head is-today" data-head="today"><b>23</b><span>Wed<small><strong>{task ? dur(task.until - task.start) : '0m'}</strong> / {dur(planned(r.today))}</small></span><Button size="xs" variant="default" onClick={onToday}>Check today</Button></div>
         {OTHERS.slice(1).map(head)}
       </div>
       <div className="wk-scroll" ref={box} tabIndex={0} role="group" aria-label="Week calendar">
@@ -208,10 +209,11 @@ export function Week({ r, now, covered, onReview, onToday, noPlan, setNoPlan }: 
               {block && t.grips(live, DAY, DAY * 2 - 1).map((g) => <Grip key={g.edge} {...g} set y={(m) => y(m - DAY)} px={px} step={15} snap={15} say={clock} live={live} setLive={setLive} commit={t.move} length={t.mode === 'edit' ? t.to - t.from : 0} />)}
             </ul>
             <ul aria-label="Recorded today">
+              {task && <li className={`block rec${task.on ? ' running' : ''}`} style={place(task.start - DAY, task.until - DAY)}><strong>{task.label}</strong><span>{clock(task.start)}{task.on ? ', running' : ` – ${clock(task.until)}`}</span></li>}
               {rest && <li className={`block rec rest${rest.running ? ' running' : ''}${cal.preview.includes(rest.id) ? ' preview' : ''}${tone(key === 'timer')}`} style={{ top: 0, height: height(0, rest.until - DAY) }}><strong>{rest.label}</strong><span>{rest.running ? 'Still running' : `Ended at ${clock(rest.until)}`}</span><span>Counted on Tue</span></li>}
               {rest && !covered && key !== 'timer' && hit('rest', `${rest.label}, continued from Tue`, 0, rest.until - DAY, () => details('timer'))}
             </ul>
-            <div className="wk-now" role="img" aria-label={`Now, ${clock(now)}`} style={{ top: y(now - DAY) }} />
+            <div className="wk-now" role="img" aria-label={`Now, ${clock(task ? late : now)}`} style={{ top: y((task ? late : now) - DAY) }} />
           </div>
           {OTHERS.slice(1).map(empty)}
         </div>}

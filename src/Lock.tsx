@@ -1,21 +1,20 @@
 import { IconAntennaBars5, IconAntennaBarsOff, IconBulb, IconCamera, IconClockFilled } from '@tabler/icons-react'
 import { clock, dur, type Block } from './model'
-import { REMINDER } from './Notice'
 import { alerts } from './Review'
 
 /** The phone before it is unlocked. The notification follows the record, so it never asks for something already done. */
-export function Lock({ gone, left, running, first, ahead, showToday, online, reminder, onOpen }: { gone: boolean; left: number; running: boolean; first?: Block; ahead: number; showToday: boolean; online: boolean; reminder: boolean; onOpen: () => void }) {
+export function Lock({ gone, left, running, first, ahead, showToday, online, activity, time, onOpen }: { activity: React.ReactNode; time: string; gone: boolean; left: number; running: boolean; first?: Block; ahead: number; showToday: boolean; online: boolean; onOpen: () => void }) {
   const cards = [
-    ...(reminder ? [{ ...REMINDER, id: 'reminder' }] : []),
     ...(left ? [{ id: 'check', title: 'Check yesterday', text: `${alerts(left)}.${running ? ' Timer still running.' : ''}` }]
-      : showToday ? [{ id: 'today', title: `${dur(ahead)} planned today`, text: first ? `${clock(first.start)}, ${first.label}` : 'No tasks planned.' }] : []),
+      : showToday ? [{ id: 'today', title: first ? `${dur(ahead)} planned today` : 'Check today', text: first ? `${clock(first.start)}, ${first.label}` : 'Nothing planned today.' }] : []),
   ]
   return (
     <div className={gone ? 'lock gone' : 'lock'} inert={gone} aria-hidden={gone}>
       <div className="lock-status">{online ? <IconAntennaBars5 size={18} aria-label="Signal" /> : <IconAntennaBarsOff size={18} aria-label="No signal" />}</div>
       <p className="lock-date">Wednesday, December 23</p>
-      <p className="lock-time">9:12</p>
+      <p className="lock-time">{time.replace(/^0/, '')}</p>
       <div className="lock-stack">
+        {activity}
         {cards.map((c) => (
           <button key={c.id} className="lock-card" onClick={onOpen}>
             <i><IconClockFilled size={24} /></i><span><b>{c.title}</b><span>{c.text}</span></span><small>now</small>

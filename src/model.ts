@@ -16,7 +16,6 @@ export type Notice =
   | { kind: 'chosen'; from: Device; key: Key }
   | { kind: 'undone'; from: Device }
   | { kind: 'redone'; from: Device }
-  | { kind: 'reminder' }
   | { kind: 'plan'; from: Device }
 export type Event = Stamp & { text: string; plan?: true }
 export type State = {
@@ -32,9 +31,15 @@ export type State = {
   undone: Day | null
   history: Event[]
   reminder: boolean
+  /** A planned task whose timer reached its planned end. It is asked about, and never stopped on its own. */
+  nudge: Nudge | null
   /** Nothing was flagged. The day was already right. */
   clean?: boolean
 }
+/** soon: close to the planned end. ask: past it. quiet: answered or closed, with nothing more to say. A sample leaves no trace. */
+export type Nudge = { block: Block; status: 'soon' | 'ask' | 'still' | 'ended'; end?: number; quiet?: boolean; sample: boolean }
+/** How long past the planned end the question comes */
+export const OVER = 20
 export type Entry = { id: string; start: number; end: number; label: string; source: 'laptop' | 'phone' | 'added'; running?: boolean; disputed?: boolean }
 
 const h = (hours: number, minutes = 0) => hours * 60 + minutes
@@ -69,7 +74,7 @@ const EMPTY: Day = { timer: null, overlap: null, gap: null }
 
 export const initial = (): State => ({
   cloud: EMPTY, conflicts: {}, phone: { online: true, view: EMPTY, base: EMPTY, pending: [], today: TODAY, todaySeen: false }, today: TODAY, todaySeen: false,
-  notice: { laptop: null, phone: null }, undone: null, history: [], reminder: false,
+  notice: { laptop: null, phone: null }, undone: null, history: [], reminder: false, nudge: null,
 })
 
 const NAMES: Record<string, string> = { a: 'Homepage layout', b: 'Homepage copy', timer: 'Client call' }
@@ -154,6 +159,7 @@ export type Action =
   | { type: 'dismiss'; device: Device }
   | { type: 'reminder'; on: boolean }
   | { type: 'preview' }
+  | { type: 'nudge'; status: 'ask' | 'still' | 'ended' | 'quiet'; end?: number; by?: Device }
   | { type: 'load'; state: State }
 
 export function reduce(s: State, a: Action): State {
@@ -232,20 +238,26 @@ export function reduce(s: State, a: Action): State {
       })
     }
     case 'dismiss': return { ...s, notice: { ...s.notice, [a.device]: null } }
-    case 'reminder': return { ...s, reminder: a.on, notice: a.on || s.notice.phone?.kind !== 'reminder' ? s.notice : { ...s.notice, phone: null } }
-    case 'preview': return { ...s, notice: { ...s.notice, phone: { kind: 'reminder' } } }
+    case 'reminder': return { ...s, reminder: a.on, nudge: a.on ? s.nudge : null }
+    case 'preview': return { ...s, nudge: { block: s.today[0] ?? TODAY[0], status: 'soon', sample: true } }
+    case 'nudge': {
+      if (!s.nudge) return s
+      if (a.status === 'quiet') return { ...s, nudge: s.nudge.sample ? null : { ...s.nudge, quiet: true } }
+      return { ...s, nudge: { block: s.nudge.block, sample: s.nudge.sample, status: a.status, ...(a.status === 'ended' ? { end: a.end } : {}) } }
+    }
   }
 }
 
-export type Scenario = 'online' | 'clean' | 'same' | 'different'
+export type Scenario = 'online' | 'clean' | 'over' | 'same' | 'different'
 /** Offline cases start with the timer already ended on the phone, at 8:40, before it could sync. */
 export function scenario(kind: Scenario): State {
   const s = initial()
   if (kind === 'online') return s
-  if (kind === 'clean') {
+  if (kind === 'clean' || kind === 'over') {
     const stamp = { by: 'laptop' as const, at: PLANNED_END }
     const day: Day = { timer: { ...stamp, end: PLANNED_END }, overlap: { ...stamp, switchAt: OVERLAP.to }, gap: { ...stamp, kind: 'worked', ...GAP, note: 'Homepage design' } }
-    return { ...s, clean: true, cloud: day, phone: { ...s.phone, view: day, base: day } }
+    const seen = kind === 'over'
+    return { ...s, clean: true, cloud: day, todaySeen: seen, reminder: seen, nudge: seen ? { block: TODAY[0], status: 'soon', sample: false } : null, phone: { ...s.phone, view: day, base: day, todaySeen: seen } }
   }
   const fix: TimerFix = { by: 'phone', at: h(24 + 8, 40), end: kind === 'same' ? PLANNED_END : h(16, 50) }
   return reduce(reduce(s, { type: 'online', online: false, at: fix.at }), { type: 'fix', key: 'timer', fix })

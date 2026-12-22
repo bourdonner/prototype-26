@@ -84,7 +84,7 @@ function Column({ items, value, onChange, label, notch, onTyped, onBad, onSide, 
  * A time that opens into a wheel when clicked. Closed, it is the middle row of that same wheel, so opening only uncovers the rest.
  * Only times that can be true are on it, so there is no wrong value to type.
  */
-export function TimeWheel({ label, value, onChange, min, max, base }: { label: string; value: number; onChange: (v: number) => void; min: number; max: number; base?: number }) {
+export function TimeWheel({ label, value, onChange, min, max, base, why }: { why?: string; label: string; value: number; onChange: (v: number) => void; min: number; max: number; base?: number }) {
   const id = useId(), box = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [bad, setBad] = useState(false)
@@ -130,7 +130,7 @@ export function TimeWheel({ label, value, onChange, min, max, base }: { label: s
         <i aria-hidden="true">:</i>
         <Column onBad={() => setBad(true)} onSide={(d) => d < 0 && to(0)} label={`${label}, minute`} unit="min" notch={5} value={safe % 60} items={minutesIn(hour, min, max).map((m) => ({ value: m, label: two(m) }))} onChange={(m) => change(fit(Math.floor(latest.current / 60) * 60 + m, min, max))} />
       </div></div>
-      {bad && <p className="wheel-bad" role="alert">{when(min)} to {when(max)} only.</p>}
+      {bad && <p className="wheel-bad" role="alert">{when(min)} to {when(max)} only.{why && ` ${why}`}</p>}
       {!open && <button type="button" onKeyDown={(e) => { if (/^\d$/.test(e.key)) { e.preventDefault(); first.current = e.key; setOpen(true) } }} className="wheel-open" aria-expanded={false} aria-label={`${label}, ${when(safe)}. Change time`} onClick={() => setOpen(true)} />}
     </div>
   )

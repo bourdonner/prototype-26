@@ -78,7 +78,8 @@ function step(s: string, plan: Block[]): Block[] | string {
   return `Request not recognized. ${HINT}`
 }
 
-export function interpret(text: string, plan: Block[]): Reading {
+/** `now` keeps a task from being planned in the past. */
+export function interpret(text: string, plan: Block[], now = 0): Reading {
   const verbs = 'add|create|schedule|remove|delete|cancel|skip|drop|move|start|push|shift|reschedule|make|shorten|cut|extend|set|change'
   const parts = clean(text).split(new RegExp(`\\b(?:and then|then|and)\\b (?=(?:${verbs})\\b)`)).map((s) => s.trim()).filter(Boolean)
   if (!parts.length) return { ok: false, message: `No request received. ${HINT}` }
@@ -86,6 +87,8 @@ export function interpret(text: string, plan: Block[]): Reading {
   for (const s of parts) { const r = step(s, next); if (typeof r === 'string') return { ok: false, message: r }; next = r }
   next = [...next].sort((a, b) => a.start - b.start)
   if (next.some((b) => b.start < DAY || b.end > DAY * 2)) return { ok: false, message: 'The new time is outside today.' }
+  const gone = next.find((b) => b.start < Math.floor(now) && !plan.some((p) => p.id === b.id && p.start === b.start))
+  if (gone) return { ok: false, message: `${clock(gone.start)} has passed. Now ${clock(now)}.` }
   const changes: Change[] = []
   for (const b of plan) { const n = next.find((x) => x.id === b.id); if (!n) changes.push({ id: b.id, before: line(b), after: null }); else if (line(n) !== line(b)) changes.push({ id: b.id, before: line(b), after: line(n) }) }
   for (const n of next) if (!plan.some((b) => b.id === n.id)) changes.push({ id: n.id, before: null, after: line(n) })

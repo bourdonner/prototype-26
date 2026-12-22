@@ -68,6 +68,8 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
   const px = center ? Math.min(CLOSEST, (room * (fill ?? (span > 300 ? 0.9 : 0.74))) / span) : Math.min(OVERVIEW, fit)
   const tick = px > 5 ? 10 : px > 3 ? 30 : px > 0.35 ? 60 : 240
   const y = (min: number) => (min - START) * px
+  /** Half of the space between two blocks that touch in time. The edge that can be dragged runs in the middle of it. */
+  const air = tabs ? 2 : 4
   const scale = Math.round(px * 50), seen = useRef(false), key = center ? center[0] : 0
   useEffect(() => {
     if (!room) return
@@ -81,13 +83,13 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
   const tone = (id: string) => (!active ? '' : active.includes(id) ? ' now' : ' away')
   const lanes = a.end > b.start
   /** A pin covers its item, and is never smaller than a finger. */
-  const pin = (k: Key) => { const [from, to] = k === 'timer' ? [TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? MIDNIGHT] : k === 'gap' ? [GAP.from, GAP.to] : [OVERLAP.from, OVERLAP.to]; const h = Math.max(44, (to - from) * px); return { top: k === 'overlap' ? y((from + to) / 2) - h / 2 : y(from), height: h } }
+  const pin = (k: Key) => { const [from, to] = k === 'timer' ? [TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? MIDNIGHT] : k === 'gap' ? [GAP.from, GAP.to] : [OVERLAP.from, OVERLAP.to]; const h = Math.max(44, (to - from) * px); return k === 'overlap' ? { top: y((from + to) / 2) - h / 2, height: h } : { top: y(from) + air, height: h - air * 2 } }
   const own = (k: Key) => (k === 'overlap' ? { top: y(a.start), height: (b.end - a.start) * px } : pin(k))
   const forgotten = active?.includes('gap') && focus?.text === 'Nothing recorded'
   const planned = (
     <ul className="tl-col tl-plan" aria-label="Planned" aria-hidden={noPlan || undefined}>
       {PLAN.map((p) => (
-        <li key={p.id} className={`block plan${tone(p.id)}${(p.end - p.start) * px < 58 ? ' short' : ''}`} style={{ top: y(p.start) + 1, height: (p.end - p.start) * px - 2 }}>
+        <li key={p.id} className={`block plan${tone(p.id)}${(p.end - p.start) * px < 58 ? ' short' : ''}`} style={{ top: y(p.start) + air, height: (p.end - p.start) * px - air * 2 }}>
           <strong>{p.label}</strong><span>{clock(p.start)} to {clock(p.end)}</span>
         </li>
       ))}
@@ -95,14 +97,14 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
   )
   const recorded = (
     <ul className="tl-col" aria-label="Recorded">
-      {focus && <li className={`hole${focus.text === 'Nothing recorded' ? '' : ' answered'}${tone('gap')}`} style={{ top: y(focus.from) + 1, height: (focus.to - focus.from) * px - 2 }}>{!forgotten ? focus.text : plannedIn(focus.from, focus.to).map((p) => (
-        <div key={p.id} className="ghost-plan" data-short={(p.end - p.start) * px < 74 || undefined} style={{ top: (p.start - focus.from) * px + 5, height: (p.end - p.start) * px - 11 }}><strong>{p.label}</strong><span>Planned {clock(p.start)} to {clock(p.end)}</span><span>Not recorded</span></div>
+      {focus && <li className={`hole${focus.text === 'Nothing recorded' ? '' : ' answered'}${tone('gap')}`} style={{ top: y(focus.from) + air, height: (focus.to - focus.from) * px - air * 2 }}>{!forgotten ? focus.text : plannedIn(focus.from, focus.to).map((p) => (
+        <div key={p.id} className="ghost-plan" data-short={(p.end - p.start) * px < 74 || undefined} style={{ top: (p.start - focus.from) * px + 4, height: (p.end - p.start) * px - air * 2 - 9 }}><strong>{p.label}</strong><span>Planned {clock(p.start)} to {clock(p.end)}</span><span>Not recorded</span></div>
       ))}</li>}
       {entries.map((e) => {
         const lane = lanes && (e.id === 'a' || e.id === 'b') ? e.id : ''
-        const height = Math.max(14, (e.end - e.start) * px - 2)
+        const height = Math.max(14, (e.end - e.start) * px - air * 2)
         return (
-          <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.over && 'over', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 58 && 'short'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + 1, height }}>
+          <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.over && 'over', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 58 && 'short'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + air, height }}>
             <strong>{e.label}</strong>
             <span>{e.running ? `16:30, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${when(e.until)}`}{!e.disputed && !lane && <i className="len"> · {dur(e.until - e.start)}</i>}</span>
             {height > 80 && e.source === 'added' && <span className="src"><IconPencil size={14} aria-hidden="true" />Added manually</span>}
