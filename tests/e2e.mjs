@@ -15,6 +15,8 @@ async function flow(name, width, fn) {
     pick: async (scope, title, cta) => { await scope.locator('.choice', { hasText: title }).first().click(); if (cta) await scope.getByRole('button', { name: cta, exact: true }).click() },
     sum: () => L.locator('.sum strong').innerText(), phone: () => P.locator('.ph-day strong, .ph-sum strong').last().innerText(),
     fixOnPhone: async () => { if (!(await P.getByRole('dialog').count())) await P.getByRole('button', { name: /^Fix yesterday/ }).click() },
+    /** Types into the wheel: two digits for the hour, then two for the minute. */
+    time: async (scope, label, digits) => { await scope.getByRole('spinbutton', { name: `${label}, hour` }).focus(); await p.keyboard.type(digits, { delay: 40 }); await p.waitForTimeout(80) },
     signal: () => p.getByRole('switch', { name: 'Phone has signal' }).click({ force: true }),
     situation: async (t) => { await p.getByRole('combobox', { name: 'Situation' }).click(); await p.getByRole('option', { name: t }).click(); await L.getByRole('dialog').waitFor() },
     shot: async (n) => {
@@ -46,7 +48,7 @@ await Promise.all([
     await h.P.getByRole('button', { name: 'See changes' }).click(); await h.shot('5-done')
     await h.L.getByRole('switch', { name: 'Tell me when a timer' }).click(); await h.L.getByRole('button', { name: 'Show an example' }).click(); await h.P.getByRole('button', { name: 'Keep going' }).click()
     await h.L.getByRole('button', { name: 'Change: Empty time' }).click(); await h.pick(h.L, 'Yes, part of it')
-    await h.L.getByRole('textbox', { name: 'From' }).fill('3'); await h.L.getByRole('textbox', { name: 'To' }).fill('4pm'); await h.shot('6-part'); await h.L.getByRole('button', { name: 'Add 1h' }).click(); assert.equal(await h.sum(), '3h')
+    await h.time(h.L, 'From', '1500'); await h.time(h.L, 'To', '1600'); await h.shot('6-part'); await h.L.getByRole('button', { name: 'Add 1h' }).click(); assert.equal(await h.sum(), '3h')
     await h.L.getByRole('button', { name: 'Done' }).click(); assert.equal(await h.L.getByRole('dialog').count(), 0); await h.shot('7-page')
     await h.P.getByRole('button', { name: 'Undo', exact: true }).click(); assert.ok(await h.L.getByText('Changes were undone on your phone').isVisible()); assert.match(await h.phone(), /^9h/)
     await h.L.getByRole('button', { name: 'Bring them back' }).click(); await h.L.getByRole('button', { name: 'See what changed' }).click(); assert.equal(await h.sum(), '3h')
@@ -57,7 +59,7 @@ await Promise.all([
     await h.P.locator('.ph-bar button').last().click(); await h.P.getByRole('button', { name: 'End timer' }).click(); await h.pick(h.P, '17:00', 'End timer at 17:00'); assert.equal(await h.sum(), '2h')
   }),
   flow('past-midnight', W, async (h) => {
-    await h.pick(h.L, 'Another time'); await h.L.getByLabel('Ended at').fill('01:00'); assert.ok(await h.L.getByText('We read this as 01:00 today').isVisible()); await h.shot('1'); await h.L.getByRole('button', { name: 'End timer at 01:00 today' }).click()
+    await h.pick(h.L, 'Another time'); await h.time(h.L, 'Ended at', '0100'); await h.L.getByText('01:00 today · 8h 30m').first().waitFor(); await h.shot('1'); await h.L.getByRole('button', { name: 'End timer at 01:00 today' }).click()
     await h.pick(h.L, 'I don’t remember', 'Leave it out'); await h.pick(h.L, '13:50', 'Switch at 13:50'); assert.equal(await h.sum(), '9h'); assert.ok(await h.L.getByText('1h of it belongs to today').isVisible()); await h.shot('2'); await h.L.getByRole('button', { name: 'Done' }).click(); assert.equal(await h.L.locator('.log .day b').first().innerText(), '1h'); await h.shot('3-page')
   }),
   flow('close', W, async (h) => {
@@ -74,10 +76,16 @@ await Promise.all([
     assert.equal(await h.phone(), '2h'); assert.match(await h.sum(), /^9h/); await main(h); await h.shot('1'); await h.signal(); assert.equal(await h.sum(), '2h')
     await h.shot('2-conflicts'); await h.pick(h.P, 'Worked 14:30', 'Keep the laptop version'); await h.pick(h.L, '13:50', 'Keep the phone version'); assert.equal(await h.sum(), '4h'); assert.equal(await h.phone(), '4h')
   }),
-  flow('bad-time', W, async (h) => {
-    await h.pick(h.L, 'Another time'); await h.L.getByLabel('Ended at').fill('30'); await h.L.getByRole('button', { name: 'Save' }).click()
-    assert.ok(await h.L.getByText('That time doesn’t fit').isVisible()); assert.match(await h.sum(), /^9h/)
-    await h.L.getByLabel('Ended at').fill('1650'); await h.L.getByRole('button', { name: 'End timer at 16:50' }).click(); assert.equal(await h.sum(), '2h 10m')
+  flow('wheel', W, async (h) => {
+    await h.pick(h.L, 'Another time'); const hour = h.L.getByRole('spinbutton', { name: 'Ended at, hour' }), minute = h.L.getByRole('spinbutton', { name: 'Ended at, minute' }), reads = async (t) => { await h.p.waitForTimeout(500); assert.equal(await h.L.locator('.wheel p b').innerText(), t) }
+    await reads('17:00 · 30m'); assert.ok(!/12|15/.test(await hour.innerText()), 'impossible hours are not offered')
+    await hour.hover(); await h.p.mouse.wheel(0, 100); await reads('18:00 · 1h 30m'); await minute.hover(); await h.p.mouse.wheel(0, 100); await reads('18:05 · 1h 35m')
+    const b = await hour.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2, row = b.height / 5
+    await h.p.mouse.move(x, y); await h.p.mouse.down(); await h.p.mouse.move(x, y - row * 2, { steps: 8 }); await h.p.mouse.up(); await reads('20:05 · 3h 35m'); await h.shot('1')
+    await h.p.mouse.click(x, y - row); await reads('19:05 · 2h 35m'); await hour.focus(); await h.p.keyboard.press('Home'); await reads('16:31 · 1m'); await h.p.keyboard.press('End'); await reads('09:12 today · 16h 42m')
+    for (const [t, r] of [['2347', '23:47 · 7h 17m'], ['0305', '03:05 today · 10h 35m'], ['1733', '17:33 · 1h 3m']]) { await hour.focus(); await h.p.keyboard.type(t); await reads(r) }
+    await h.time(h.L, 'Ended at', '1650'); await reads('16:50 · 20m'); await h.p.keyboard.press('Enter'); assert.equal(await h.sum(), '2h 10m')
+    await h.pick(h.P, 'Yes, part of it'); await h.p.waitForTimeout(700); { const [x, y] = [await h.P.locator('.wheel').last().boundingBox(), await h.P.locator('.actions').boundingBox()]; assert.ok(x.y + x.height <= y.y + 1, 'the wheel opens in view') } await h.shot('2-phone')
   }),
   flow('same', W, async (h) => {
     await h.situation('same time'); assert.equal(await h.phone(), '2h 20m'); assert.match(await h.sum(), /^9h/); await main(h)
@@ -92,7 +100,7 @@ await Promise.all([
   }),
   flow('neither', W, async (h) => {
     await h.situation('other time'); await main(h); await h.signal(); await h.L.getByRole('button', { name: 'Neither is right' }).click()
-    await h.pick(h.L, 'Another time'); await h.L.getByLabel('Ended at').fill('16:55'); await h.L.getByRole('button', { name: 'End timer at 16:55' }).click(); assert.equal(await h.sum(), '3h 55m'); assert.equal(await h.phone(), '3h 55m')
+    await h.pick(h.L, 'Another time'); await h.time(h.L, 'Ended at', '1655'); await h.L.getByRole('button', { name: 'End timer at 16:55' }).click(); assert.equal(await h.sum(), '3h 55m'); assert.equal(await h.phone(), '3h 55m')
   }),
   flow('keyboard', W, async (h) => {
     await h.L.getByRole('radio').first().focus(); await h.p.keyboard.press('Space')

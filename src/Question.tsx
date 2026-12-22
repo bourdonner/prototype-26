@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Group, Radio, Stack, TextInput } from '@mantine/core'
-import { clock, dur, when, GAP, OVERLAP, parseTime, PLANNED_END, TIMER_START, type Conflicts, type Device, type Fix, type Key } from './model'
+import { TimeWheel } from './Wheel'
+import { clock, dur, when, GAP, OVERLAP, PLANNED_END, TIMER_START, type Conflicts, type Device, type Fix, type Key } from './model'
 
 type Option = { value: string; title: string; hint?: string; side?: string }
 export type Answer = { key: 'timer'; end: number | null | 'running' } | { key: 'overlap'; switchAt: number } | { key: 'gap'; kind: 'worked'; from: number; to: number; note: string } | { key: 'gap'; kind: 'off' | 'unsure' }
@@ -56,40 +57,28 @@ function Choices({ options, value, onChange, label, name, extra }: { options: Op
   )
 }
 
-function TimeField({ label, value, onChange, min, max, error, base, auto }: { label: string; value: string; onChange: (v: string) => void; min: number; max: number; error?: boolean; base?: number; auto?: boolean }) {
-  const read = parseTime(value, min, max)
-  const range = base ? `between ${clock(min - 1)} and now` : `from ${clock(min)} to ${clock(max)}`
-  return (
-    <TextInput className="time" label={label} placeholder={clock(min)} value={value} data-autofocus={auto || undefined} autoFocus={auto} autoComplete="off"
-      onChange={(e) => onChange(e.currentTarget.value)}
-      description={read !== null ? `We read this as ${when(read)}${base ? `, ${dur(read - base)}` : ''}` : `Enter a time ${range}`}
-      error={error && read === null ? `That time doesn’t fit. Try one ${range}.` : undefined} />
-  )
-}
-
 /** One question. Nothing is preselected: a suggestion is never saved unless the person picks it. */
 export function Question({ k, onDraft, onAnswer, effect, onCancel, device, now }: { now: number; k: Key; onDraft?: (a: Answer | null) => void; onAnswer: (a: Answer) => void; effect?: React.ReactNode; onCancel?: () => void; device: Device }) {
   const { title, body, options } = COPY[k]
   const [value, setValue] = useState('')
-  const [time, setTime] = useState('')
-  const [to, setTo] = useState('')
+  const [time, setTime] = useState(0)
+  const [to, setTo] = useState(0)
   const [note, setNote] = useState('')
   const [tried, setTried] = useState(false)
 
   const answer = ((): Answer | null => {
     if (k === 'timer') {
-      const end = value === 'plan' ? PLANNED_END : value === 'other' ? parseTime(time, TIMER_START + 1, now) : null
+      const end = value === 'plan' ? PLANNED_END : value === 'other' ? time : null
       return value === 'keep' ? { key: 'timer', end: 'running' } : value === 'remove' ? { key: 'timer', end: null } : end === null ? null : { key: 'timer', end }
     }
     if (k === 'overlap') {
-      const at = value === 'start' ? OVERLAP.from : value === 'end' ? OVERLAP.to : value === 'other' ? parseTime(time, OVERLAP.from, OVERLAP.to) : null
+      const at = value === 'start' ? OVERLAP.from : value === 'end' ? OVERLAP.to : value === 'other' ? time : null
       return at === null ? null : { key: 'overlap', switchAt: at }
     }
     if (value === 'off' || value === 'unsure') return { key: 'gap', kind: value }
     if (value === 'all') return { key: 'gap', kind: 'worked', ...GAP, note: note.trim() }
     if (value !== 'part') return null
-    const from = parseTime(time, GAP.from, GAP.to - 1), end = parseTime(to, (from ?? GAP.from) + 1, GAP.to)
-    return from === null || end === null ? null : { key: 'gap', kind: 'worked', from, to: end, note: note.trim() }
+    return { key: 'gap', kind: 'worked', from: time, to, note: note.trim() }
   })()
   const sig = JSON.stringify(answer)
   const draft = useRef(onDraft)
@@ -104,10 +93,10 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, device, now }
       <h2 tabIndex={-1} data-question>{title}</h2>
       <p className="q-body">{body}</p>
       <Choices options={options} value={value} name={`${k}-${device}`} label={title}
-        onChange={(v) => { setValue(v); setTried(false); setTime(''); setTo('') }}
+        onChange={(v) => { setValue(v); setTried(false); setTime(k === 'timer' ? PLANNED_END : k === 'overlap' ? (OVERLAP.from + OVERLAP.to) / 2 : GAP.from); setTo(GAP.to) }}
         extra={(v) => (
-          v === 'other' ? <TimeField auto label={k === 'timer' ? 'Ended at' : 'Switched at'} value={time} onChange={setTime} error={tried} min={k === 'timer' ? TIMER_START + 1 : OVERLAP.from} max={k === 'timer' ? now : OVERLAP.to} base={k === 'timer' ? TIMER_START : undefined} />
-          : v === 'part' ? <><Group grow gap={8} align="flex-start"><TimeField auto label="From" value={time} onChange={setTime} error={tried} min={GAP.from} max={GAP.to - 1} /><TimeField label="To" value={to} onChange={setTo} error={tried} min={(parseTime(time, GAP.from, GAP.to - 1) ?? GAP.from) + 1} max={GAP.to} /></Group><NoteField value={note} onChange={setNote} /></>
+          v === 'other' ? <TimeWheel label={k === 'timer' ? 'Ended at' : 'Switched at'} value={time} onChange={setTime} min={k === 'timer' ? TIMER_START + 1 : OVERLAP.from} max={k === 'timer' ? now : OVERLAP.to} base={k === 'timer' ? TIMER_START : undefined} />
+          : v === 'part' ? <><div className="wheels"><TimeWheel label="From" value={time} onChange={(v) => { setTime(v); setTo(Math.max(to, v + 1)) }} min={GAP.from} max={GAP.to - 1} /><TimeWheel label="To" value={to} onChange={setTo} min={time + 1} max={GAP.to} /></div><NoteField value={note} onChange={setNote} /></>
           : v === 'all' ? <NoteField value={note} onChange={setNote} /> : null
         )} />
       {tried && !value && <p className="err" role="alert">Choose an option to continue.</p>}

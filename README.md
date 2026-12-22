@@ -20,6 +20,7 @@ Use the dark bar at the top. It is not part of the product.
 - A long timer can be right, so keeping it as it is, still running, is one of the answers.
 - An entry that crosses midnight stays one entry, but each day only counts its own hours.
 - Questions go from the newest entry to the oldest, because the freshest memory helps with the older ones.
+- Times are picked on a wheel that only holds hours that can be true, so there is no wrong value to type.
 - The app never fills time on its own. The plan is shown as a hint, and nothing is preselected.
 - Every answer shows the new total before it is saved.
 - If two devices disagree, the entry stays out of the total until the person chooses. The newest edit does not win silently.

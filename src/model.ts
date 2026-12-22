@@ -86,18 +86,12 @@ export function dur(min: number) {
 export const money = (min: number) => `$${((Math.floor(min) * RATE) / 60).toFixed(0).replace(/\B(?=(\d{3})+$)/g, ',')}`
 export const deviceName = (d: Device) => (d === 'phone' ? 'phone' : 'laptop')
 
-/** Reads "16:50", "1650", "4:50 pm" or "5", and picks the first reading that fits the range. "01:00" can be after midnight. */
-export function parseTime(text: string, min: number, max: number): number | null {
-  const m = text.trim().toLowerCase().match(/^(\d{1,2})(?:[:.h]?(\d{2}))?\s*(am|pm|a|p)?$/)
-  if (!m) return null
-  let hours = Number(m[1])
-  const minutes = Number(m[2] ?? 0)
-  if (hours > 23 || minutes > 59 || (m[3] && (hours < 1 || hours > 12))) return null
-  if (m[3]) hours = (hours % 12) + (m[3][0] === 'p' ? 12 : 0)
-  const value = h(hours, minutes)
-  const options = !m[3] && hours < 12 && m[1][0] !== '0' ? [value, value + 720, value + 1440] : [value, value + 1440]
-  return options.find((v) => v >= min && v <= max) ?? null
-}
+/** Times are picked, not typed, and only from the ones that can be true. */
+export const fit = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
+/** Hours count on past 24 when the range crosses midnight. */
+export const hoursIn = (min: number, max: number) => range(Math.floor(min / 60), Math.floor(max / 60))
+export const minutesIn = (hour: number, min: number, max: number) => range(Math.max(min, hour * 60) % 60, Math.min(max, hour * 60 + 59) % 60)
 
 export function describe(key: Key, day: Day): { before: string; after: string } {
   if (key === 'timer') {

@@ -52,10 +52,11 @@ test('undo and redo work from either device', () => {
   s = run(s, { type: 'redo', by: 'laptop', at }); assert.equal(sum(s), 120); assert.equal(phoneSum(s), 120)
 })
 test('removing the timer entry counts zero', () => assert.equal(sum(run(m.initial(), timer(null))), 110))
-test('time input never guesses outside the range', () => {
-  const p = (t: string) => m.parseTime(t, 991, 1439)
-  assert.equal(p('16:50'), 1010); assert.equal(p('1650'), 1010); assert.equal(p('4:50 pm'), 1010); assert.equal(p('5'), 1020)
-  for (const bad of ['30', '', 'abc', '16:75', '4:00', '16:30', '5 am']) assert.equal(p(bad), null, bad)
+test('the wheel only holds times that can be true', () => {
+  const min = m.TIMER_START + 1
+  assert.deepEqual(m.hoursIn(min, at), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33])
+  assert.equal(m.minutesIn(16, min, at)[0], 31); assert.equal(m.minutesIn(17, min, at).length, 60); assert.equal(m.minutesIn(33, min, at).at(-1), 12)
+  assert.deepEqual([m.hoursIn(830, 850), m.minutesIn(13, 830, 850).length, m.minutesIn(14, 830, 850).length], [[13, 14], 10, 11]); assert.equal(m.fit(900, 830, 850), 850)
 })
 
 const onPhone = (a: m.Action) => ({ ...a, fix: { ...(a as { fix: m.Fix }).fix, by: 'phone' } }) as m.Action
@@ -83,7 +84,5 @@ test('a long timer can be right: keeping it changes nothing and it keeps countin
   assert.equal(m.total(m.entries(s.cloud, at + 10)), 560); assert.equal(m.total(m.entries(s.cloud, at + 10), 'today'), 562)
 })
 test('a timer can end after midnight, and each day gets its own hours', () => {
-  const p = (x: string) => m.parseTime(x, 991, at)
-  assert.equal(p('01:00'), 1500); assert.equal(p('1am'), 1500); assert.equal(p('1:00'), 1500); assert.equal(p('5'), 1020); assert.equal(p('09:00'), 1980); assert.equal(p('10:00'), 1320); assert.equal(p('09:30'), null)
   const list = m.entries(run(m.initial(), timer(1500)).cloud, at); assert.equal(m.total(list), 560); assert.equal(m.total(list, 'today'), 60); assert.equal(m.when(1500), '01:00 today')
 })

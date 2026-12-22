@@ -125,3 +125,12 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 /* All four answers fit the first phone screen */
 .ph-sheet .review { gap: 12px } .ph-sheet .review > div:has(> .step) { position: relative } .ph-sheet .step { position: absolute; top: 15px; right: 6px; margin: 0; font-weight: 500; color: #575257 } .ph-sheet .step + .question h2 { padding-right: 46px }
 .ph-sheet .ph-scroll { gap: 10px } .ph-sheet .choice-text small { font-size: 13px } .ph-sheet .choice { padding-block: 9px } .ph-sheet .q-body { margin-bottom: 10px } .ph-sheet .actions { margin-top: 12px }
+
+/* Time wheel */
+.wheel { margin: 8px 0 4px; background: #fff; border: 1px solid #dcd8dc; border-radius: 10px; padding: 10px 12px 8px; min-width: 0 } .wheel p { display: flex; justify-content: space-between; gap: 8px; font-size: 14px } .wheel p b { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap }
+.wheel-body { display: flex; justify-content: center; gap: 4px; position: relative } .wheel-body::before { content: ''; position: absolute; inset: 72px 0 auto; height: 36px; border-radius: 8px; background: var(--tint); border: 1px solid #e2b7dc } .wheel-body > i { font-style: normal; font-weight: 700; font-size: 20px; line-height: 36px; margin-top: 72px; position: relative }
+.wheel-col { flex: 0 1 110px; min-width: 0; text-align: center; position: relative } .wheel-col > small { color: var(--soft); font-size: 12px }
+.wheel-list { height: 180px; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; cursor: ns-resize; touch-action: pan-y; user-select: none; border-radius: 8px; -webkit-mask: linear-gradient(transparent, #000 38%, #000 62%, transparent); mask: linear-gradient(transparent, #000 38%, #000 62%, transparent) } .wheel-list::-webkit-scrollbar { display: none } .wheel-list:focus-visible { -webkit-mask: none; mask: none; outline-offset: -2px }
+.wheel-rows { padding: 72px 0 } .wheel-rows > div { height: 36px; line-height: 36px; scroll-snap-align: center; font-size: 18px; color: #6b666b; font-variant-numeric: tabular-nums; position: relative } .wheel-rows .on { font-size: 21px; font-weight: 700; color: var(--ink) } .wheel-rows small { position: absolute; left: calc(50% + 17px); font-size: 11px; font-weight: 500; color: #7d2474 }
+.wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 8px } .wheels .wheel { padding-inline: 8px }
+.ph-sheet .actions { bottom: -12px }
