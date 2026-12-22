@@ -5,6 +5,7 @@ import '@fontsource-variable/inter'
 import '@mantine/core/styles.css'
 import App from './App'
 import { theme } from './theme'
+import './transitions.css'
 import './app.css'
 
 createRoot(document.getElementById('root')!).render(

@@ -4,6 +4,7 @@ import { IconAlertTriangleFilled, IconChevronDown, IconChevronLeft, IconChevronU
 import { alerts, Ask, calendar, Review, waitingFor, type ReviewState } from './Review'
 import { CONFLICT, TITLE } from './Question'
 import { Timeline } from './Timeline'
+import { Total } from './Total'
 import { Hello } from './Hello'
 import { Checked } from './Checked'
 import { describe, dur, GAP, KEYS, MIDNIGHT, TIMER_START, type Key } from './model'
@@ -49,7 +50,7 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
       {done && <Checked r={r} online={online} linked={online} notice={notice} onDone={onClose} />}
       <header className="day-top" inert={done}>
         <button className="round" aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={onClose}><IconChevronLeft size={22} /></button>
-        <div><h2>{r.left ? 'Check yesterday' : 'Yesterday is checked'}</h2><p>{r.left > 0 && `${alerts(r.left)} · `}<strong key={dur(r.saved)} className="hours roll">{dur(r.saved)}</strong> recorded</p></div>
+        <div><h2>{r.left ? 'Check yesterday' : 'Yesterday is checked'}</h2><p>{r.left > 0 && `${alerts(r.left)} · `}<Total value={dur(r.saved)} className="hours" /> recorded</p></div>
         {r.left > 0 && <Button className="day-skip" size="xs" variant="default" onClick={onClose}>Skip</Button>}
       </header>
       {offline}

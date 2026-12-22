@@ -9,6 +9,7 @@ import { Timeline } from './Timeline'
 import { PlanSwitch } from './PlanSwitch'
 import { focusQuestion } from './focus'
 import { Checked } from './Checked'
+import { Total } from './Total'
 import { Hello } from './Hello'
 import { Week } from './Week'
 import { CLIENT, clock, dur, GAP, money, nameOf, planned, RATE, settled, MIDNIGHT, TIMER_START, when, type Key } from './model'
@@ -85,7 +86,7 @@ function TodayModal({ r, notice, onPreview, onClose }: { r: ReviewState; notice:
         <TodayHello r={r} phase={phase} onWork={() => { setPhase('work'); setTimeout(() => focusQuestion(root.current)) }} onClose={onClose} />
         <div className="top" inert={still}>
           <div><h2>Check today</h2><p>Wednesday, December 23 · {CLIENT}, ${RATE}/h</p></div>
-          <div className="sum"><div className="total"><strong key={planned(r.today)} className="roll">{dur(planned(r.today))} planned</strong><small>{money(planned(r.today))}</small></div><CloseButton size="lg" aria-label="Close" onClick={onClose} /></div>
+          <div className="sum"><div className="total"><Total value={`${dur(planned(r.today))} planned`} /><small>{money(planned(r.today))}</small></div><CloseButton size="lg" aria-label="Close" onClick={onClose} /></div>
         </div>
         <TodayWork r={r} still={still} notice={notice} onPreview={onPreview} onDone={() => setPhase('planned')} />
       </div>
@@ -125,7 +126,7 @@ export function Desktop({ r, now, open, setOpen, onPreview, hello, endHello }: {
               <div className="sum">
                 <PlanSwitch hidden={noPlan} onChange={setNoPlan} />
                 {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span> : <span className="pill">{alerts(r.left)}</span>}
-                <div className="total"><strong key={dur(r.saved)} className={fixed ? 'roll' : 'off roll'}>{dur(r.saved)}</strong><small>{money(r.saved)}</small></div>
+                <div className="total"><Total value={dur(r.saved)} className={fixed ? '' : 'off'} /><small>{money(r.saved)}</small></div>
                 {!fixed && <Button size="xs" variant="default" onClick={close}>Skip</Button>}
                 <CloseButton size="lg" aria-label={fixed ? 'Close' : 'Close and finish later'} onClick={close} />
               </div>

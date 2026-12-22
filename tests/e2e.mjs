@@ -87,6 +87,12 @@ await Promise.all([
     await d.locator('.hello').waitFor({ state: 'detached', timeout: 9000 }); await d.getByRole('button', { name: 'Done' }).click(); assert.match(await d.locator('.hello').innerText(), /^Today is planned/); assert.equal((await turn(d))[1], 0, 'back to now'); assert.equal(await d.locator('.sky-check').count(), 1)
     await d.waitFor({ state: 'detached', timeout: 9000 }); assert.equal(await h.L.getByRole('dialog').count(), 0)
   }),
+  flow('feedback', W, async (h) => {
+    // An empty answer shakes and shows why. A new total swaps its digits, then is plain text again.
+    await h.L.getByRole('button', { name: 'Save' }).click(); assert.equal(await h.L.locator('.question [role=radiogroup]').evaluate((e) => getComputedStyle(e).animationName), 't-input-shake'); await h.L.getByText('Select an option').waitFor(); await h.L.locator('.is-shaking').waitFor({ state: 'detached' }); await h.shot('1-error')
+    await h.L.locator('.choice', { hasText: '14:10' }).first().click(); await h.L.getByRole('button', { name: 'Switch at 14:10' }).click(); const n = h.L.locator('.total strong'); await n.locator('.t-digit-group').waitFor(); assert.match(await n.innerText(), /^18h 1\dm$/, 'the old digits are not text'); await n.locator('span').first().waitFor({ state: 'detached' })
+    await h.pick(h.L, 'Worked 14:30', 'Add 2h'); await h.pick(h.L, '17:00', 'End timer at 17:00'); const mark = h.L.locator('.checked .sky-check'); assert.equal(await mark.evaluate(async (e) => { await Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)); return getComputedStyle(e).opacity + getComputedStyle(e.querySelector('path')).strokeDashoffset }), '10px')
+  }),
   flow('order', W, async (h) => {
     // Questions follow the day on both screens, from the oldest entry to the newest.
     const next = async (n) => { assert.equal(await h.L.locator('.question h2').innerText(), n); await h.settle(); assert.match(await h.P.locator('.peek').innerText(), new RegExp(n)) }, answer = async (o, cta) => { await h.L.locator('.choice', { hasText: o }).first().click(); await h.L.getByRole('button', { name: cta, exact: true }).click() }

@@ -94,7 +94,7 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, devi
     : answer.key === 'overlap' ? `Switch at ${clock(answer.switchAt)}` : answer.kind === 'worked' ? `Add ${dur(answer.to - answer.from)}` : answer.kind === 'off' ? 'Save as not worked' : 'Leave out of total'
 
   return (
-    <form className="question" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (answer) onAnswer(answer) }}>
+    <form className={tried && !value ? 'question bad' : 'question'} noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (answer) onAnswer(answer); else if (!value) shake(e.currentTarget) }}>
       <h2 tabIndex={-1} data-question>{title}</h2>
       {context && <p className="q-body">{context}</p>}
       <Choices options={options} value={value} name={`${k}-${device}`} label={title}
@@ -113,6 +113,14 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, devi
       </Group>
     </form>
   )
+}
+/** Restarts the shake on every try. */
+const shake = (form: HTMLElement) => {
+  const el = form.querySelector('[role=radiogroup]')
+  if (!el) return
+  el.classList.remove('is-shaking'); void (el as HTMLElement).offsetWidth
+  el.classList.add('t-input', 'is-shaking')
+  el.addEventListener('animationend', (e) => e.target === el && el.classList.remove('is-shaking'))
 }
 const NoteField = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
   <TextInput className="time" label="Description (optional)" placeholder="Homepage design" value={value} maxLength={60} onChange={(e) => onChange(e.currentTarget.value)} />
@@ -136,7 +144,7 @@ export function Conflict({ k, conflicts, device, onChoose, onOther, onLater }: {
     return { value: d, title: time, hint: `Saved on ${d === device ? 'this' : 'another'} device at ${clock(f.at)}${f.offline ? ', offline' : ''}`, side }
   }
   return (
-    <form className="question" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (value) onChoose(value as Device) }}>
+    <form className={tried && !value ? 'question bad' : 'question'} noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (value) onChoose(value as Device); else shake(e.currentTarget) }}>
       <h2 tabIndex={-1} data-question>{title}</h2>
       <Choices options={[row('laptop'), row('phone')]} value={value} onChange={(v) => { setValue(v); setTried(false) }} name={`conflict-${k}-${device}`} label={title} />
       {tried && !value && <p className="err" role="alert">Select an option.</p>}
