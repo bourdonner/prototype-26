@@ -4,6 +4,7 @@ import { IconCheck, IconLayersIntersect, IconSparkles } from '@tabler/icons-reac
 import { Adjust, Grip, withLive, type Live } from './Adjust'
 import { Ask, calendar, waitingFor, type ReviewState } from './Review'
 import { Form, useToday } from './Today'
+import { PlanSwitch } from './PlanSwitch'
 import { Details } from './Details'
 import { problem } from './YesterdayPage'
 import type { Answer } from './Question'
@@ -17,7 +18,7 @@ const KEY: Record<string, Key> = { a: 'overlap', b: 'overlap', timer: 'timer', g
 const FIRST = 7.5 * 60
 
 /** The week behind the checks. It draws what is saved, from any device, and everything on it can be changed here too. */
-export function Week({ r, now, covered, onReview, onToday, noPlan }: { noPlan: boolean; r: ReviewState; now: number; covered: boolean; onReview: () => void; onToday: () => void }) {
+export function Week({ r, now, covered, onReview, onToday, noPlan, setNoPlan }: { noPlan: boolean; setNoPlan: (v: boolean) => void; r: ReviewState; now: number; covered: boolean; onReview: () => void; onToday: () => void }) {
   const t = useToday(r, false)
   const [key, setKey] = useState<Key | null>(null)
   /** The block whose settings are open, with its problem. Without one, `key` is a question opened from its icon. */
@@ -157,8 +158,8 @@ export function Week({ r, now, covered, onReview, onToday, noPlan }: { noPlan: b
       <div className="wk-row wk-heads">
         <span />
         {head(OTHERS[0])}
-        <div className="wk-head" data-head="yesterday"><b>22</b><span>Tue<small>{twice && !live && <IconLayersIntersect size={14} role="img" aria-label="Overlapping entries" />}<strong>{dur(r.saved)}</strong> / {dur(PLANNED)}</small></span>
-          {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : r.clean ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />No items to check</span> : <Button size="xs" variant="default" onClick={onReview}>See what changed</Button>}</div>
+        <div className="wk-head" data-head="yesterday"><b>22</b><span>Tue<small>{twice && !live && <IconLayersIntersect size={14} role="img" aria-label="Overlapping entries" />}{!r.left && <IconCheck size={14} role="img" aria-label="Checked" />}<strong>{dur(r.saved)}</strong> / {dur(PLANNED)}</small></span>
+          {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <PlanSwitch hidden={noPlan} onChange={setNoPlan} />}</div>
         <div className="wk-head is-today" data-head="today"><b>23</b><span>Wed<small><strong>0m</strong> / {dur(planned(r.today))}</small></span><Button size="xs" variant="default" onClick={onToday}>Check today</Button></div>
         {OTHERS.slice(1).map(head)}
       </div>
@@ -172,7 +173,7 @@ export function Week({ r, now, covered, onReview, onToday, noPlan }: { noPlan: b
               {cal.focus && !entries.some((e) => e.id === 'gap') && <li className={`hole${cal.focus.text === 'Nothing recorded' ? '' : ' answered'}${tone(key === 'gap')}`} style={place(cal.focus.from, cal.focus.to)}>{cal.focus.text}</li>}
               {entries.map((e) => {
                 const lane = twice && (e.id === 'a' || e.id === 'b') ? ` lane-${e.id}` : ''
-                return <li key={e.id} className={`block rec${lane}${e.running ? ' running' : ''}${e.disputed ? ' disputed' : ''}${e.until > DAY ? ' over' : ''}${cal.preview.includes(e.id) ? ' preview' : ''}${tone(isKey(e.id))}`} style={place(e.start, e.end)}>
+                return <li key={e.id} className={`block rec${height(e.start, e.end) < 24 ? ' tiny' : ''}${lane}${e.running ? ' running' : ''}${e.disputed ? ' disputed' : ''}${e.until > DAY ? ' over' : ''}${cal.preview.includes(e.id) ? ' preview' : ''}${tone(isKey(e.id))}`} style={place(e.start, e.end)}>
                   <strong>{e.label}</strong><span>{e.disputed ? cal.disputedText[e.id as 'timer' | 'gap'] : e.running ? '16:30, still running' : `${clock(e.start)} – ${when(e.until)}`}</span>
                   {!e.disputed && !lane && height(e.start, e.end) > 60 && <span>{dur(e.until - e.start)}</span>}
                   {e.until > DAY && !e.disputed && <span className="past">Continues after midnight</span>}

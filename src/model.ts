@@ -63,7 +63,8 @@ export const OVERLAP = { from: h(13, 50), to: h(14, 10) }
 export const GAP = { from: h(14, 30), to: h(16, 30) }
 export const MIDNIGHT = h(24)
 /** Newest first: the freshest memory helps with the older ones. */
-export const KEYS: Key[] = ['timer', 'gap', 'overlap']
+/** In the order of the day, which is also the order of the questions */
+export const KEYS: Key[] = ['overlap', 'gap', 'timer']
 const EMPTY: Day = { timer: null, overlap: null, gap: null }
 
 export const initial = (): State => ({

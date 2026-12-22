@@ -173,7 +173,7 @@ export function TodayPage({ r, offline, notice, onClose }: { r: ReviewState; off
     <section className={up ? 'day-page zoomed' : 'day-page'} role="dialog" aria-label="Check today" onKeyDown={(e) => { if (e.key === 'Escape') { if (up) t.pick(null); else onClose() } }}>
       <header className="day-top">
         <button className="round" aria-label="Close" onClick={onClose}><IconChevronLeft size={22} /></button>
-        <div><h2>{dur(planned(r.today))} planned today</h2><p>{money(planned(r.today))} for {CLIENT}</p></div>
+        <div><h2>Check today</h2><p>{dur(planned(r.today))} planned · {money(planned(r.today))} for {CLIENT}</p></div>
       </header>
       {offline}
       <div className="day-map">{!up && notice}<Calendar t={t} zoom /></div>

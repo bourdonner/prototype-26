@@ -45,7 +45,7 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
     <section className={zoomed ? 'day-page zoomed' : 'day-page'} aria-label="Check yesterday" onKeyDown={(e) => { if (e.key === 'Escape') { if (up) fold(); else onClose() } }}>
       <header className="day-top">
         <button className="round" aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={onClose}><IconChevronLeft size={22} /></button>
-        <div><h2>{r.left ? `${items(r.left)} to check` : 'Yesterday is checked'}</h2><p>Yesterday · <strong className="hours">{dur(r.saved)}</strong> recorded</p></div>
+        <div><h2>{r.left ? 'Check yesterday' : 'Yesterday is checked'}</h2><p>{r.left > 0 && `${items(r.left)} · `}<strong className="hours">{dur(r.saved)}</strong> recorded</p></div>
       </header>
       {offline}
       <div className="day-map">

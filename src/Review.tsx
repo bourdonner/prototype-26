@@ -37,7 +37,8 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
   const disputed = conflictKeys(conflicts)
   const open = openKeys(record)
   const [chosen, setChosen] = useState<Key | null>(null)
-  const active: Key | null = editing ?? [...disputed, ...open].find((k) => k === chosen) ?? disputed.at(0) ?? open.at(0) ?? null
+  const waiting = KEYS.filter((k) => disputed.includes(k) || open.includes(k))
+  const active: Key | null = editing ?? waiting.find((k) => k === chosen) ?? waiting.at(0) ?? null
   const asking = active && !editing && disputed.includes(active) ? 'conflict' : active ? 'question' : 'done'
   const at = Math.floor(now)
   const current = draft && draft.key === active && asking === 'question' ? draft : null

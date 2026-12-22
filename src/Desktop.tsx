@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Button, CloseButton } from '@mantine/core'
-import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClock, IconDots, IconEye, IconEyeOff, IconFileInvoice, IconFolder, IconLayoutSidebar, IconList, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconReceipt, IconSettings, IconSparkles, IconTag, IconTimeline, IconUmbrella, IconUser, IconUsers } from '@tabler/icons-react'
+import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClock, IconDots, IconFileInvoice, IconFolder, IconLayoutSidebar, IconList, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconReceipt, IconSettings, IconSparkles, IconTag, IconTimeline, IconUmbrella, IconUser, IconUsers } from '@tabler/icons-react'
 import { aboutToday, NoticeCard } from './Notice'
 import { TodayWork } from './Today'
 import { problem } from './YesterdayPage'
 import { calendar, waitingFor, Review, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
+import { PlanSwitch } from './PlanSwitch'
 import { Week } from './Week'
 import { CLIENT, clock, dur, GAP, money, nameOf, planned, RATE, settled, MIDNIGHT, TIMER_START, when, type Key } from './model'
 
@@ -19,11 +20,6 @@ const FOCUS: Record<Key, string[]> = { timer: ['timer', 'p2'], overlap: ['a', 'b
 /** Where the timeline looks for each question */
 const CENTER: Record<Key, [number, number]> = { timer: [TIMER_START - 30, TIMER_START + 60], gap: [GAP.from, GAP.to], overlap: [13 * 60, GAP.from] }
 const hms = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
-
-/** Leaves only what was recorded on past days. The plan for today stays. */
-const PlanSwitch = ({ hidden, onChange }: { hidden: boolean; onChange: (v: boolean) => void }) => (
-  <Button className="plan-switch" size="xs" variant="default" leftSection={hidden ? <IconEye size={16} aria-hidden="true" /> : <IconEyeOff size={16} aria-hidden="true" />} onClick={() => onChange(!hidden)}>{hidden ? 'Show' : 'Hide'} previously planned</Button>
-)
 
 /** The time tracker behind the review, rebuilt from a real account. Only what the task needs is interactive. */
 function Tracker({ r, now, onReview, onToday, onStop, covered, noPlan, setNoPlan }: { noPlan: boolean; setNoPlan: (v: boolean) => void; onToday: () => void; onStop: () => void; r: ReviewState; now: number; onReview: () => void; covered: boolean }) {
@@ -55,14 +51,14 @@ function Tracker({ r, now, onReview, onToday, onStop, covered, noPlan, setNoPlan
           {running ? <button className="go stop" aria-label="Stop timer" onClick={onStop}><IconPlayerStopFilled size={16} /></button> : <span className="go"><IconPlayerPlayFilled size={16} /></span>}
           <IconDots size={18} />
         </div>
-        <div className="bar2"><span className="week"><IconChevronLeft size={16} /><IconCalendar size={18} />This week · W52<IconChevronRight size={16} /></span><div className="bar2-end">{view === 'calendar' && <PlanSwitch hidden={noPlan} onChange={setNoPlan} />}<span className="views" role="group" aria-label="View"><button aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}><IconCalendar size={18} aria-hidden="true" />Calendar</button><button aria-pressed={view === 'list'} onClick={() => setView('list')}><IconList size={18} aria-hidden="true" />List</button></span></div></div>
+        <div className="bar2"><span className="week"><IconChevronLeft size={16} /><IconCalendar size={18} />This week · W52<IconChevronRight size={16} /></span><span className="views" role="group" aria-label="View"><button aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}><IconCalendar size={18} aria-hidden="true" />Calendar</button><button aria-pressed={view === 'list'} onClick={() => setView('list')}><IconList size={18} aria-hidden="true" />List</button></span></div>
         <div className="bar3">Tracked<i><b style={{ width: `${Math.min(100, (r.saved / 1440) * 100)}%` }} /></i><span>{dur(r.saved)}</span></div>
         <div className="cols">
-          {view === 'calendar' ? <Week r={r} now={now} covered={covered} onReview={onReview} onToday={onToday} noPlan={noPlan} /> : <div className="log">
+          {view === 'calendar' ? <Week r={r} now={now} covered={covered} onReview={onReview} onToday={onToday} noPlan={noPlan} setNoPlan={setNoPlan} /> : <div className="log">
             <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><Button size="xs" variant="subtle" onClick={onToday}>Check today, {dur(planned(r.today))} planned</Button><b>0m</b></div>
             <p className="none">No time recorded.</p>
             <div className="day"><h2>Yesterday</h2><span>Tue, Dec 22</span>
-              {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <><span className="pill ok"><IconCheck size={14} aria-hidden="true" />{r.clean ? 'No items to check' : 'Checked'}</span>{!r.clean && <Button size="xs" variant="subtle" onClick={onReview}>See what changed</Button>}</>}
+              {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <span className="pill ok"><IconCheck size={14} aria-hidden="true" />{r.clean ? 'No items to check' : 'Checked'}</span>}
               <b>{dur(r.saved)}</b></div>
             <ul>{[...r.list].reverse().map((e) => (
               <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><strong>{e.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>{clock(e.start)} – {e.disputed ? '?' : e.running ? 'still running' : when(e.end)}</span><b>{e.disputed ? '?' : dur(e.end - e.start)}</b></li>

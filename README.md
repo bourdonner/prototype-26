@@ -50,7 +50,7 @@ The plan sits on the calendar. Click a block to drag its edges, set the times on
 - Three things are flagged: a timer running for more than 8h, planned time with nothing recorded, and entries that overlap. The title of each item says which one it is.
 - A long timer can be right, so keeping it as it is, still running, is one of the answers.
 - An entry belongs to the day it started, with all its hours, even when it ends after midnight. It never appears under today.
-- Questions go from the newest entry to the oldest, because the freshest memory helps with the older ones.
+- Questions follow the day, from the oldest entry to the newest, the same way the calendar reads.
 - The timeline zooms to what is being asked, so a 16 hour timer never hides a 20 minute problem.
 - Planned work with nothing recorded is drawn as a dashed block, as a reminder. It never counts by itself.
 - Times are picked on a wheel that only holds hours that can be true, so there is no wrong value to type.

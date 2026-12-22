@@ -57,7 +57,7 @@ test('a new plan reaches the other device, and an offline phone gets it later', 
 test('any switch time gives the same total', () => { for (const t of [830, 840, 850]) assert.equal(sum(run(m.initial(), timer(1020), overlap(t))), 120) })
 test('one phone notice collects the whole correction', () => {
   const s = run(m.initial(), timer(1020), overlap(850), gap(worked))
-  assert.deepEqual(s.notice.phone, { kind: 'updated', from: 'laptop', keys: ['timer', 'gap', 'overlap'] }); assert.equal(s.notice.laptop, null)
+  assert.deepEqual(s.notice.phone, { kind: 'updated', from: 'laptop', keys: ['overlap', 'gap', 'timer'] }); assert.equal(s.notice.laptop, null)
 })
 test('laptop does not know about an offline phone edit', () => {
   const s = m.scenario('different'); assert.equal(s.cloud.timer, null); assert.equal(s.phone.view.timer?.end, 1010); assert.equal(s.history.length, 0)
@@ -96,13 +96,13 @@ test('the wheel only holds times that can be true', () => {
 const onPhone = (a: m.Action) => ({ ...a, fix: { ...(a as { fix: m.Fix }).fix, by: 'phone' } }) as m.Action
 test('the phone can fix the whole day, online or offline', () => {
   const all = [timer(1020), overlap(850), gap(worked)].map(onPhone)
-  const on = run(m.initial(), ...all); assert.equal(sum(on), 240); assert.deepEqual(on.notice.laptop, { kind: 'updated', from: 'phone', keys: ['timer', 'gap', 'overlap'] })
+  const on = run(m.initial(), ...all); assert.equal(sum(on), 240); assert.deepEqual(on.notice.laptop, { kind: 'updated', from: 'phone', keys: ['overlap', 'gap', 'timer'] })
   const off = run(m.initial(), online(false), ...all); assert.equal(phoneSum(off), 240); assert.equal(off.cloud.timer, null)
   const back = run(off, online(true)); assert.equal(sum(back), 240); assert.equal(back.history.length, 3); assert.ok(m.settled(back))
 })
 test('several conflicts are asked one by one, and disputed time never counts', () => {
   let s = run(m.initial(), online(false), ...[timer(1010), overlap(830), gap({ kind: 'off' })].map(onPhone), timer(1020), overlap(850), gap(worked), online(true))
-  assert.deepEqual(m.conflictKeys(s.conflicts), ['timer', 'gap', 'overlap']); assert.equal(sum(s), 90)
+  assert.deepEqual(m.conflictKeys(s.conflicts), ['overlap', 'gap', 'timer']); assert.equal(sum(s), 90)
   for (const key of m.KEYS) s = run(s, { type: 'choose', key, from: 'laptop', by: 'laptop', at })
   assert.equal(sum(s), 240); assert.equal(phoneSum(s), 240); assert.ok(m.settled(s))
 })
