@@ -103,3 +103,4 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 .narrow .modal { height: auto } .narrow .tl-scroll { flex: none; height: 600px }
 @media (max-width: 820px) { .tl { padding: 16px 0 16px 16px } .tl-head { padding-right: 16px } .tl-scroll { padding-right: 16px } } @media (max-width: 480px) { .midnight { left: 40px } .midnight span { left: 8px; font-size: 12px } }
 @media (prefers-reduced-motion: reduce) { .tl-scroll * { transition: none !important } }
+.midnight i { font-style: normal } @media (max-width: 480px) { .midnight i { display: none } }

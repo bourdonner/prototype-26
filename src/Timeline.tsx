@@ -76,7 +76,7 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
             {dropped && dropped[1] > dropped[0] && <li className="dropped" style={{ top: y(dropped[0]) + 3, height: (dropped[1] - dropped[0]) * px - 4 }}>{dur(dropped[1] - dropped[0])} not counted</li>}
             {lanes && <li className={`twice${tone('a')}`} style={{ top: y(b.start), height: (a.end - b.start) * px }}><span>{dur(a.end - b.start)} counted twice</span></li>}
           </ul>
-          {last > MIDNIGHT && <div className="midnight" style={{ top: y(MIDNIGHT) }}><span>Yesterday, Dec 22</span><span>Today, Dec 23</span></div>}
+          {last > MIDNIGHT && <div className="midnight" style={{ top: y(MIDNIGHT) }}><span>Yesterday<i>, Dec 22</i></span><span>Today<i>, Dec 23</i></span></div>}
         </div>}
       </div>
     </div>
