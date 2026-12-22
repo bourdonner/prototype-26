@@ -1,8 +1,9 @@
 import { Button, CloseButton } from '@mantine/core'
 import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClock, IconDots, IconFileInvoice, IconFolder, IconLayoutSidebar, IconList, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconReceipt, IconSettings, IconSparkles, IconTag, IconTimeline, IconUmbrella, IconUser, IconUsers } from '@tabler/icons-react'
 import { aboutToday, NoticeCard } from './Notice'
+import { TodayWork } from './Today'
 import { problem } from './YesterdayPage'
-import { calendar, waitingFor, Reminder, Review, TodayPlan, type ReviewState } from './Review'
+import { calendar, waitingFor, Review, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
 import { CLIENT, clock, dur, GAP, money, planned, RATE, settled, MIDNIGHT, TIMER_START, when, type Key } from './model'
 
@@ -83,9 +84,12 @@ export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; 
       {!open && notice && <div className="toast">{notice}</div>}
       {open === 'today' && (
         <div className="veil">
-          <div className="modal small" role="dialog" aria-label="Check today" onKeyDown={(e) => e.key === 'Escape' && close()}>
-            <div className="top"><div><h2 tabIndex={-1} data-question>Check today</h2><p>Wednesday, December 23 · {CLIENT}, ${RATE}/h</p></div><CloseButton size="lg" aria-label="Close" onClick={close} /></div>
-            <div className="panel">{n && aboutToday(n) && notice}<TodayPlan r={r} /><Reminder r={r} onPreview={onPreview} /><Button size="md" className="finish" onClick={close}>Done</Button></div>
+          <div className="modal" role="dialog" aria-label="Check today" onKeyDown={(e) => e.key === 'Escape' && close()}>
+            <div className="top">
+              <div><h2>Check today</h2><p>Wednesday, December 23 · {CLIENT}, ${RATE}/h</p></div>
+              <div className="sum"><div><strong>{dur(planned(r.today))} planned</strong><small>{money(planned(r.today))}</small></div><CloseButton size="lg" aria-label="Close" onClick={close} /></div>
+            </div>
+            <TodayWork r={r} notice={n && aboutToday(n) && notice} onPreview={onPreview} onDone={close} />
           </div>
         </div>
       )}

@@ -91,7 +91,10 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 
 /* One day turns into the next */
 .modal { height: min(1000px, 100%) } .tl { overflow: hidden; display: flex; flex-direction: column; min-height: 0; padding: 16px 0 0 28px } .tl-head { padding-right: 28px } .tl-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px 28px 0 4px; margin-left: -4px; scrollbar-width: thin; overscroll-behavior: contain }
-.tl-scroll .block, .tl-scroll .hole, .tl-scroll .twice, .dropped, .tl-hours span { transition: top .5s cubic-bezier(.2, .8, .2, 1), height .5s cubic-bezier(.2, .8, .2, 1), opacity .25s, background .25s }
+/* Width opens slowly and the vertical edges settle, so a drag never makes the blocks jump */
+.tl-scroll .block, .tl-scroll .hole, .tl-scroll .twice, .dropped, .tl-hours span { transition: top .5s cubic-bezier(.2, .8, .2, 1), height .5s cubic-bezier(.2, .8, .2, 1), left .6s cubic-bezier(.25, .8, .3, 1), right .6s cubic-bezier(.25, .8, .3, 1), opacity .35s, background .35s } .twice.gone { opacity: 0 }
+.dragging .tl-scroll .block { transition: top .4s cubic-bezier(.16, 1, .3, 1), height .4s cubic-bezier(.16, 1, .3, 1), left .6s cubic-bezier(.25, .8, .3, 1), right .6s cubic-bezier(.25, .8, .3, 1), background .35s } .handle:not(.live) { transition: top .5s cubic-bezier(.2, .8, .2, 1) }
+@media (prefers-reduced-motion: reduce) { .tl-scroll .block, .tl-scroll .hole, .tl-scroll .twice, .dropped, .tl-hours span, .handle { transition: none !important } }
 .running, .rec.now.running { border-bottom: 3px solid #b36b00; border-radius: 8px 8px 0 0; -webkit-mask: none; mask: none } .block.away.running { border-bottom: 1px solid #e3dfe3 }
 .block .past { position: absolute; left: 12px; bottom: 8px; font-weight: 600 } .rec.over, .rec.now.over { border-radius: 8px 8px 0 0; border-bottom-style: dashed }
 .dropped { position: absolute; inset-inline: 0; border: 1px dashed #b9b2b9; border-radius: 8px; color: var(--soft); font-size: 14px; display: grid; justify-items: center; align-content: start; padding-top: 24px }
@@ -160,8 +163,7 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 .saved { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 14px } .day-sheet .q-body { color: #4d4a4d; margin-bottom: 10px } .day-sheet .choice { padding-block: 9px } .day-sheet .actions { position: sticky; bottom: -16px; z-index: 2; background: #fff; padding: 10px 0 16px; margin-top: 0 !important; margin-bottom: -16px } .day-sheet .actions .mantine-Button-root { padding-inline: 12px }
 .result .big { font-size: 34px; font-weight: 650; letter-spacing: -.03em; line-height: 1.2; margin-bottom: 10px; outline: none } .result .big span { font-size: 15px } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px } .two .mantine-Button-root { padding-inline: 12px }
 @media (prefers-reduced-motion: reduce) { .day-page, .day-sheet.up { animation: none !important } .pin { transition: none !important } }
-.today .big { font-size: 40px; font-weight: 650; letter-spacing: -.03em; line-height: 1.2; margin: 6px 0 12px } .today .big span, .receipt .big span { font-size: 15px; text-wrap: balance }
-.today ul { display: grid; gap: 10px } .today li { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums } .today li > span:first-child { display: grid } .today li b { font-weight: 500 } .today li small { color: var(--soft); font-size: 14px } .today .q-body { margin: 12px 0 0 }
+
 @media (max-width: 480px) { .sum { flex-wrap: wrap; row-gap: 8px } } @media (prefers-reduced-motion: reduce) {  }
 .card.hint { animation: deal .35s cubic-bezier(.2, .8, .2, 1), hint 1s 1s cubic-bezier(.3, 0, .2, 1) }
 
@@ -169,11 +171,12 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 .voice { margin-top: 16px; padding: 12px; border-radius: 14px; background: var(--tint); border: 1px solid #ecd0e7; display: grid; gap: 10px; font-size: 14px } .voice-top { display: flex; align-items: center; gap: 12px } .voice-top > div { flex: 1; min-width: 0 } .voice b { font-weight: 600 } .voice-top b { display: block; font-size: 15px; line-height: 1.35; text-wrap: balance } .voice p { color: #5b4a58; line-height: 1.4; text-wrap: pretty }
 .mic { flex: none; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--plum); color: #fff; display: grid; place-items: center; cursor: pointer; transition: background .2s } .mic:hover { background: #8f3585 } .mic:disabled { background: #a59fa5; cursor: default } .mic.on { background: #c0392b; animation: listen 1.4s ease-out infinite } @keyframes listen { from { box-shadow: 0 0 0 0 #c0392b66 } to { box-shadow: 0 0 0 16px #c0392b00 } }
 .voice-type { display: flex; gap: 8px } .voice-type > :first-child { flex: 1 } .voice-type input { font-size: 16px; min-height: 40px } .voice-type button, .voice-plan button { min-height: 40px } .voice-alt { justify-self: start; margin-left: 60px } .phone .voice .mantine-Button-root { min-height: 40px }
-.voice-plan ul { display: grid; gap: 8px; margin: 10px 0 } .today .voice-plan li { display: grid; gap: 0 } .voice-plan s { color: #6b5f69 } .voice-plan .effect { margin: 0; color: var(--ink) } .voice-warn { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--amber-bg); color: var(--amber) } .today .voice-warn { color: var(--amber) }
+.receipt .big span { font-size: 15px; text-wrap: balance }
+.voice-plan ul { display: grid; gap: 8px; margin: 10px 0 } .voice-plan li { display: grid; gap: 0 } .voice-plan s { color: #6b5f69 } .voice-plan .effect { margin: 0; color: var(--ink) } .voice-warn { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--amber-bg); color: var(--amber) } .today .voice-warn { color: var(--amber) }
 @media (prefers-reduced-motion: reduce) { .mic.on { animation: none !important } }
 .panel:has(.voice-plan) > .finish { display: none }
 /* Check today is a short look at the plan, so it is a smaller window */
-.modal.small { width: min(560px, 100%); height: auto } .modal.small .panel { border: 0; order: 0 } .modal.small .top { flex-wrap: nowrap } .day .mantine-Button-subtle { font-variant-numeric: tabular-nums }
+.day .mantine-Button-subtle { font-variant-numeric: tabular-nums }
 .len { font-style: normal }
 
 /* The timeline answers too: click an item to open it, drag an edge or click a time to set it */
@@ -190,9 +193,14 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 .day-pages { display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain } .day-pages::-webkit-scrollbar { display: none } .day-half { flex: 0 0 100%; min-width: 0; display: grid; scroll-snap-align: start; scroll-snap-stop: always; user-select: none; padding: 0 4px }
 .handle em { position: absolute; right: 6px; bottom: 6px; font-style: normal; font-size: 12.5px; font-weight: 600; color: #7d2474; background: #fff; border-radius: 5px; padding: 1px 7px; pointer-events: none }
 
-/* A planned block that holds two tasks */
-.split { margin-top: 16px; padding: 12px; border: 1px solid #dcd8dc; border-radius: 14px; display: grid; gap: 12px; font-size: 14px } .split-top { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px } .split-top svg { color: var(--plum); margin-top: 1px } .split b { font-weight: 600 } .split p { color: #4d4a4d; line-height: 1.4 } .today .split ul { gap: 8px } .split .mantine-Slider-root { margin: 0 8px 4px } .split .mantine-Button-root { min-height: 40px; padding-inline: 12px }
-.split.done { display: flex; justify-content: space-between; align-items: center } .split.done .mantine-Button-root { min-height: 0 } .phone .split.done .mantine-Button-root { min-height: 40px }
 .handle.switch em { right: auto; left: 6px; bottom: auto; top: 5px }
 .block.short { line-height: 1.1 } .day-map .short.disputed { padding-right: 36px } .day-map .short > span { overflow: hidden; text-overflow: ellipsis }
 .question h2:has(+ :not(.q-body)) { margin-bottom: 12px }
+
+/* Check today: the same calendar, with the plan on it */
+.tl.today-cal .tl-head, .tl.today-cal .tl-body { grid-template-columns: 48px minmax(0, 1fr) } .day-map .tl.today-cal .tl-body { grid-template-columns: 38px minmax(0, 1fr) }
+.today-cal .plan { background: var(--tint); border: 1px solid #e2b7dc } .today-cal .plan span { color: #6b3b65 } .today-cal .plan.now { background: #f3d9ee; border: 1px solid var(--plum); box-shadow: 0 0 0 3px #a84c9d40 } .today-cal .plan.preview { background: #f9ecf6; border: 2px dashed var(--plum); box-shadow: none } .today-cal .plan.away { background: #fff; border: 1px solid #e3dfe3 } .today-cal .plan.away span { color: #757075 }
+.now-line { position: absolute; inset-inline: -8px 0; border-top: 2px solid #b3261e; z-index: 2; pointer-events: none } .now-line::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: #b3261e }
+.pin.tip button { border-color: var(--plum) } .pin.tip i { background: var(--plum); display: grid; place-items: center } .peek.tip > svg:first-child { color: var(--plum) }
+.halves { display: grid; gap: 10px } .halves li { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid #dcd8dc; border-radius: 8px; font-variant-numeric: tabular-nums } .halves li > span:first-child { display: grid } .halves b { font-weight: 600 } .halves small { color: var(--soft); font-size: 14px }
+.day-sheet.idle { max-height: 74%; overflow-y: auto } .day-sheet.idle .voice { margin-top: 0 } .day-sheet.idle .next { padding: 10px 12px } .day-sheet > .mantine-Button-root { flex: none } .fold.alone { align-self: flex-end; margin: -10px -8px -46px 0; z-index: 3 } .fold.alone + .ph-scroll h2 { padding-right: 44px } .panel .saved { padding: 0 0 12px } .panel > .finish { flex: none }

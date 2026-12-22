@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@mantine/core'
-import { IconAntennaBars5, IconAntennaBarsOff, IconCalendar, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconClockFilled, IconCloudOff, IconPlayerStopFilled, IconPlus, IconSettings, IconSparkles, IconX } from '@tabler/icons-react'
+import { IconAntennaBars5, IconAntennaBarsOff, IconCalendar, IconChartBar, IconChecklist, IconChevronDown, IconClockFilled, IconCloudOff, IconPlayerStopFilled, IconPlus, IconSettings, IconSparkles } from '@tabler/icons-react'
 import { aboutToday, NoticeCard } from './Notice'
+import { TodayPage } from './Today'
 import { Lock } from './Lock'
 import { YesterdayPage } from './YesterdayPage'
-import { Reminder, Sync, TodayPlan, type ReviewState } from './Review'
+import { Sync, type ReviewState } from './Review'
 import { clock, dur, GAP, planned, TIMER_START, when, type Entry } from './model'
 
 /** Yesterday on the home screen, as a list */
@@ -26,7 +27,6 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
   const [details, setDetails] = useState(false)
   const [locked, setLocked] = useState(greet)
   // From the notification to the app, then the check opens.
-  const [pending, setPending] = useState(false)
   const soon = useRef(0)
   const later = (v: 'yesterday' | 'today', wait: number) => { clearTimeout(soon.current); soon.current = window.setTimeout(() => setOpen(v), wait) }
   useEffect(() => { if (!greet || locked) return; if (r.left) later('yesterday', 800); else if (!r.todaySeen) later('today', 800); return () => clearTimeout(soon.current) }, [greet, locked])
@@ -78,23 +78,7 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
         </div>
       </div>
       {open === 'yesterday' && <YesterdayPage key={details ? 'details' : 'check'} r={r} now={now} online={online} offline={offline} notice={state.notice.phone && !aboutToday(state.notice.phone) && notice} details={details} setDetails={setDetails} onClose={close} />}
-      {open === 'today' && (
-        <div className="ph-veil">
-          <div className="ph-sheet" role="dialog" aria-label="Check today" onKeyDown={(e) => e.key === 'Escape' && close()}>
-            <div className="ph-bar">
-              <button className="round" aria-label="Close" onClick={close}><IconX size={20} /></button>
-              <h2>Check today</h2>
-              <button className="round go-on" aria-label="Done" disabled={pending} onClick={close}><IconCheck size={24} /></button>
-            </div>
-            <div className="ph-scroll" tabIndex={0}>
-              {offline}
-              {state.notice.phone && aboutToday(state.notice.phone) && notice}
-              <TodayPlan r={r} onPending={setPending} />
-              <Reminder r={r} onPreview={() => {}} />
-            </div>
-          </div>
-        </div>
-      )}
+      {open === 'today' && <TodayPage r={r} offline={offline} notice={state.notice.phone && aboutToday(state.notice.phone) && notice} onClose={close} />}
       {greet && <Lock gone={!locked} left={r.left} running={r.open.includes('timer')} first={r.today[0]} ahead={planned(r.today)} showToday={!r.todaySeen} online={online} reminder={state.notice.phone?.kind === 'reminder'} onOpen={() => setLocked(false)} />}
     </section>
   )

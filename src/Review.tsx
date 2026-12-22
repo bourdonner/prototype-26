@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Accordion, Button, Switch } from '@mantine/core'
 import { IconArrowBackUp, IconArrowRight, IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
 import { Conflict, Question, type Answer } from './Question'
-import { SplitTask } from './Split'
-import { Voice } from './Voice'
-import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, GAP, planned, PLANNED, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
+import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, GAP, PLANNED, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
 
 const toFix = (a: Answer, by: Device, at: number): Fix => {
   const { key: _key, ...rest } = a
@@ -20,7 +18,7 @@ export const Sync = ({ on, here }: { on: boolean; here: boolean }) => (
     {on ? 'All devices synced' : here ? 'Not synced. A device is offline.' : 'Not synced. This device is offline.'}
   </p>
 )
-const Effect = ({ day, from, to }: { day: string; from: number; to: number }) => (
+export const Effect = ({ day, from, to }: { day: string; from: number; to: number }) => (
   <p className="effect">{day} {dur(from) === dur(to) ? <b className="same">{dur(to)}, no change</b> : <><span>{dur(from)}</span><IconArrowRight size={16} aria-label="becomes" /><b>{dur(to)}</b></>}</p>
 )
 
@@ -90,17 +88,6 @@ export function calendar(r: ReviewState) {
 export const waitingFor = (r: ReviewState) => KEYS.filter((k) => (r.open.includes(k) || r.disputed.includes(k)))
 export const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
 
-/** What the plan asks for today. It knows nothing about yesterday. */
-export function TodayPlan({ r, onPending }: { r: ReviewState; onPending?: (v: boolean) => void }) {
-  return (
-    <div className="today">
-      <div className="big">{dur(planned(r.today))}<span>Planned today</span><span>{money(planned(r.today))} for {CLIENT}</span></div>
-      <ul>{r.today.map((t) => <li key={t.id}><span><b>{t.label}</b><small>{clock(t.start)} to {clock(t.end)}</small></span><span>{dur(t.end - t.start)}</span></li>)}</ul>
-      {r.linked && <SplitTask plan={r.today} kept={r.kept} onKeep={r.keep} onApply={(today, text) => r.dispatch({ type: 'plan', today, text, by: r.device, at: r.at })} />}
-      <Voice onPending={onPending} plan={r.today} online={r.linked} onApply={(today, text) => r.dispatch({ type: 'plan', today, text, by: r.device, at: r.at })} />
-    </div>
-  )
-}
 export function Reminder({ r, onPreview }: { r: ReviewState; onPreview: () => void }) {
   return (
     <div className="next">

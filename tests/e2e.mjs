@@ -71,6 +71,11 @@ await Promise.all([
     await h.L.getByRole('button', { name: 'End timer at 17:00' }).click(); assert.equal(await h.sum(), '2h 20m')
     // The planned rectangle fills the hours, then an edge corrects them.
     await at('.area', .7); await h.L.getByRole('button', { name: 'Add 1h 30m' }).waitFor(); await slider(h.L, 'Start of work').press('PageUp'); await h.L.getByRole('button', { name: 'Add 1h 45m' }).click(); assert.equal(await h.sum(), '4h 5m')
+    // Starting to drag opens the two blocks gently: some frames are neither half nor full width.
+    { await h.p.waitForTimeout(700); const g = await h.L.locator('.handle.switch > div').boundingBox(), x = g.x + g.width / 2, y = g.y + g.height / 2
+      await h.p.evaluate(() => { const n = document.querySelector('.laptop .lane-a'), w = (window.widths = []), t = performance.now(), f = () => { w.push([Math.round(performance.now() - t), n.offsetWidth]); if (performance.now() - t < 1600) requestAnimationFrame(f) }; f() })
+      await h.p.mouse.move(x, y); await h.p.mouse.down(); await h.p.mouse.move(x, y + 12, { steps: 3 }); await h.p.waitForTimeout(1000); const w = (await h.p.evaluate(() => window.widths)).map((f) => f[1]), jump = Math.max(...w.map((v, i) => (i ? v - w[i - 1] : 0)))
+      assert.ok(w.at(-1) > w[0] * 1.6 && new Set(w).size > 8 && jump < (w.at(-1) - w[0]) * .5, `the width jumps: ${[...new Set(w)].slice(0, 20)}`); await h.p.mouse.up() }
     await at('.area', .5); await h.L.getByRole('button', { name: /^Switch at 14:0\d$|^Switch at 13:59$/ }).click(); assert.equal(await h.sum(), '3h 45m')
     await h.shot('3-done'); await h.L.getByRole('button', { name: 'Adjust: Client call' }).click(); await h.L.getByText('Saved: Ended at 17:00, 30m').waitFor(); await h.L.getByRole('button', { name: 'Cancel' }).click()
   }),
@@ -86,12 +91,22 @@ await Promise.all([
     const a = await h.P.locator('.area').boundingBox(), v = await h.P.locator('.day-map .tl-scroll').boundingBox(); await h.p.mouse.click(a.x + 40, v.y + v.height * .8); await h.P.getByRole('button', { name: /^End timer at (16:[45]|17:|18:)/ }).click(); assert.notEqual(await h.sum(), '18h 32m')
   }),
   flow('split', W, async (h) => {
-    await h.situation('No problems yesterday'); const card = h.L.getByRole('group', { name: 'Split this block' }), list = () => h.L.locator('.today > ul').innerText()
-    await card.getByText('2 tasks planned in one block').waitFor(); assert.match(await list(), /and newsletter/); await h.shot('1-laptop')
-    const s = card.getByRole('slider'); await s.focus(); await h.p.keyboard.press('ArrowRight'); await h.p.keyboard.press('ArrowRight'); await card.getByText('13:00 to 15:00').waitFor()
-    await card.getByRole('button', { name: 'Split into 2 tasks' }).click(); assert.match(await list(), /13:00 to 15:00[\s\S]*Newsletter\s+15:00 to 16:00/); assert.match(await h.L.locator('.today .big').innerText(), /^5h/); await h.shot('2-split')
-    await h.L.locator('.split').getByRole('button', { name: 'Undo' }).click(); assert.match(await list(), /and newsletter/); await card.getByRole('button', { name: 'Keep as one' }).click(); assert.equal(await card.count(), 0)
+    await h.situation('No problems yesterday'); const card = h.L.locator('[data-form=split]'), list = () => h.L.locator('.today-cal ul').innerText()
+    await card.getByText('2 tasks planned in one block').waitFor(); assert.match(await list(), /Blog images\s+13:00 to 14:30[\s\S]*Newsletter\s+14:30 to 16:00/, 'the calendar shows the split'); await h.shot('1-laptop')
+    const s = h.L.getByRole('slider', { name: 'Start of the second task' }); await s.press('ArrowDown'); await s.press('ArrowDown'); await card.getByText('13:00 to 15:00').waitFor()
+    await card.getByRole('button', { name: 'Split into 2 tasks' }).click(); assert.match(await list(), /13:00 to 15:00[\s\S]*Newsletter\s+15:00 to 16:00/); assert.equal(await h.sum(), '5h planned'); await h.shot('2-split')
+    await h.L.getByRole('button', { name: 'Undo' }).click(); await card.getByRole('button', { name: 'Keep as one' }).click(); assert.equal(await card.count(), 0); assert.match(await list(), /and newsletter/)
+    // Any block opens from the calendar, with the same edges to drag.
+    await h.L.getByRole('button', { name: 'Adjust: Homepage revisions' }).click(); await h.p.waitForTimeout(600); const end = h.L.getByRole('slider', { name: 'End of Homepage revisions' }), b = await end.boundingBox(), hour = await h.L.locator('.block.now').evaluate((n) => n.getBoundingClientRect().height / 2)
+    await h.p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await h.p.mouse.down(); await h.p.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - hour, { steps: 6 }); await h.shot('3-drag'); assert.equal(await h.L.locator('.handle.live b').innerText(), '11:00 · 1h'); await h.p.mouse.up()
+    assert.equal(await h.sum(), '5h planned', 'dragging does not save'); await h.L.getByRole('button', { name: 'Save 10:00 to 11:00' }).click(); assert.equal(await h.sum(), '4h planned'); await h.L.getByRole('button', { name: 'Undo' }).click(); assert.equal(await h.sum(), '5h planned')
     await h.L.getByRole('button', { name: 'Done' }).click(); await h.L.getByRole('button', { name: /^Check today/ }).click(); assert.equal(await card.count(), 0, 'it does not ask again')
+  }),
+  flow('today-phone', W, async (h) => {
+    await h.situation('No problems yesterday'); await h.p.waitForTimeout(1200); await h.P.locator('.lock-card').click(); await h.P.getByRole('dialog', { name: 'Check today' }).waitFor(); await h.p.waitForTimeout(500); await h.shot('1-page')
+    await h.P.locator('.peek').click(); await h.shot('2-split'); { const [x, y] = [await h.P.locator('.handle.switch').boundingBox(), await h.P.locator('.day-map').boundingBox()]; assert.ok(x.y > y.y && x.y < y.y + y.height, 'the edge is in view') }
+    await h.P.getByRole('button', { name: 'Split into 2 tasks' }).click(); assert.match(await h.L.locator('.today-cal ul').innerText(), /Newsletter/); await h.shot('3-done')
+    await h.P.getByRole('button', { name: 'Adjust: Newsletter' }).click(); await h.shot('4-edit'); await h.P.getByRole('button', { name: 'Remove' }).click(); assert.equal(await h.P.locator('.day-top h2').innerText(), '3h 30m planned today'); await h.P.getByRole('button', { name: 'Undo' }).click(); assert.equal(await h.P.locator('.day-top h2').innerText(), '5h planned today')
   }),
   flow('keep', W, async (h) => {
     await h.pick(h.L, 'Still running', 'Keep it running'); assert.match(await h.sum(), /^18h/); assert.equal(await h.P.locator('.ph-timer').count(), 1)
@@ -108,7 +123,7 @@ await Promise.all([
     await h.pick(h.L, 'Worked 14:30 to 16:30', 'Add 2h'); await h.pick(h.L, '14:10', 'Switch at 14:10'); assert.match(await card.innerText(), /5h planned today\s+(now\s+)?10:00, Homepage revisions/)
     assert.equal(await h.p.evaluate(() => /(your|the) (phone|laptop)|on (phone|laptop)/i.test(document.querySelector('main').textContent)), false, 'no device is named')
     await h.L.getByRole('button', { name: 'Done' }).click(); await h.L.getByRole('switch', { name: 'Notify me when a timer' }).click(); await h.L.getByRole('button', { name: 'Show an example' }).click(); assert.equal(await card.count(), 2); await h.p.waitForTimeout(1500); await h.shot('2-done')
-    await card.last().click(); await h.p.locator('.ph-sheet').waitFor(); assert.ok(await h.P.getByRole('dialog', { name: 'Check today' }).isVisible()); assert.equal(await h.p.evaluate(() => /\bfix/i.test(document.title + document.querySelector('main').textContent)), false, 'the product says check, not fix'); assert.equal(await h.p.evaluate(() => /welcome|maybe|\bwe(’ll)?\b|you’(re|ll)/i.test(document.querySelector('main').textContent)), false, 'the system states facts'); await h.shot('3-open')
+    await card.last().click(); await h.p.locator('.day-page').waitFor(); assert.ok(await h.P.getByRole('dialog', { name: 'Check today' }).isVisible()); assert.equal(await h.p.evaluate(() => /\bfix/i.test(document.title + document.querySelector('main').textContent)), false, 'the product says check, not fix'); assert.equal(await h.p.evaluate(() => /welcome|maybe|\bwe(’ll)?\b|you’(re|ll)/i.test(document.querySelector('main').textContent)), false, 'the system states facts'); await h.shot('3-open')
   }, true),
   flow('clean', W, async (h) => {
     await h.situation('No problems yesterday'); assert.equal(await h.L.getByRole('dialog', { name: 'Check yesterday' }).count(), 0); await h.p.waitForTimeout(1200); assert.match(await h.P.locator('.lock-card').innerText(), /5h planned today/); await h.shot('1')
@@ -135,13 +150,13 @@ await Promise.all([
   flow('voice', W, async (h) => {
     await h.p.addInitScript(() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.ear = this } stop() { this.onend() } abort() {} } }); await h.p.reload(); await h.L.getByRole('dialog').waitFor(); await h.situation('No problems yesterday')
     const hear = async (t) => { await h.p.evaluate((t) => { window.ear.onresult({ results: [[{ transcript: t }]] }); }, t); await h.p.waitForTimeout(50) }, end = () => h.p.evaluate(() => window.ear.onend())
-    await h.P.locator('.lock-card').click(); const card = h.P.locator('.ph-sheet'); await card.waitFor(); await h.shot('1-idle')
-    await card.getByRole('button', { name: 'Speak to the AI' }).click(); await hear('Move blog images to 2 pm'); await h.shot('2-listening'); await end(); await card.getByText('Proposed change, not applied').waitFor(); await h.shot('3-proposal'); assert.ok(await card.locator('.go-on').isDisabled(), 'only Apply or Discard'); assert.match(await h.L.locator('.today > ul').innerText(), /13:00 to 16:00/, 'nothing changes before Apply')
-    await card.getByRole('button', { name: 'Apply' }).click(); assert.match(await h.L.locator('.today > ul').innerText(), /14:00 to 17:00/); assert.ok(await h.L.getByText('Today’s plan changed on another device').isVisible()); await h.shot('4-applied')
-    await card.getByRole('button', { name: 'Undo' }).click(); assert.match(await h.L.locator('.today > ul').innerText(), /13:00 to 16:00/)
+    await h.P.locator('.lock-card').click(); const card = h.P.locator('.day-page'); await card.waitFor(); await h.shot('1-idle')
+    await card.getByRole('button', { name: 'Speak to the AI' }).click(); await hear('Move blog images to 2 pm'); await h.shot('2-listening'); await end(); await card.getByText('Proposed change, not applied').waitFor(); await h.shot('3-proposal'); assert.equal(await card.getByRole('button', { name: 'Done' }).count(), 0, 'only Apply or Discard'); assert.match(await card.locator('.today-cal .preview').innerText(), /14:00 to 17:00/, 'the calendar shows the proposal'); assert.match(await h.L.locator('.today-cal ul').innerText(), /14:30 to 16:00/, 'nothing changes before Apply')
+    await card.getByRole('button', { name: 'Apply' }).click(); assert.match(await h.L.locator('.today-cal ul').innerText(), /14:00 to 15:30/); assert.ok(await h.L.getByText('Today’s plan changed on another device').isVisible()); await h.shot('4-applied')
+    await card.getByRole('button', { name: 'Undo' }).click(); assert.match(await h.L.locator('.today-cal ul').innerText(), /13:00 to 14:30/)
     await h.L.getByRole('button', { name: 'Speak to the AI' }).click(); await h.p.evaluate(() => { window.ear.onerror({ error: 'not-allowed' }); window.ear.onend() }); await h.L.getByText('Microphone blocked').waitFor()
     await h.L.getByLabel('Change to today’s plan').fill('Move blog images to 11 am'); await h.p.keyboard.press('Enter'); await h.L.getByText('overlap for 1h').waitFor(); await h.shot('5-laptop'); await h.L.getByRole('button', { name: 'Discard' }).click()
-    await h.L.getByRole('button', { name: 'Type instead' }).click(); await h.L.getByLabel('Change to today’s plan').fill('remove homepage revisions'); await h.L.getByRole('button', { name: 'Send' }).click(); await h.L.getByRole('button', { name: 'Apply' }).click(); assert.match(await h.L.locator('.today .big').innerText(), /^3h/)
+    await h.L.getByRole('button', { name: 'Type instead' }).click(); await h.L.getByLabel('Change to today’s plan').fill('remove homepage revisions'); await h.L.getByRole('button', { name: 'Send' }).click(); await h.L.getByRole('button', { name: 'Apply' }).click(); assert.equal(await h.sum(), '3h planned')
     await h.signal(); assert.ok(await card.getByRole('button', { name: 'Speak to the AI' }).isDisabled())
   }, true),
   flow('close', W, async (h) => {

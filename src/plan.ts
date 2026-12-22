@@ -11,6 +11,11 @@ export const splitBlock = (plan: Block[], b: Block, at: number): Block[] => {
   return names ? plan.flatMap((p) => (p.id === b.id ? [{ ...p, label: names[0], end: at }, { id: `${p.id}-2`, label: names[1], start: at, end: p.end }] : [p])) : plan
 }
 
+export function overlapIn(plan: Block[]): string | null {
+  const next = [...plan].sort((a, b) => a.start - b.start), hit = next.findIndex((b, i) => i > 0 && b.start < next[i - 1].end)
+  return hit < 0 ? null : `${next[hit - 1].label} and ${next[hit].label} overlap for ${dur(Math.min(next[hit - 1].end, next[hit].end) - next[hit].start)}.`
+}
+
 export type Change = { id: string; before: string | null; after: string | null }
 export type Reading = { ok: true; next: Block[]; changes: Change[]; overlap: string | null } | { ok: false; message: string }
 
@@ -85,7 +90,5 @@ export function interpret(text: string, plan: Block[]): Reading {
   for (const b of plan) { const n = next.find((x) => x.id === b.id); if (!n) changes.push({ id: b.id, before: line(b), after: null }); else if (line(n) !== line(b)) changes.push({ id: b.id, before: line(b), after: line(n) }) }
   for (const n of next) if (!plan.some((b) => b.id === n.id)) changes.push({ id: n.id, before: null, after: line(n) })
   if (!changes.length) return { ok: false, message: 'The plan already matches this request.' }
-  const hit = next.findIndex((b, i) => i > 0 && b.start < next[i - 1].end)
-  const overlap = hit < 0 ? null : `${next[hit - 1].label} and ${next[hit].label} overlap for ${dur(Math.min(next[hit - 1].end, next[hit].end) - next[hit].start)}.`
-  return { ok: true, next, changes, overlap }
+  return { ok: true, next, changes, overlap: overlapIn(next) }
 }

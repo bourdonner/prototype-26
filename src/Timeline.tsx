@@ -100,14 +100,14 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
         )
       })}
       {dropped && dropped[1] > dropped[0] && <li className="dropped" style={{ top: y(dropped[0]) + 3, height: (dropped[1] - dropped[0]) * px - 4 }}>{!ending && `${dur(uncounted)} not counted`}</li>}
-      {lanes && <li className={`twice${tone('a')}`} style={{ top: y(b.start), height: (a.end - b.start) * px }}><span>{dur(a.end - b.start)} counted twice</span></li>}
+      {<li className={lanes ? `twice${tone('a')}` : 'twice gone'} aria-hidden={!lanes} style={{ top: y(b.start), height: Math.max(0, a.end - b.start) * px }}><span>{lanes && `${dur(a.end - b.start)} counted twice`}</span></li>}
       {onChange && settled.filter((k) => k !== 'timer' || entries.some((e) => e.id === 'timer')).map((k) => <li key={k} className="pin settled" style={own(k)}><button aria-label={`Adjust: ${NAME[k]}`} onClick={() => onChange(k)} /></li>)}
       {adjust && onAdjust && <Adjust key={adjust} k={adjust} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={onAdjust} tips={tabs} />}
       {onPick && flags.map((k) => <li key={k} className={`pin ${k}${k === picked ? ' on' : ''}`} style={pin(k)}><button aria-label={`Check: ${pinLabel?.(k)}`} onClick={() => onPick(k)}><i aria-hidden="true">!</i></button></li>)}
     </ul>
   )
   return (
-    <div className="tl">
+    <div className={live ? 'tl dragging' : 'tl'}>
       {tabs ? <TabBar tab={tab} setTab={setTab} /> : <div className="tl-head" aria-hidden="true"><span /><span>Planned</span><span>Recorded{adjust && <em>{HINT[adjust]}</em>}</span></div>}
       <div className="tl-scroll" ref={box} tabIndex={0} role="group" aria-label="Timeline">
         {room > 0 && <div className="tl-body" style={{ height: y(last) }}>

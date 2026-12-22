@@ -29,10 +29,38 @@ function handles(k: Key, entries: Entry[]): Handle[] {
   return [{ edge: 'from', label: 'Start of work', at: from, min: GAP.from, max: to - 1, set: !!g }, { edge: 'to', label: 'End of work', at: to, min: from + 1, max: GAP.to, set: !!g }]
 }
 
+/** An edge to drag, or to move with the arrow keys. Nothing is committed until it is released. */
+export function Grip({ edge, label, at, min, max, set, y, px, step, snap, live, setLive, commit, length, tip, say = when }: Handle & { y: (min: number) => number; px: number; step: number; snap: number; live: Live; setLive: (v: Live) => void; commit: (edge: Edge, at: number) => void; length: number; tip?: string; say?: (min: number) => string }) {
+  const drag = useRef<{ y: number; at: number; scale: number } | null>(null)
+  const moving = live?.edge === edge
+  return (
+    <li className={`handle ${edge}${moving ? ' live' : ''}`} style={{ top: y(at) }}>
+      <div role="slider" tabIndex={0} aria-orientation="vertical" aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={at} aria-valuetext={set ? say(at) : 'Not set'}
+        onKeyDown={(e) => {
+          const page = Math.max(15, step * 4), to = { ArrowDown: at + step, ArrowUp: at - step, PageDown: at + page, PageUp: at - page, Home: min, End: max }[e.key]
+          if (to !== undefined) { e.preventDefault(); commit(edge, fit(to, min, max)) }
+        }}
+        onPointerDown={(e) => {
+          if (e.button) return
+          const b = e.currentTarget.getBoundingClientRect()
+          e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, at, scale: b.height / e.currentTarget.offsetHeight }
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current
+          if (!d || (!live && Math.abs(e.clientY - d.y) < 4)) return
+          setLive({ edge, at: fit(Math.round((d.at + (e.clientY - d.y) / d.scale / px) / snap) * snap, min, max) })
+        }}
+        onPointerUp={() => { drag.current = null; if (live) { commit(live.edge, live.at); setLive(null) } }}
+        onPointerCancel={() => { drag.current = null; setLive(null) }}><i aria-hidden="true" /></div>
+      {tip && !set && !live && <em aria-hidden="true">{tip}</em>}
+      {moving && <b aria-hidden="true">{say(at)}{length > 0 && ` · ${dur(length)}`}</b>}
+    </li>
+  )
+}
+
 /** Lets the open question be answered on the timeline: drag an edge, or click a time. It fills in the answer, and Save still decides. */
 export function Adjust({ k, entries, y, px, live, setLive, onAdjust, tips }: { tips?: boolean; k: Key; entries: Entry[]; y: (min: number) => number; px: number; live: Live; setLive: (v: Live) => void; onAdjust: (a: Answer) => void }) {
   const [hover, setHover] = useState<number | null>(null)
-  const drag = useRef<{ y: number; at: number; scale: number } | null>(null)
   const list = handles(k, entries)
   const snap = px > 4 ? 1 : 5
   const round = (t: number, min: number, max: number) => fit(Math.round(t / snap) * snap, min, max)
@@ -55,29 +83,7 @@ export function Adjust({ k, entries, y, px, live, setLive, onAdjust, tips }: { t
       {guide && <li className="guide" aria-hidden="true" style={{ top: y(hover) }}><b>{clock(hover)}</b></li>}
       {list.map((h) => {
         const length = k === 'timer' ? h.at - TIMER_START : k === 'gap' ? list[1].at - list[0].at : 0
-        return (
-          <li key={h.edge} className={`handle ${h.edge}${live?.edge === h.edge ? ' live' : ''}`} style={{ top: y(h.at) }}>
-            <div role="slider" tabIndex={0} aria-orientation="vertical" aria-label={h.label} aria-valuemin={h.min} aria-valuemax={h.max} aria-valuenow={h.at} aria-valuetext={h.set ? when(h.at) : 'Not set'}
-              onKeyDown={(e) => {
-                const to = { ArrowDown: h.at + 1, ArrowUp: h.at - 1, PageDown: h.at + 15, PageUp: h.at - 15, Home: h.min, End: h.max }[e.key]
-                if (to !== undefined) { e.preventDefault(); commit(h.edge, fit(to, h.min, h.max)) }
-              }}
-              onPointerDown={(e) => {
-                if (e.button) return
-                const b = e.currentTarget.getBoundingClientRect()
-                e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, at: h.at, scale: b.height / e.currentTarget.offsetHeight }
-              }}
-              onPointerMove={(e) => {
-                const d = drag.current
-                if (!d || (!live && Math.abs(e.clientY - d.y) < 4)) return
-                setLive({ edge: h.edge, at: round(d.at + (e.clientY - d.y) / d.scale / px, h.min, h.max) })
-              }}
-              onPointerUp={() => { drag.current = null; if (live) { commit(live.edge, live.at); setLive(null) } }}
-              onPointerCancel={() => { drag.current = null; setLive(null) }}><i aria-hidden="true" /></div>
-            {tips && !h.set && !live && h.edge !== 'from' && <em aria-hidden="true">{TIP[k]}</em>}
-            {(live?.edge === h.edge) && <b aria-hidden="true">{when(h.at)}{length > 0 && ` · ${dur(length)}`}</b>}
-          </li>
-        )
+        return <Grip key={h.edge} {...h} y={y} px={px} step={1} snap={snap} live={live} setLive={setLive} commit={commit} length={length} tip={tips && h.edge !== 'from' ? TIP[k] : undefined} />
       })}
     </>
   )
