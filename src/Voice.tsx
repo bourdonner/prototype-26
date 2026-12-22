@@ -10,7 +10,7 @@ const engine = (): (new () => Listener) | undefined => { const w = window as unk
 const PROBLEM: Record<string, string> = { 'not-allowed': 'Microphone blocked. Type the change or allow the microphone in the browser.', 'service-not-allowed': 'Voice is not available in this browser. Type the change.', 'audio-capture': 'No microphone found. Type the change.', 'no-speech': 'No speech detected.', network: 'Voice service not available. Type the change.' }
 
 /** Talking to the AI where the plan is, not in a separate tab. It proposes, and only Apply changes the plan. */
-export function Voice({ plan, online, onApply }: { plan: Block[]; online: boolean; onApply: (next: Block[], text: string) => void }) {
+export function Voice({ plan, online, onApply, onPending }: { onPending?: (v: boolean) => void; plan: Block[]; online: boolean; onApply: (next: Block[], text: string) => void }) {
   const [mode, setMode] = useState<'idle' | 'listening' | 'typing'>('idle')
   const [text, setText] = useState('')
   const [reading, setReading] = useState<Reading | null>(null)
@@ -42,6 +42,8 @@ export function Voice({ plan, online, onApply }: { plan: Block[]; online: boolea
     ear.current = e; setMode('listening')
     try { e.start() } catch { ear.current = null; setProblem(PROBLEM.network); setMode('typing') }
   }
+  const pending = !!reading?.ok
+  useEffect(() => { onPending?.(pending); return () => onPending?.(false) }, [pending])
   const applied = done && done.after === plan
   const proposal = reading?.ok ? reading : null
 

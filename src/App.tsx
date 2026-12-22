@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Button, SegmentedControl, Select, Switch } from '@mantine/core'
 import { IconRefresh } from '@tabler/icons-react'
-import { Desktop } from './Desktop'
+import { Desktop, type Check } from './Desktop'
 import { Phone } from './Phone'
 import { useReview } from './Review'
 import { initial, MORNING, reduce, scenario, type Scenario } from './model'
@@ -35,23 +35,27 @@ export default function App() {
   const [kind, setKind] = useState<Scenario>('online')
   const [run, setRun] = useState(0)
   const [view, setView] = useState<View>('both')
-  const [open, setOpen] = useState(false)
+  const [open, setNowOpen] = useState<Check | null>(null)
+  const soon = useRef(0)
+  /** Opens a check on the laptop, now or after a pause. The last call wins. */
+  const setOpen = (v: Check | null, wait = 0) => { clearTimeout(soon.current); if (wait) soon.current = window.setTimeout(() => setNowOpen(v), wait); else setNowOpen(v) }
   const narrow = useNarrow()
   const shown = narrow && view === 'both' ? 'laptop' : view
   const screen = useScreen(narrow)
   useEffect(() => { const t = setInterval(() => setNow(MORNING + (Date.now() - started) / 60000), 1000); return () => clearInterval(t) }, [started])
   // The page is seen first, then the check opens on top of it, as it would after signing in.
-  useEffect(() => { const t = setTimeout(() => setOpen(true), 700); return () => clearTimeout(t) }, [run])
+  // Check yesterday only opens when something was flagged. Check today opens once a day.
+  useEffect(() => { setOpen(kind === 'clean' ? 'today' : 'yesterday', 700); return () => clearTimeout(soon.current) }, [run])
   const laptop = useReview(state, dispatch, now, 'laptop')
   const phone = useReview(state, dispatch, now, 'phone')
-  const start = (k: Scenario) => { setKind(k); dispatch({ type: 'load', state: scenario(k) }); laptop.reset(); phone.reset(); setStarted(Date.now()); setNow(MORNING); setOpen(false); setRun(run + 1) }
+  const start = (k: Scenario) => { setKind(k); dispatch({ type: 'load', state: scenario(k) }); laptop.reset(); phone.reset(); setStarted(Date.now()); setNow(MORNING); setOpen(null); setRun(run + 1) }
 
   return (
     <>
       <header className="demo" aria-label="Prototype controls">
         <h1>Prototype controls</h1>
         <Select aria-label="Situation" size="xs" w={300} allowDeselect={false} value={kind} onChange={(v) => v && start(v as Scenario)}
-          data={[{ value: 'online', label: 'Phone online' }, { value: 'clean', label: 'Nothing to check' }, { value: 'same', label: 'Phone ended the timer offline: same time' }, { value: 'different', label: 'Phone ended the timer offline: other time' }]} />
+          data={[{ value: 'online', label: 'Phone online' }, { value: 'clean', label: 'No problems yesterday' }, { value: 'same', label: 'Phone ended the timer offline: same time' }, { value: 'different', label: 'Phone ended the timer offline: other time' }]} />
         <Switch size="sm" label="Phone has signal" checked={state.phone.online} onChange={(e) => dispatch({ type: 'online', online: e.currentTarget.checked, at: Math.floor(now) })} />
         <Button size="xs" variant="default" leftSection={<IconRefresh size={14} />} onClick={() => start(kind)}>Start over</Button>
         <SegmentedControl className="tabs" size="xs" aria-label="Screens" value={shown} onChange={(v) => setView(v as View)} data={[...(narrow ? [] : [{ value: 'both', label: 'Both' }]), { value: 'laptop', label: 'Laptop' }, { value: 'phone', label: 'Phone' }]} />

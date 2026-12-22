@@ -55,7 +55,8 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
     state, dispatch, device, at, linked, record, conflicts, disputed, open, active, asking, current, day, list, editing, root, go, act, setDraft,
     running: !disputed.includes('timer') && (!record.timer || record.timer.end === 'running'),
     left: open.length + disputed.length, saved: total(entries(record, now, disputed)), next: total(list),
-    savedToday: total(entries(record, now, disputed), 'today'), nextToday: total(list, 'today'),
+    savedToday: total(entries(record, now, disputed), 'today'),
+    todaySeen: device === 'laptop' ? state.todaySeen : state.phone.todaySeen,
     today: device === 'laptop' ? state.today : state.phone.today,
     clean: !!state.clean, skipped,
     skip: (key: Key) => { go(null); setSkipped((s) => [...s, key]) },
@@ -68,15 +69,22 @@ export type ReviewState = ReturnType<typeof useReview>
 
 export const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
 
-/** What the plan asks for today. Time already recorded today is shown next to it, never subtracted. */
-export function TodayPlan({ r }: { r: ReviewState }) {
+/** What the plan asks for today. It knows nothing about yesterday. */
+export function TodayPlan({ r, onPending }: { r: ReviewState; onPending?: (v: boolean) => void }) {
   return (
     <div className="today">
-      <h2 tabIndex={-1} data-question>Today</h2>
       <div className="big">{dur(planned(r.today))}<span>Planned today</span><span>{money(planned(r.today))} for {CLIENT}</span></div>
       <ul>{r.today.map((t) => <li key={t.id}><span><b>{t.label}</b><small>{clock(t.start)} to {clock(t.end)}</small></span><span>{dur(t.end - t.start)}</span></li>)}</ul>
-      {r.savedToday > 0 && <p className="q-body">{dur(r.savedToday)} already recorded today, after midnight.{r.running && ' The timer is still running.'}</p>}
-      <Voice plan={r.today} online={r.linked} onApply={(today, text) => r.dispatch({ type: 'plan', today, text, by: r.device, at: r.at })} />
+      {r.savedToday > 0 && <p className="q-body">{dur(r.savedToday)} recorded today.{r.running && ' The timer is still running.'}</p>}
+      <Voice onPending={onPending} plan={r.today} online={r.linked} onApply={(today, text) => r.dispatch({ type: 'plan', today, text, by: r.device, at: r.at })} />
+    </div>
+  )
+}
+export function Reminder({ r, onPreview }: { r: ReviewState; onPreview: () => void }) {
+  return (
+    <div className="next">
+      <Switch checked={r.state.reminder} onChange={(e) => r.dispatch({ type: 'reminder', on: e.currentTarget.checked })} label="Notify me when a timer reaches its planned end" description="Sent at the planned end time." />
+      {r.state.reminder && <Button variant="default" mt="sm" disabled={!r.state.phone.online} onClick={() => { r.dispatch({ type: 'preview' }); onPreview() }}>Show an example</Button>}
     </div>
   )
 }
@@ -88,24 +96,23 @@ export function Ask({ r, onSave, onLater }: { r: ReviewState; onSave?: (k: Key |
   if (asking === 'conflict') return <Conflict key={active} k={active} conflicts={r.conflicts} device={device} onLater={onLater} onOther={() => r.go(active)} onChoose={(from) => { onSave?.(null); r.act({ type: 'choose', key: active, from, by: device, at: r.at }) }} />
   return (
     <Question key={active + (r.editing ? '-edit' : '')} k={active} now={r.at} device={device} note={!r.editing ? undefined : r.disputed.includes(active) ? 'Two different answers are saved. Select the correct one.' : `Saved answer: ${describe(active, r.record).after}.`} onDraft={r.setDraft} onAnswer={(a) => { onSave?.(active); r.answer(a) }} onCancel={r.editing ? () => r.go(null) : undefined} onLater={r.editing ? undefined : onLater}
-      effect={r.current && <div className="effects" role="status"><Effect day="Yesterday" from={saved} to={r.next} />{r.savedToday + r.nextToday > 0 && <Effect day="Today" from={r.savedToday} to={r.nextToday} />}</div>} />
+      effect={r.current && <div className="effects" role="status"><Effect day="Yesterday" from={saved} to={r.next} /></div>} />
   )
 }
 
-export function Review({ r, onPreview, before, children }: { before?: React.ReactNode; r: ReviewState; onPreview: () => void; children?: React.ReactNode }) {
+export function Review({ r, before, children }: { before?: React.ReactNode; r: ReviewState; children?: React.ReactNode }) {
   const { state, device, asking, linked, saved } = r
   const phoneOn = state.phone.online
+  const history = state.history.filter((e) => !e.plan)
   return (
     <div className="review" ref={r.root}>
       {asking === 'done' && (
         <div className="receipt">
-          <h2 tabIndex={-1} data-question>{r.clean ? 'No items to check' : 'Yesterday is checked'}</h2>
+          <h2 tabIndex={-1} data-question>Yesterday is checked</h2>
           <div className="big">{dur(saved)}<span>Recorded yesterday, {dur(PLANNED)} planned</span><span>{money(saved)} for {CLIENT}</span></div>
-          {r.savedToday > 0 && <p className="q-body">{dur(r.savedToday)} of the client call falls after midnight and counts toward today’s total.{r.running && ' The timer is still running.'}</p>}
           <Sync on={phoneOn} here={linked} />
         </div>
       )}
-      {asking === 'done' && <TodayPlan r={r} />}
       {before}
       {asking === 'conflict' && <Ask r={r} />}
       {asking === 'question' && (
@@ -115,7 +122,7 @@ export function Review({ r, onPreview, before, children }: { before?: React.Reac
         </div>
       )}
       {children}
-      {!r.clean && r.open.length < KEYS.length && (
+      {r.open.length < KEYS.length && (
         <ul className="fixed">
           {KEYS.filter((k) => r.record[k] && !r.disputed.includes(k) && k !== r.editing).map((k) => (
             <li key={k}><span><small>{SHORT[k]}</small><b>{describe(k, r.record).after}</b></span><Button size="compact-md" variant="subtle" aria-label={`Change: ${SHORT[k]}`} onClick={() => r.go(k)}>Change</Button></li>
@@ -124,16 +131,12 @@ export function Review({ r, onPreview, before, children }: { before?: React.Reac
       )}
       {asking === 'done' && (
         <>
-          <div className="next">
-            <Switch checked={state.reminder} onChange={(e) => r.dispatch({ type: 'reminder', on: e.currentTarget.checked })} label="Notify me when a timer reaches its planned end" description="Sent at the planned end time." />
-            {state.reminder && <Button variant="default" mt="sm" disabled={!phoneOn} onClick={() => { r.dispatch({ type: 'preview' }); onPreview() }}>Show an example</Button>}
-          </div>
-          {linked && !r.clean && <Button className="undo" variant="subtle" leftSection={<IconArrowBackUp size={16} />} onClick={() => r.act({ type: 'undo', by: device, at: r.at })}>Undo all changes</Button>}
+          {linked && <Button className="undo" variant="subtle" leftSection={<IconArrowBackUp size={16} />} onClick={() => r.act({ type: 'undo', by: device, at: r.at })}>Undo all changes</Button>}
         </>
       )}
-      {state.history.length > 0 && linked && (
-        <Accordion variant="default" className="history"><Accordion.Item value="h"><Accordion.Control>Change history ({state.history.length})</Accordion.Control><Accordion.Panel>
-          <ol>{[...state.history].reverse().map((e, i) => <li key={i}><b>{e.text}</b><small>{clock(e.at)} on {e.by === device ? 'this' : 'another'} device{e.offline ? ', offline' : ''}</small></li>)}</ol>
+      {history.length > 0 && linked && (
+        <Accordion variant="default" className="history"><Accordion.Item value="h"><Accordion.Control>Change history ({history.length})</Accordion.Control><Accordion.Panel>
+          <ol>{[...history].reverse().map((e, i) => <li key={i}><b>{e.text}</b><small>{clock(e.at)} on {e.by === device ? 'this' : 'another'} device{e.offline ? ', offline' : ''}</small></li>)}</ol>
         </Accordion.Panel></Accordion.Item></Accordion>
       )}
     </div>

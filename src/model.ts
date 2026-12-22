@@ -18,14 +18,16 @@ export type Notice =
   | { kind: 'redone'; from: Device }
   | { kind: 'reminder' }
   | { kind: 'plan'; from: Device }
-export type Event = Stamp & { text: string }
+export type Event = Stamp & { text: string; plan?: true }
 export type State = {
   cloud: Day
   conflicts: Conflicts
   /** base is what the phone last received. pending lists what it changed since, while offline. */
-  phone: { online: boolean; view: Day; base: Day; pending: Key[]; today: Block[] }
+  phone: { online: boolean; view: Day; base: Day; pending: Key[]; today: Block[]; todaySeen: boolean }
   /** What is planned for today */
   today: Block[]
+  /** Check today opens once a day, on whichever device comes first. */
+  todaySeen: boolean
   notice: { laptop: Notice | null; phone: Notice | null }
   undone: Day | null
   history: Event[]
@@ -65,7 +67,7 @@ export const KEYS: Key[] = ['timer', 'gap', 'overlap']
 const EMPTY: Day = { timer: null, overlap: null, gap: null }
 
 export const initial = (): State => ({
-  cloud: EMPTY, conflicts: {}, phone: { online: true, view: EMPTY, base: EMPTY, pending: [], today: TODAY }, today: TODAY,
+  cloud: EMPTY, conflicts: {}, phone: { online: true, view: EMPTY, base: EMPTY, pending: [], today: TODAY, todaySeen: false }, today: TODAY, todaySeen: false,
   notice: { laptop: null, phone: null }, undone: null, history: [], reminder: false,
 })
 
@@ -136,13 +138,14 @@ export function same(a: Fix, b: Fix): boolean {
 }
 
 /** Copies the cloud to the phone while it is online. Offline, the phone keeps its own view. */
-const mirror = (s: State): State => (s.phone.online ? { ...s, phone: { online: true, view: s.cloud, base: s.cloud, pending: [], today: s.today } } : s)
+const mirror = (s: State): State => (s.phone.online ? { ...s, phone: { online: true, view: s.cloud, base: s.cloud, pending: [], today: s.today, todaySeen: s.todaySeen } } : s)
 const without = (c: Conflicts, keys: Key[]): Conflicts => Object.fromEntries(Object.entries(c).filter(([k]) => !keys.includes(k as Key)))
 
 export type Action =
   | { type: 'fix'; key: Key; fix: Fix }
   | { type: 'choose'; key: Key; from: Device; by: Device; at: number }
   | { type: 'online'; online: boolean; at: number }
+  | { type: 'seen'; by: Device }
   | { type: 'plan'; today: Block[]; text: string; by: Device; at: number }
   | { type: 'clear'; key: Key; by: Device; at: number }
   | { type: 'undo' | 'redo'; by: Device; at: number }
@@ -190,7 +193,7 @@ export function reduce(s: State, a: Action): State {
       const phone: Notice | null = matched.length ? { kind: 'match', matched, keys: arrived } : both ? { kind: 'combined', keys: arrived }
         : arrived.length ? (arrived.every((k) => !s.cloud[k]) ? { kind: 'undone', from: 'laptop' } : { kind: 'updated', from: 'laptop', keys: arrived }) : pending.length ? null : s.phone.today !== s.today ? { kind: 'plan', from: 'laptop' } : s.notice.phone
       return mirror({
-        ...s, cloud: cloud as Day, conflicts, undone: taken.length ? null : s.undone, phone: { ...s.phone, online: true }, notice: { laptop, phone },
+        ...s, todaySeen: s.todaySeen || s.phone.todaySeen, cloud: cloud as Day, conflicts, undone: taken.length ? null : s.undone, phone: { ...s.phone, online: true }, notice: { laptop, phone },
         history: [...s.history, ...pending.map((k): Event => ({ by: 'phone', at: view[k]!.at, offline: true, text: eventText(k, view[k]!) }))],
       })
     }
@@ -203,7 +206,8 @@ export function reduce(s: State, a: Action): State {
         notice: tell(a.by, { kind: 'chosen', from: a.by, key: a.key }), history: [...s.history, { by: a.by, at: a.at, text: `Conflict resolved: ${eventText(a.key, fix).toLowerCase()}` }],
       })
     }
-    case 'plan': return mirror({ ...s, today: a.today, notice: tell(a.by, { kind: 'plan', from: a.by }), history: [...s.history, { by: a.by, at: a.at, text: a.text }] })
+    case 'seen': return a.by === 'phone' && !s.phone.online ? { ...s, phone: { ...s.phone, todaySeen: true } } : mirror({ ...s, todaySeen: true })
+    case 'plan': return mirror({ ...s, today: a.today, notice: tell(a.by, { kind: 'plan', from: a.by }), history: [...s.history, { by: a.by, at: a.at, text: a.text, plan: true }] })
     case 'clear': {
       const { key, by } = a
       if (by === 'phone' && !s.phone.online) return { ...s, phone: { ...s.phone, pending: s.phone.pending.filter((k) => k !== key), view: { ...s.phone.view, [key]: s.phone.base[key] } } }

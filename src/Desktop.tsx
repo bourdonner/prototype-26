@@ -1,7 +1,7 @@
 import { Button, CloseButton } from '@mantine/core'
 import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClock, IconDots, IconFileInvoice, IconFolder, IconLayoutSidebar, IconList, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconReceipt, IconSettings, IconSparkles, IconTag, IconTimeline, IconUmbrella, IconUser, IconUsers } from '@tabler/icons-react'
-import { NoticeCard } from './Notice'
-import { ENTRIES, Review, type ReviewState } from './Review'
+import { aboutToday, NoticeCard } from './Notice'
+import { ENTRIES, Reminder, Review, TodayPlan, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
 import { CLIENT, clock, dur, GAP, money, planned, RATE, settled, split, TIMER_START, when, type Key } from './model'
 
@@ -17,7 +17,7 @@ const CENTER: Record<Key, [number, number]> = { timer: [TIMER_START - 30, TIMER_
 const hms = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 
 /** The time tracker behind the review, rebuilt from a real account. Only what the task needs is interactive. */
-function Tracker({ r, now, onReview, onStop, covered }: { onStop: () => void; r: ReviewState; now: number; onReview: () => void; covered: boolean }) {
+function Tracker({ r, now, onReview, onToday, onStop, covered }: { onToday: () => void; onStop: () => void; r: ReviewState; now: number; onReview: () => void; covered: boolean }) {
   const running = r.running
   const late = r.list.find((e) => !e.disputed && split(e).today > 0)
   const time = hms(Math.floor((now - TIMER_START) * 60))
@@ -44,10 +44,10 @@ function Tracker({ r, now, onReview, onStop, covered }: { onStop: () => void; r:
         <div className="bar3">Tracked<i><b style={{ width: `${Math.min(100, ((r.saved + r.savedToday) / 1440) * 100)}%` }} /></i><span>{dur(r.saved + r.savedToday)}</span></div>
         <div className="cols">
           <div className="log">
-            <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><b>{dur(r.savedToday)}</b></div>
+            <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><Button size="xs" variant="subtle" onClick={onToday}>Check today, {dur(planned(r.today))} planned</Button><b>{dur(r.savedToday)}</b></div>
             {late ? <ul><li className={late.running ? 'warn' : ''}><strong>{late.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>Since yesterday, {late.running ? 'still running' : `until ${clock(late.end)}`}</span><b>{dur(split(late).today)}</b></li></ul> : <p className="none">No time recorded.</p>}
             <div className="day"><h2>Yesterday</h2><span>Tue, Dec 22</span>
-              {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <><span className="pill ok"><IconCheck size={14} aria-hidden="true" />{r.clean ? 'No items to check' : 'Checked'}</span><Button size="xs" variant="subtle" onClick={onReview}>{r.clean ? 'View yesterday' : 'See what changed'}</Button></>}
+              {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <><span className="pill ok"><IconCheck size={14} aria-hidden="true" />{r.clean ? 'No items to check' : 'Checked'}</span>{!r.clean && <Button size="xs" variant="subtle" onClick={onReview}>See what changed</Button>}</>}
               <b>{dur(r.saved)}</b></div>
             <ul>{[...r.list].reverse().map((e) => (
               <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><strong>{e.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>{clock(e.start)} – {e.disputed ? '?' : clock(Math.min(e.end, 1440))}</span><b>{e.disputed ? '?' : dur(split(e).yesterday)}</b></li>
@@ -63,35 +63,49 @@ function Tracker({ r, now, onReview, onStop, covered }: { onStop: () => void; r:
   )
 }
 
-export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; now: number; open: boolean; setOpen: (v: boolean) => void; onPreview: () => void }) {
+export type Check = 'yesterday' | 'today'
+
+export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; now: number; open: Check | null; setOpen: (v: Check | null, wait?: number) => void; onPreview: () => void }) {
   const { state, dispatch, at } = r
   const n = state.notice.laptop
   const notice = n && <NoticeCard key={n.kind} notice={n} device="laptop" state={state} onUndo={() => r.act({ type: 'undo', by: 'laptop', at })} onRedo={() => r.act({ type: 'redo', by: 'laptop', at })} onDismiss={() => dispatch({ type: 'dismiss', device: 'laptop' })} />
-  const close = () => { r.reset(); setOpen(false) }
+  /** Check yesterday comes first, because it is about a problem. Check today follows, unless it was already seen. */
+  const close = () => {
+    if (open === 'yesterday' && !r.todaySeen) { r.reset(); setOpen(null); setOpen('today', 500); return }
+    if (open === 'today') dispatch({ type: 'seen', by: 'laptop' })
+    r.reset(); setOpen(null)
+  }
   const ends = state.conflicts.timer && [state.conflicts.timer.laptop.end, state.conflicts.timer.phone.end].map((e) => (e === null ? 'removed' : e === 'running' ? 'still running' : when(e))).join(' or ')
   const fixed = settled(state)
   const call = r.list.find((e) => e.id === 'timer')
   const asksTimer = r.active === 'timer' && r.asking === 'question'
   return (
     <>
-      <Tracker r={r} now={now} covered={open} onReview={() => { r.reset(); setOpen(true) }} onStop={() => { setOpen(true); if (r.record.timer) r.go('timer') }} />
+      <Tracker r={r} now={now} covered={!!open} onToday={() => setOpen('today')} onReview={() => { r.reset(); setOpen('yesterday') }} onStop={() => { setOpen('yesterday'); if (r.record.timer) r.go('timer') }} />
       {!open && notice && <div className="toast">{notice}</div>}
-      {open && (
+      {open === 'today' && (
+        <div className="veil">
+          <div className="modal small" role="dialog" aria-label="Check today" onKeyDown={(e) => e.key === 'Escape' && close()}>
+            <div className="top"><div><h2 tabIndex={-1} data-question>Check today</h2><p>Wednesday, December 23 · {CLIENT}, ${RATE}/h</p></div><CloseButton size="lg" aria-label="Close" onClick={close} /></div>
+            <div className="panel">{n && aboutToday(n) && notice}<TodayPlan r={r} /><Reminder r={r} onPreview={onPreview} /><Button size="md" className="finish" onClick={close}>Done</Button></div>
+          </div>
+        </div>
+      )}
+      {open === 'yesterday' && (
         <div className="veil">
           <div className="modal" role="dialog" aria-label="Check yesterday" onKeyDown={(e) => e.key === 'Escape' && close()}>
             <div className="top">
               <div><h2>{fixed ? 'Yesterday' : 'Check yesterday'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>
               <div className="sum">
-                {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />{r.clean ? 'No items to check' : 'Checked'}</span> : <span className="pill">{r.left} to check</span>}
-                <div><strong className={fixed ? '' : 'off'}>{dur(r.saved)}</strong><small>{money(r.saved)} yesterday</small></div>
-                <div className="ahead"><b>{dur(planned(r.today))}</b><small>planned today</small></div>
+                {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span> : <span className="pill">{r.left} to check</span>}
+                <div><strong className={fixed ? '' : 'off'}>{dur(r.saved)}</strong><small>{money(r.saved)}</small></div>
                 <CloseButton size="lg" aria-label={fixed ? 'Close' : 'Close and finish later'} onClick={close} />
               </div>
             </div>
             <div className="work">
               <Timeline now={now} center={asksTimer ? [TIMER_START, now] : r.active && CENTER[r.active]} dropped={asksTimer && !call?.running ? [call?.end ?? TIMER_START, now] : null} entries={r.list} active={r.active ? FOCUS[r.active] : null} preview={r.current ? ENTRIES[r.current.key] : []} disputedText={{ timer: `Ends ${ends}, not counted`, gap: 'Two answers, not counted' }}
                 focus={r.day.gap?.kind === 'worked' || r.disputed.includes('gap') ? null : { ...GAP, text: r.day.gap?.kind === 'off' ? 'Not worked' : r.day.gap?.kind === 'unsure' ? 'Not sure, not counted' : 'Nothing recorded' }} />
-              <div className="panel">{notice}<Review r={r} onPreview={onPreview} />{fixed && !r.editing && <Button size="md" className="finish" onClick={close}>Done</Button>}</div>
+              <div className="panel">{n && !aboutToday(n) && notice}<Review r={r} />{fixed && !r.editing && <Button size="md" className="finish" onClick={close}>Done</Button>}</div>
             </div>
           </div>
         </div>

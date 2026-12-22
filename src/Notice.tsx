@@ -5,6 +5,9 @@ import { conflictKeys, describe, dur, openKeys, planned, type Day, type Device, 
 
 export const REMINDER = { title: 'Timer past its planned end', text: 'Client call was planned until 17:00 and is still running.' }
 
+/** Today's messages stay out of Check yesterday, and the other way round. */
+export const aboutToday = (n: Notice) => n.kind === 'plan' || n.kind === 'reminder'
+
 export function Changes({ keys, day }: { keys: Key[]; day: Day }) {
   return <ul className="changes">{keys.map((k) => { const d = describe(k, day); return <li key={k}><s>{d.before}</s><b>{d.after}</b></li> })}</ul>
 }
