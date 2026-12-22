@@ -4,6 +4,7 @@ import { IconAlertTriangleFilled, IconChevronDown, IconChevronLeft, IconChevronU
 import { Ask, calendar, items, Review, Sync, waitingFor, type ReviewState } from './Review'
 import { CONFLICT, TITLE } from './Question'
 import { Timeline } from './Timeline'
+import { Hello } from './Hello'
 import { CLIENT, describe, dur, GAP, KEYS, MIDNIGHT, money, PLANNED, TIMER_START, type Key } from './model'
 import { focusQuestion } from './focus'
 
@@ -18,7 +19,7 @@ export function problem(k: Key, conflict: boolean, now: number) {
 }
 
 /** Check yesterday on the phone. The calendar fills the page, and the item being checked sits in a sheet below it. */
-export function YesterdayPage({ r, now, online, offline, notice, details, setDetails, onClose }: { r: ReviewState; now: number; online: boolean; offline: React.ReactNode; notice: React.ReactNode; details: boolean; setDetails: (v: boolean) => void; onClose: () => void }) {
+export function YesterdayPage({ r, now, online, offline, notice, details, setDetails, onClose, hello, endHello }: { hello: boolean; endHello: () => void; r: ReviewState; now: number; online: boolean; offline: React.ReactNode; notice: React.ReactNode; details: boolean; setDetails: (v: boolean) => void; onClose: () => void }) {
   const [up, setUp] = useState(details)
   const [last, setLast] = useState<Key | null>(null)
   const { active } = r
@@ -43,9 +44,11 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
 
   return (
     <section className={zoomed ? 'day-page zoomed' : 'day-page'} aria-label="Check yesterday" onKeyDown={(e) => { if (e.key === 'Escape') { if (up) fold(); else onClose() } }}>
+      {hello && r.left > 0 && <Hello left={r.left} onDone={() => { endHello(); setTimeout(() => focusQuestion(sheet.current)) }} />}
       <header className="day-top">
         <button className="round" aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={onClose}><IconChevronLeft size={22} /></button>
-        <div><h2>{r.left ? 'Check yesterday' : 'Yesterday is checked'}</h2><p>{r.left > 0 && `${items(r.left)} · `}<strong className="hours">{dur(r.saved)}</strong> recorded</p></div>
+        <div><h2>{r.left ? 'Check yesterday' : 'Yesterday is checked'}</h2><p>{r.left > 0 && `${items(r.left)} · `}<strong key={dur(r.saved)} className="hours roll">{dur(r.saved)}</strong> recorded</p></div>
+        {r.left > 0 && <Button className="day-skip" size="xs" variant="default" onClick={onClose}>Skip</Button>}
       </header>
       {offline}
       <div className="day-map">

@@ -26,15 +26,16 @@ export function Phone({ r, now, greet, sync }: { sync: React.ReactNode; r: Revie
   const [open, setOpen] = useState<'yesterday' | 'today' | null>(null)
   const [details, setDetails] = useState(false)
   const [locked, setLocked] = useState(greet)
+  const [hello, setHello] = useState(false)
   // From the notification to the app, then the check opens.
   const soon = useRef(0)
   const later = (v: 'yesterday' | 'today', wait: number) => { clearTimeout(soon.current); soon.current = window.setTimeout(() => setOpen(v), wait) }
-  useEffect(() => { if (!greet || locked) return; if (r.left) later('yesterday', 800); else if (!r.todaySeen) later('today', 800); return () => clearTimeout(soon.current) }, [greet, locked])
+  useEffect(() => { if (!greet || locked) return; if (r.left) { setHello(true); later('yesterday', 800) } else if (!r.todaySeen) later('today', 800); return () => clearTimeout(soon.current) }, [greet, locked])
   const { state, dispatch, at } = r
   const { online, pending: unsent } = state.phone
   const s = Math.floor((now - TIMER_START) * 60)
   const { running } = r
-  const show = (v: typeof open, all = false) => { clearTimeout(soon.current); r.reset(); setDetails(all); setOpen(v) }
+  const show = (v: typeof open, all = false) => { clearTimeout(soon.current); r.reset(); setHello(false); setDetails(all); setOpen(v) }
   const close = () => {
     show(null)
     if (open === 'today') dispatch({ type: 'seen', by: 'phone' })
@@ -77,7 +78,7 @@ export function Phone({ r, now, greet, sync }: { sync: React.ReactNode; r: Revie
           <b><IconClockFilled size={22} />{running ? dur(now - TIMER_START) : 'Timer'}</b><span><IconCalendar size={22} />Calendar</span><span><IconChecklist size={22} />Tasks</span><span><IconChartBar size={22} />Reports</span><span><IconSparkles size={22} />Ask</span>
         </div>
       </div>
-      {open === 'yesterday' && <YesterdayPage key={details ? 'details' : 'check'} r={r} now={now} online={online} offline={offline} notice={state.notice.phone && !aboutToday(state.notice.phone) && notice} details={details} setDetails={setDetails} onClose={close} />}
+      {open === 'yesterday' && <YesterdayPage key={details ? 'details' : 'check'} hello={hello} endHello={() => setHello(false)} r={r} now={now} online={online} offline={offline} notice={state.notice.phone && !aboutToday(state.notice.phone) && notice} details={details} setDetails={setDetails} onClose={close} />}
       {open === 'today' && <TodayPage r={r} offline={offline} notice={state.notice.phone && aboutToday(state.notice.phone) && notice} onClose={close} />}
       {sync}
       {greet && <Lock gone={!locked} left={r.left} running={r.open.includes('timer')} first={r.today[0]} ahead={planned(r.today)} showToday={!r.todaySeen} online={online} reminder={state.notice.phone?.kind === 'reminder'} onOpen={() => setLocked(false)} />}

@@ -13,8 +13,10 @@ async function flow(name, width, fn, locked = width !== 1920) {
   const L = p.locator('.laptop'), P = p.locator('.phone')
   /** A change takes a moment to reach the other device. */
   const settle = async () => { await p.waitForTimeout(30); await p.locator('[data-syncing]').waitFor({ state: 'detached' }) }
+  /** Goes past the first words of the check. */
+  const past = async (s) => { await p.waitForTimeout(60); const w = s.locator('.hello'); if (await w.count()) { await w.click(); await w.waitFor({ state: 'detached' }); await p.waitForTimeout(650) } }
   const h = {
-    p, L, P, settle,
+    p, L, P, settle, past,
     /** Opens the question that has this answer, whatever the order, then answers it. */
     pick: async (scope, title, cta) => {
       const key = /17:00|another time|still running|remove this/i.test(title) ? 'timer' : /worked|not sure/i.test(title) ? 'gap' : /^1[34]:|switched/i.test(title) ? 'overlap' : '', pin = scope.locator(`${scope === P ? '.day-map' : '.tl'} .pin.${key || 'none'}:not(.settled) button`)
@@ -28,7 +30,7 @@ async function flow(name, width, fn, locked = width !== 1920) {
     /** Check today comes after Check yesterday, once. */
     today: async (scope) => { const d = scope.getByRole('dialog', { name: 'Check today' }); await d.waitFor(); assert.ok(!/yesterday/i.test(await d.innerText()), 'nothing about yesterday'); await d.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(700); assert.equal(await scope.getByRole('dialog').count(), 0) },
     signal: async () => { await p.getByRole('switch', { name: 'Phone has signal' }).click({ force: true }); await settle() },
-    situation: async (t) => { await p.getByRole('combobox', { name: 'Situation' }).click(); await p.getByRole('option', { name: t }).click(); await L.getByRole('dialog').waitFor() },
+    situation: async (t) => { await p.getByRole('combobox', { name: 'Situation' }).click(); await p.getByRole('option', { name: t }).click(); await L.getByRole('dialog').waitFor(); await past(L) },
     shot: async (n) => {
       if (!n.startsWith('sync')) await settle()
       await p.waitForTimeout(450)
@@ -41,7 +43,7 @@ async function flow(name, width, fn, locked = width !== 1920) {
       if (v.length) results.push(`AXE ${name}-${n}: ${v.join('; ')}`)
     },
   }
-  try { await p.goto(url); await L.getByRole('dialog').waitFor(); if (!locked) { await P.getByRole('button', { name: /^Check yesterday/ }).first().click(); await p.locator('.day-page').waitFor() } await fn(h); assert.deepEqual(errors, []); results.push(`ok   ${name}`) } catch (e) { results.push(`FAIL ${name}: ${e.message.slice(0, 1500)} ${errors.join(' ')}`); process.exitCode = 1; if (shots) await p.screenshot({ path: `${shots}/${name}-FAIL.png` }) }
+  try { await p.goto(url); await L.getByRole('dialog').waitFor(); if (name !== 'hello') await past(L); if (!locked && name !== 'hello') { await P.getByRole('button', { name: /^Check yesterday/ }).first().click(); await p.locator('.day-page').waitFor(); await past(P) } await fn(h); assert.deepEqual(errors, []); results.push(`ok   ${name}`) } catch (e) { results.push(`FAIL ${name}: ${e.message.slice(0, 1500)} ${errors.join(' ')}`); process.exitCode = 1; if (shots) await p.screenshot({ path: `${shots}/${name}-FAIL.png` }) }
   await p.close()
 }
 const main = async (h) => { await h.pick(h.L, '17:00', 'End timer at 17:00'); await h.pick(h.L, 'Worked 14:30 to 16:30', 'Add 2h'); await h.pick(h.L, '14:10', 'Switch at 14:10') }
@@ -69,6 +71,13 @@ await Promise.all([
     await h.L.getByRole('button', { name: 'Done' }).click(); await h.today(h.L); await h.shot('7-page')
     await h.P.getByRole('button', { name: 'Undo', exact: true }).click(); await h.settle(); assert.ok(await h.L.getByText('Changes undone on another device').isVisible()); assert.match(await h.phone(), /^18h/)
     await h.L.getByRole('button', { name: 'Restore changes' }).click(); assert.equal(await h.L.locator('[data-head=yesterday] strong').innerText(), '3h')
+  }),
+  flow('hello', W, async (h) => {
+    const w = h.L.locator('.hello'), size = () => h.L.locator('.modal').evaluate((e) => getComputedStyle(e).clipPath)
+    assert.match(await w.innerText(), /^You have changes to make to yesterday’s work\s+3 items to check$/); const small = await size(); await h.p.waitForTimeout(900); await h.shot('1'); await w.waitFor({ state: 'detached' }); await h.p.waitForTimeout(800); assert.notEqual(await size(), small, 'it opens in full'); await h.shot('2')
+    const [a, b] = [await h.L.locator('.total strong').boundingBox(), await h.L.locator('.total small').boundingBox()]; assert.ok(b.x > a.x + a.width - 1 && Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 8, 'hours and money share a line')
+    await h.L.getByRole('button', { name: 'Skip' }).click(); await h.today(h.L); assert.match(await h.L.locator('[data-head=yesterday] strong').innerText(), /^18h 3/); await h.L.getByRole('button', { name: /^Check yesterday/ }).click(); assert.equal(await w.count(), 0, 'it is said once')
+    await h.P.locator('.lock-card').click(); await h.P.locator('.hello').waitFor(); await h.p.waitForTimeout(700); await h.shot('3-phone'); await h.P.locator('.hello').waitFor({ state: 'detached' }); await h.P.getByRole('button', { name: 'Skip' }).click(); assert.equal(await h.P.locator('.day-page').count(), 0)
   }),
   flow('order', W, async (h) => {
     // Questions follow the day on both screens, from the oldest entry to the newest.

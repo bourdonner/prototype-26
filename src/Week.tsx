@@ -158,7 +158,7 @@ export function Week({ r, now, covered, onReview, onToday, noPlan, setNoPlan }: 
       <div className="wk-row wk-heads">
         <span />
         {head(OTHERS[0])}
-        <div className="wk-head" data-head="yesterday"><b>22</b><span>Tue<small>{twice && !live && <IconLayersIntersect size={14} role="img" aria-label="Overlapping entries" />}{!r.left && <IconCheck size={14} role="img" aria-label="Checked" />}<strong>{dur(r.saved)}</strong> / {dur(PLANNED)}</small></span>
+        <div className="wk-head" data-head="yesterday"><b>22</b><span>Tue<small>{twice && !live && <IconLayersIntersect size={14} role="img" aria-label="Overlapping entries" />}{!r.left && <IconCheck size={14} role="img" aria-label="Checked" />}<strong key={dur(r.saved)} className="roll">{dur(r.saved)}</strong> / {dur(PLANNED)}</small></span>
           {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <PlanSwitch hidden={noPlan} onChange={setNoPlan} />}</div>
         <div className="wk-head is-today" data-head="today"><b>23</b><span>Wed<small><strong>0m</strong> / {dur(planned(r.today))}</small></span><Button size="xs" variant="default" onClick={onToday}>Check today</Button></div>
         {OTHERS.slice(1).map(head)}

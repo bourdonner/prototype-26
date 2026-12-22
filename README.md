@@ -34,6 +34,9 @@ The tracker shows the week as planned next to recorded, and always draws what is
 ## Setting a time
 Three ways, one control. Click a time to open the wheel, or just type: the active part is highlighted and two digits move on to the minutes. Or drag the edge on the calendar.
 
+## First words
+Check yesterday first appears as a small card with one sentence, then opens in full. It can be skipped at any moment, and a click goes straight on. With reduced motion there is no movement.
+
 ## Sync
 The device that saves shows its change at once. The other one keeps what it had until the change arrives, and both show a small "Syncing devices" panel, then "All devices synced". Offline, the panel says that it is not synced. The delay is simulated: there is no server.
 

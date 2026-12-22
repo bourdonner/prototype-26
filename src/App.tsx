@@ -38,6 +38,7 @@ export default function App() {
   const [run, setRun] = useState(0)
   const [view, setView] = useState<View>('both')
   const [open, setNowOpen] = useState<Check | null>(null)
+  const [hello, setHello] = useState(false)
   const soon = useRef(0)
   /** Opens a check on the laptop, now or after a pause. The last call wins. */
   const setOpen = (v: Check | null, wait = 0) => { clearTimeout(soon.current); if (wait) soon.current = window.setTimeout(() => setNowOpen(v), wait); else setNowOpen(v) }
@@ -47,7 +48,7 @@ export default function App() {
   useEffect(() => { const t = setInterval(() => setNow(MORNING + (Date.now() - started) / 60000), 1000); return () => clearInterval(t) }, [started])
   // The page is seen first, then the check opens on top of it, as it would after signing in.
   // Check yesterday only opens when something was flagged. Check today opens once a day.
-  useEffect(() => { setOpen(kind === 'clean' ? 'today' : 'yesterday', 700); return () => clearTimeout(soon.current) }, [run])
+  useEffect(() => { setHello(kind !== 'clean'); setOpen(kind === 'clean' ? 'today' : 'yesterday', 700); return () => clearTimeout(soon.current) }, [run])
   const laptop = useReview(sync.see('laptop'), dispatch, now, 'laptop')
   const phone = useReview(sync.see('phone'), dispatch, now, 'phone')
   const start = (k: Scenario) => { setKind(k); dispatch({ type: 'load', state: scenario(k) }); laptop.reset(); phone.reset(); setStarted(Date.now()); setNow(MORNING); setOpen(null); setRun(run + 1) }
@@ -64,7 +65,7 @@ export default function App() {
       </header>
       <main className={`stage${narrow ? ' narrow' : ''}`} data-view={shown} data-syncing={sync.busy || undefined}>
         <section className="laptop" aria-label="Laptop" ref={screen.ref} style={screen.box}>
-          <div className="screen" style={screen.inner}><Desktop r={laptop} now={now} open={open} setOpen={setOpen} onPreview={() => narrow && setView('phone')} />{sync.card('laptop')}</div>
+          <div className="screen" style={screen.inner}><Desktop hello={hello} endHello={() => setHello(false)} r={laptop} now={now} open={open} setOpen={setOpen} onPreview={() => narrow && setView('phone')} />{sync.card('laptop')}</div>
         </section>
         <Phone key={run} greet={kind === 'online' || kind === 'clean'} r={phone} now={now} sync={sync.card('phone')} />
       </main>
