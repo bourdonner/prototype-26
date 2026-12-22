@@ -11,6 +11,13 @@ const toFix = (a: Answer, by: Device, at: number): Fix => {
 const SHORT: Record<Key, string> = { timer: 'Running timer', overlap: 'Overlapping entries', gap: 'Empty time' }
 export const ENTRIES: Record<Key, string[]> = { timer: ['timer'], overlap: ['a', 'b'], gap: ['gap'] }
 
+/** One line for the whole question of sync. It names no device, because we only know that one is missing. */
+export const Sync = ({ on, here }: { on: boolean; here: boolean }) => (
+  <p className={on ? 'sync' : 'sync wait'}>
+    {on ? <IconCloudCheck size={18} aria-hidden="true" /> : <IconCloudOff size={18} aria-hidden="true" />}
+    {on ? 'All devices synced' : here ? 'Not synced yet. A device is offline.' : 'Not synced yet. You’re offline.'}
+  </p>
+)
 const Effect = ({ day, from, to }: { day: string; from: number; to: number }) => (
   <p className="effect">{day} {dur(from) === dur(to) ? <b className="same">{dur(to)}, no change</b> : <><span>{dur(from)}</span><IconArrowRight size={16} aria-label="becomes" /><b>{dur(to)}</b></>}</p>
 )
@@ -54,7 +61,6 @@ export type ReviewState = ReturnType<typeof useReview>
 
 export function Review({ r, onPreview, before, children }: { before?: React.ReactNode; r: ReviewState; onPreview: () => void; children?: React.ReactNode }) {
   const { state, device, active, asking, linked, saved } = r
-  const other = device === 'laptop' ? 'phone' : 'laptop'
   const phoneOn = state.phone.online
   return (
     <div className="review" ref={r.root}>
@@ -63,10 +69,7 @@ export function Review({ r, onPreview, before, children }: { before?: React.Reac
           <h2 tabIndex={-1} data-question>{r.running ? 'Yesterday is checked' : 'Yesterday is fixed'}</h2>
           <div className="big">{dur(saved)}<span>{money(saved)} for {CLIENT}</span></div>
           {r.savedToday > 0 && <p className="q-body">The call went past midnight, so {dur(r.savedToday)} of it belongs to today{r.running ? ', and the timer is still running' : ''}.</p>}
-          <p className={phoneOn ? 'sync' : 'sync wait'}>
-            {phoneOn ? <IconCloudCheck size={18} aria-hidden="true" /> : <IconCloudOff size={18} aria-hidden="true" />}
-            {phoneOn ? `Your ${other} shows the same record.` : device === 'laptop' ? 'Your phone is offline. It will update when it reconnects.' : 'You’re offline. Your laptop will get this when you reconnect.'}
-          </p>
+          <Sync on={phoneOn} here={linked} />
         </div>
       )}
       {before}
@@ -89,15 +92,15 @@ export function Review({ r, onPreview, before, children }: { before?: React.Reac
       {asking === 'done' && (
         <>
           <div className="next">
-            <Switch checked={state.reminder} onChange={(e) => r.dispatch({ type: 'reminder', on: e.currentTarget.checked })} label="Tell me when a timer runs past my plan" description="You’ll get a message on your phone at the planned end, not the next morning." />
-            {state.reminder && <Button variant="default" mt="sm" disabled={!phoneOn} onClick={() => { r.dispatch({ type: 'preview' }); onPreview() }}>{device === 'laptop' ? 'Show an example on the phone' : 'Show an example'}</Button>}
+            <Switch checked={state.reminder} onChange={(e) => r.dispatch({ type: 'reminder', on: e.currentTarget.checked })} label="Tell me when a timer runs past my plan" description="You’ll get a notification at the planned end, not the next morning." />
+            {state.reminder && <Button variant="default" mt="sm" disabled={!phoneOn} onClick={() => { r.dispatch({ type: 'preview' }); onPreview() }}>Show an example</Button>}
           </div>
           {linked && <Button className="undo" variant="subtle" leftSection={<IconArrowBackUp size={16} />} onClick={() => r.act({ type: 'undo', by: device, at: r.at })}>Undo all changes</Button>}
         </>
       )}
       {state.history.length > 0 && linked && (
         <Accordion variant="default" className="history"><Accordion.Item value="h"><Accordion.Control>Change history ({state.history.length})</Accordion.Control><Accordion.Panel>
-          <ol>{[...state.history].reverse().map((e, i) => <li key={i}><b>{e.text}</b><small>{clock(e.at)} on your {e.by}{e.offline ? ', while offline' : ''}</small></li>)}</ol>
+          <ol>{[...state.history].reverse().map((e, i) => <li key={i}><b>{e.text}</b><small>{clock(e.at)} on {e.by === device ? 'this' : 'another'} device{e.offline ? ', while offline' : ''}</small></li>)}</ol>
         </Accordion.Panel></Accordion.Item></Accordion>
       )}
     </div>

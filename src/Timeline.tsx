@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { IconDeviceLaptop, IconDeviceMobile, IconPencil } from '@tabler/icons-react'
+import { IconPencil } from '@tabler/icons-react'
 import { clock, dur, MIDNIGHT, PLAN, plannedIn, split, when, type Entry } from './model'
 
 const START = 12 * 60 + 45
@@ -65,15 +65,13 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
             ))}</li>}
             {entries.map((e) => {
               const lane = lanes && (e.id === 'a' || e.id === 'b') ? e.id : ''
-              const Icon = e.source === 'phone' ? IconDeviceMobile : e.source === 'added' ? IconPencil : IconDeviceLaptop
-              const where = e.source === 'phone' ? 'Tracked on phone' : e.source === 'added' ? 'Added this morning' : 'Tracked on laptop'
               const height = Math.max(20, (e.end - e.start) * px - 2)
               const parts = split(e)
               return (
                 <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 58 && 'short'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + 1, height }}>
                   <strong>{e.label}</strong>
                   <span>{e.running ? `16:30, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${when(e.end)}`}{!e.disputed && !lane && <> · {dur(e.end - e.start)}</>}</span>
-                  {height > 80 && !lane && <span className="src"><Icon size={14} aria-hidden="true" />{where}</span>}
+                  {height > 80 && e.source === 'added' && <span className="src"><IconPencil size={14} aria-hidden="true" />Added this morning</span>}
                   {parts.today * px > 30 && !e.disputed && <span className="parts" style={{ top: (MIDNIGHT - e.start) * px }}><b>{dur(parts.yesterday)} yesterday</b><b>{dur(parts.today)} today</b></span>}
                 </li>
               )

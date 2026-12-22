@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@mantine/core'
-import { IconAntennaBars5, IconAntennaBarsOff, IconCalendar, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconClockFilled, IconCloudCheck, IconCloudOff, IconPlayerStopFilled, IconPlus, IconSettings, IconSparkles, IconX } from '@tabler/icons-react'
+import { IconAntennaBars5, IconAntennaBarsOff, IconCalendar, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconClockFilled, IconCloudOff, IconPlayerStopFilled, IconPlus, IconSettings, IconSparkles, IconX } from '@tabler/icons-react'
 import { NoticeCard } from './Notice'
-import { ENTRIES, Review, type ReviewState } from './Review'
+import { Lock } from './Lock'
+import { ENTRIES, Review, Sync, type ReviewState } from './Review'
 import { clock, dur, GAP, plannedIn, split, TIMER_START, when, type Entry } from './model'
 
 /** A bar for an entry that crossed midnight, cut where the day changes. */
@@ -37,8 +38,9 @@ function DayList({ r, part }: { r: ReviewState; part?: 'now' | 'away' }) {
 
 export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: boolean }) {
   const [open, setOpen] = useState(false)
-  // Like the laptop: the app is seen first, then the check comes up over it.
-  useEffect(() => { if (!greet) return; const t = setTimeout(() => setOpen(true), 1000); return () => clearTimeout(t) }, [greet])
+  const [locked, setLocked] = useState(greet)
+  // From the notification to the app, then the check comes up over it.
+  useEffect(() => { if (!greet || locked) return; const t = setTimeout(() => setOpen(true), 800); return () => clearTimeout(t) }, [greet, locked])
   const { state, dispatch, at } = r
   const { online, pending } = state.phone
   const s = Math.floor((now - TIMER_START) * 60)
@@ -52,7 +54,7 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
   return (
     <section className="phone" aria-label="Phone">
       <div className="ph-status"><span>{clock(now)}</span><i aria-hidden="true" />{online ? <IconAntennaBars5 size={18} aria-label="Signal" /> : <IconAntennaBarsOff size={18} aria-label="No signal" />}</div>
-      <div className="ph-app" inert={open} aria-hidden={open}>
+      <div className="ph-app" inert={open || locked} aria-hidden={open || locked}>
         <div className="ph-head">
           <div><small>Freelancer</small><b>My workspace <IconChevronDown size={16} /></b></div><IconPlus size={24} /><IconSettings size={22} />
           <div className="ph-seg"><b>List</b><span>Pomodoro</span></div>
@@ -71,7 +73,7 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
             <div className="ph-day"><h2>Yesterday</h2><strong>{dur(r.saved)}</strong></div>
             {r.left > 0 ? <Button fullWidth size="md" onClick={() => show(true)}>Fix yesterday, {r.left} to check</Button> : <Button fullWidth size="md" variant="default" onClick={() => show(true)}>See what changed</Button>}
             <DayList r={{ ...r, active: null }} />
-            {online && !r.left && <p className="ph-foot ok"><IconCloudCheck size={16} aria-hidden="true" />Same as your laptop</p>}
+            {!r.left && <Sync on={online} here={online} />}
           </div>
         </div>
         <div className="ph-tabs">
@@ -95,6 +97,7 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
           </div>
         </div>
       )}
+      {greet && <Lock gone={!locked} left={r.left} running={running} online={online} reminder={state.notice.phone?.kind === 'reminder'} onOpen={() => setLocked(false)} />}
     </section>
   )
 }

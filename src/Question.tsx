@@ -9,7 +9,7 @@ export type Answer = { key: 'timer'; end: number | null | 'running' } | { key: '
 const COPY: Record<Key, { title: string; body: string; options: Option[] }> = {
   timer: {
     title: 'When did this timer end?',
-    body: 'It started on your phone at 16:30, ran past midnight and is still going.',
+    body: 'It started at 16:30, ran past midnight and is still going.',
     options: [
       { value: 'plan', title: '17:00', hint: 'When your planned block ended', side: '30m' },
       { value: 'other', title: 'Another time' },
@@ -113,9 +113,9 @@ const NoteField = ({ value, onChange }: { value: string; onChange: (v: string) =
 )
 
 const CONFLICT: Record<Key, { title: string; body: string }> = {
-  timer: { title: 'Which end time is right?', body: 'Your phone and laptop have different times for this call. It stays out of your total until you choose.' },
-  overlap: { title: 'Which switch time is right?', body: 'Your phone and laptop have different times. Your total is the same either way.' },
-  gap: { title: 'What is right for 14:30 to 16:30?', body: 'Your phone and laptop have different answers. This time stays out of your total until you choose.' },
+  timer: { title: 'Which end time is right?', body: 'Two devices have different times for this call. It stays out of your total until you choose.' },
+  overlap: { title: 'Which switch time is right?', body: 'Two devices have different times. Your total is the same either way.' },
+  gap: { title: 'What is right for 14:30 to 16:30?', body: 'Two devices have different answers. This time stays out of your total until you choose.' },
 }
 /** Same question on both devices. Neither version wins by being newer. */
 export function Conflict({ k, conflicts, device, onChoose, onOther }: { k: Key; conflicts: Conflicts; device: Device; onChoose: (from: Device) => void; onOther: () => void }) {
@@ -127,7 +127,7 @@ export function Conflict({ k, conflicts, device, onChoose, onOther }: { k: Key; 
     const f = pair[d] as Fix
     const time = 'end' in f ? (f.end === 'running' ? 'Keep it running' : f.end === null ? 'Remove this entry' : when(f.end)) : 'switchAt' in f ? clock(f.switchAt) : f.kind === 'worked' ? `Worked ${clock(f.from)} to ${clock(f.to)}` : f.kind === 'off' ? 'Not working' : 'Not sure'
     const side = 'end' in f ? (f.end === 'running' ? undefined : dur((f.end ?? TIMER_START) - TIMER_START)) : 'kind' in f && f.kind === 'worked' ? dur(f.to - f.from) : undefined
-    return { value: d, title: time, hint: `Set on your ${d} today at ${clock(f.at)}${f.offline ? ', while offline' : ''}`, side }
+    return { value: d, title: time, hint: `Set on ${d === device ? 'this' : 'another'} device at ${clock(f.at)}${f.offline ? ', while offline' : ''}`, side }
   }
   return (
     <form className="question" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (value) onChoose(value as Device) }}>
@@ -135,7 +135,7 @@ export function Conflict({ k, conflicts, device, onChoose, onOther }: { k: Key; 
       <p className="q-body">{body}</p>
       <Choices options={[row('laptop'), row('phone')]} value={value} onChange={(v) => { setValue(v); setTried(false) }} name={`conflict-${k}-${device}`} label={title} />
       {tried && !value && <p className="err" role="alert">Choose one to continue.</p>}
-      <Button type="submit" size="md" fullWidth mt="md">{value ? `Keep the ${value} version` : 'Save on both devices'}</Button>
+      <Button type="submit" size="md" fullWidth mt="md">{value ? 'Keep this answer' : 'Save on all devices'}</Button>
       <Button variant="subtle" fullWidth mt={4} onClick={onOther}>Neither is right</Button>
     </form>
   )

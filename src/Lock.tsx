@@ -1,0 +1,27 @@
+import { IconAntennaBars5, IconAntennaBarsOff, IconBulb, IconCamera, IconClockFilled } from '@tabler/icons-react'
+import { REMINDER } from './Notice'
+
+/** The phone before it is unlocked. The notification follows the record, so it never asks for something already done. */
+export function Lock({ gone, left, running, online, reminder, onOpen }: { gone: boolean; left: number; running: boolean; online: boolean; reminder: boolean; onOpen: () => void }) {
+  const cards = [
+    ...(reminder ? [{ ...REMINDER, id: 'reminder' }] : []),
+    left ? { id: 'check', title: 'Check yesterday’s time', text: `${running ? 'A timer has been running since 16:30. ' : ''}${left === 1 ? '1 thing' : `${left} things`} to check.` }
+      : { id: 'done', title: 'Yesterday is checked', text: online ? 'All devices synced.' : 'Not synced yet.' },
+  ]
+  return (
+    <div className={gone ? 'lock gone' : 'lock'} inert={gone} aria-hidden={gone}>
+      <div className="lock-status">{online ? <IconAntennaBars5 size={18} aria-label="Signal" /> : <IconAntennaBarsOff size={18} aria-label="No signal" />}</div>
+      <p className="lock-date">Wednesday, December 23</p>
+      <p className="lock-time">9:12</p>
+      <div className="lock-stack">
+        {cards.map((c) => (
+          <button key={c.id} className="lock-card" onClick={onOpen}>
+            <i><IconClockFilled size={24} /></i><span><b>{c.title}</b><span>{c.text}</span></span><small>now</small>
+          </button>
+        ))}
+      </div>
+      <div className="lock-foot" aria-hidden="true"><i><IconBulb size={22} /></i><i><IconCamera size={22} /></i></div>
+      <button className="lock-bar" aria-label="Unlock" onClick={onOpen} />
+    </div>
+  )
+}

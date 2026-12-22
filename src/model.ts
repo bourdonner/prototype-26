@@ -86,7 +86,6 @@ export function dur(min: number) {
   return hours && rest ? `${hours}h ${rest}m` : hours ? `${hours}h` : `${rest}m`
 }
 export const money = (min: number) => `$${((Math.floor(min) * RATE) / 60).toFixed(0).replace(/\B(?=(\d{3})+$)/g, ',')}`
-export const deviceName = (d: Device) => (d === 'phone' ? 'phone' : 'laptop')
 
 /** Times are picked, not typed, and only from the ones that can be true. */
 export const fit = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
@@ -185,7 +184,7 @@ export function reduce(s: State, a: Action): State {
       const fix = { ...pair[a.from], by: a.by, at: a.at, offline: false } as Fix
       return mirror({
         ...s, conflicts: without(s.conflicts, [a.key]), cloud: { ...s.cloud, [a.key]: fix }, undone: null,
-        notice: tell(a.by, { kind: 'chosen', from: a.by, key: a.key }), history: [...s.history, { by: a.by, at: a.at, text: `Kept the ${a.from} version: ${eventText(a.key, fix).toLowerCase()}` }],
+        notice: tell(a.by, { kind: 'chosen', from: a.by, key: a.key }), history: [...s.history, { by: a.by, at: a.at, text: `Settled: ${eventText(a.key, fix).toLowerCase()}` }],
       })
     }
     case 'undo': case 'redo': {

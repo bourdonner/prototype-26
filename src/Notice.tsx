@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Button, CloseButton, Group } from '@mantine/core'
-import { IconArrowBackUp, IconBellRinging, IconCheck, IconDeviceLaptop, IconDeviceMobile } from '@tabler/icons-react'
+import { IconArrowBackUp, IconBellRinging, IconCheck, IconDevices } from '@tabler/icons-react'
 import { conflictKeys, describe, openKeys, type Day, type Device, type Key, type Notice, type State } from './model'
+
+export const REMINDER = { title: 'Still on your client call?', text: 'Your planned block ended at 17:00 and the timer is still running.' }
 
 export function Changes({ keys, day }: { keys: Key[]; day: Day }) {
   return <ul className="changes">{keys.map((k) => { const d = describe(k, day); return <li key={k}><s>{d.before}</s><b>{d.after}</b></li> })}</ul>
@@ -11,34 +13,32 @@ export function Changes({ keys, day }: { keys: Key[]; day: Day }) {
 export function NoticeCard({ notice: n, device, state, onUndo, onRedo, onDismiss }: { notice: Notice; device: Device; state: State; onUndo: () => void; onRedo: () => void; onDismiss: () => void }) {
   const [open, setOpen] = useState(device === 'laptop')
   const day = device === 'phone' ? state.phone.view : state.cloud
-  const other = device === 'phone' ? 'laptop' : 'phone'
   const left = openKeys(day).length + conflictKeys(state.conflicts).length
   const keys = 'keys' in n ? n.keys.filter((k) => day[k]) : []
   let title = '', text = ''
   if (n.kind === 'updated') {
-    title = `Yesterday was updated on your ${n.from}`
+    title = 'Yesterday was updated on another device'
     text = `${keys.length === 1 ? describe(keys[0], day).after : `${keys.length} changes`}.`
     if (left && device === 'phone' && !conflictKeys(state.conflicts).length) text += ` ${left} still to check.`
   } else if (n.kind === 'match') {
-    title = 'Your phone and laptop match'
-    text = n.matched.length === 1 ? `Both say: ${describe(n.matched[0], day).after}. We kept one.` : `${n.matched.length} answers were the same on both. We kept one of each.`
+    title = 'You made the same change twice'
+    text = n.matched.length === 1 ? `${describe(n.matched[0], day).after}, on two devices. We kept one.` : `${n.matched.length} answers were the same on two devices. We kept one of each.`
   } else if (n.kind === 'combined') {
-    title = 'Changes from both devices were combined'
+    title = 'Changes from two devices were combined'
     text = 'They were about different entries, so nothing was replaced.'
   } else if (n.kind === 'chosen') {
-    title = `You settled this on your ${n.from}`
-    text = `Here too: ${describe(n.key, day).after}.`
+    title = 'You settled this on another device'
+    text = `${describe(n.key, day).after}.`
   } else if (n.kind === 'undone') {
-    title = `Changes were undone on your ${n.from}`
+    title = 'Changes were undone on another device'
     text = 'Yesterday is back to how it was, with the timer running.'
   } else if (n.kind === 'redone') {
     title = `Changes are back`
-    text = `You restored them on your ${n.from}.`
+    text = 'You restored them on another device.'
   } else {
-    title = 'Still on your client call?'
-    text = 'Your planned block ended at 17:00 and the timer is still running.'
+    ({ title, text } = REMINDER)
   }
-  const Icon = n.kind === 'match' ? IconCheck : n.kind === 'undone' ? IconArrowBackUp : n.kind === 'reminder' ? IconBellRinging : other === 'laptop' ? IconDeviceLaptop : IconDeviceMobile
+  const Icon = n.kind === 'match' ? IconCheck : n.kind === 'undone' ? IconArrowBackUp : n.kind === 'reminder' ? IconBellRinging : IconDevices
   const canUndo = (n.kind === 'updated' || n.kind === 'redone') && !conflictKeys(state.conflicts).length
   const offline = device === 'phone' && !state.phone.online
   return (
