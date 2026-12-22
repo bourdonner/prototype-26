@@ -17,6 +17,7 @@ Use the dark bar at the top. It is not part of the product.
 4. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.
 
 ## Rules the record follows
+- Three things are flagged: a timer running for more than 8h, planned time with nothing recorded, and entries that overlap. Each question states the rule that flagged it.
 - A long timer can be right, so keeping it as it is, still running, is one of the answers.
 - An entry that crosses midnight stays one entry, but each day only counts its own hours.
 - Questions go from the newest entry to the oldest, because the freshest memory helps with the older ones.
@@ -30,6 +31,7 @@ Use the dark bar at the top. It is not part of the product.
 - Every change stays in the history and can be undone from either device.
 
 ## Assumptions
+- 8h is a starting threshold for a timer left on. It needs real usage data to be tuned.
 - The person remembers enough of yesterday to answer, with the plan as a cue.
 - The work is for one client at one hourly rate, and two tasks at once are billed once.
 - The timer belongs to a client call.

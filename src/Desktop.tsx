@@ -45,9 +45,9 @@ function Tracker({ r, now, onReview, onStop, covered }: { onStop: () => void; r:
         <div className="cols">
           <div className="log">
             <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><b>{dur(r.savedToday)}</b></div>
-            {late ? <ul><li className={late.running ? 'warn' : ''}><strong>{late.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>Since yesterday, {late.running ? 'still running' : `until ${clock(late.end)}`}</span><b>{dur(split(late).today)}</b></li></ul> : <p className="none">Nothing tracked yet.</p>}
+            {late ? <ul><li className={late.running ? 'warn' : ''}><strong>{late.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>Since yesterday, {late.running ? 'still running' : `until ${clock(late.end)}`}</span><b>{dur(split(late).today)}</b></li></ul> : <p className="none">No time recorded.</p>}
             <div className="day"><h2>Yesterday</h2><span>Tue, Dec 22</span>
-              {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <><span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked by you</span><Button size="xs" variant="subtle" onClick={onReview}>See what changed</Button></>}
+              {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <><span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span><Button size="xs" variant="subtle" onClick={onReview}>See what changed</Button></>}
               <b>{dur(r.saved)}</b></div>
             <ul>{[...r.list].reverse().map((e) => (
               <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><strong>{e.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>{clock(e.start)} – {e.disputed ? '?' : clock(Math.min(e.end, 1440))}</span><b>{e.disputed ? '?' : dur(split(e).yesterday)}</b></li>
@@ -80,16 +80,16 @@ export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; 
         <div className="veil">
           <div className="modal" role="dialog" aria-label="Check yesterday" onKeyDown={(e) => e.key === 'Escape' && close()}>
             <div className="top">
-              <div><h2>{fixed ? 'Yesterday' : 'Welcome back. Yesterday needs a quick check'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>
+              <div><h2>{fixed ? 'Yesterday' : 'Check yesterday'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>
               <div className="sum">
-                {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked by you</span> : <span className="pill">{r.left} to check</span>}
+                {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span> : <span className="pill">{r.left} to check</span>}
                 <div><strong className={fixed ? '' : 'off'}>{dur(r.saved)}</strong><small>{money(r.saved)}</small></div>
                 <CloseButton size="lg" aria-label={fixed ? 'Close' : 'Close and finish later'} onClick={close} />
               </div>
             </div>
             <div className="work">
               <Timeline now={now} center={asksTimer ? [TIMER_START, now] : r.active && CENTER[r.active]} dropped={asksTimer && !call?.running ? [call?.end ?? TIMER_START, now] : null} entries={r.list} active={r.active ? FOCUS[r.active] : null} preview={r.current ? ENTRIES[r.current.key] : []} disputedText={{ timer: `Ends ${ends}, not counted`, gap: 'Two answers, not counted' }}
-                focus={r.day.gap?.kind === 'worked' || r.disputed.includes('gap') ? null : { ...GAP, text: r.day.gap?.kind === 'off' ? 'Not working' : r.day.gap?.kind === 'unsure' ? 'Left out, not sure' : 'Nothing recorded' }} />
+                focus={r.day.gap?.kind === 'worked' || r.disputed.includes('gap') ? null : { ...GAP, text: r.day.gap?.kind === 'off' ? 'Not worked' : r.day.gap?.kind === 'unsure' ? 'Not sure, not counted' : 'Nothing recorded' }} />
               <div className="panel">{notice}<Review r={r} onPreview={onPreview} />{fixed && !r.editing && <Button size="md" className="finish" onClick={close}>Done</Button>}</div>
             </div>
           </div>

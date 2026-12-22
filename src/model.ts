@@ -41,6 +41,8 @@ export const PLAN = [
 ]
 /** What was planned during a stretch. It is a reminder of what may be missing, never an answer. */
 export const plannedIn = (from: number, to: number) => PLAN.map((p) => ({ ...p, start: Math.max(p.start, from), end: Math.min(p.end, to) })).filter((p) => p.end > p.start)
+/** A timer running for longer than this is flagged, because it may have been left on. */
+export const LONG_TIMER = 8 * 60
 export const TIMER_START = h(16, 30)
 export const PLANNED_END = h(17)
 export const OVERLAP = { from: h(13, 50), to: h(14, 10) }
@@ -96,19 +98,19 @@ export const minutesIn = (hour: number, min: number, max: number) => range(Math.
 
 export function describe(key: Key, day: Day): { before: string; after: string } {
   if (key === 'timer') {
-    const before = 'Timer still running since 16:30'
-    if (!day.timer) return { before, after: 'Not checked yet' }
-    return { before, after: day.timer.end === 'running' ? 'Kept as it is, still running' : day.timer.end === null ? 'Entry removed' : `Ended at ${when(day.timer.end)}, ${dur(day.timer.end - TIMER_START)}` }
+    const before = 'Timer running since 16:30'
+    if (!day.timer) return { before, after: 'Not checked' }
+    return { before, after: day.timer.end === 'running' ? 'Still running, confirmed' : day.timer.end === null ? 'Entry removed' : `Ended at ${when(day.timer.end)}, ${dur(day.timer.end - TIMER_START)}` }
   }
-  if (key === 'overlap') return { before: '20 minutes counted twice', after: day.overlap ? `Switched tasks at ${clock(day.overlap.switchAt)}` : 'Not checked yet' }
-  const before = 'Nothing from 14:30 to 16:30'
-  if (!day.gap) return { before, after: 'Not checked yet' }
+  if (key === 'overlap') return { before: '20m counted twice', after: day.overlap ? `Switched tasks at ${clock(day.overlap.switchAt)}` : 'Not checked' }
+  const before = '14:30 to 16:30, nothing recorded'
+  if (!day.gap) return { before, after: 'Not checked' }
   if (day.gap.kind === 'worked') return { before, after: `Added ${clock(day.gap.from)} to ${clock(day.gap.to)}, ${dur(day.gap.to - day.gap.from)}` }
-  return { before, after: day.gap.kind === 'off' ? 'Not working, nothing added' : 'Not sure, left out of the total' }
+  return { before, after: day.gap.kind === 'off' ? 'Not worked, 0m added' : 'Not sure, not added to the total' }
 }
 
 const eventText = (key: Key, fix: Fix) => {
-  if (key === 'timer') { const { end } = fix as TimerFix; return end === 'running' ? 'Kept the timer running' : end === null ? 'Removed the call entry' : `Ended the timer at ${when(end)}` }
+  if (key === 'timer') { const { end } = fix as TimerFix; return end === 'running' ? 'Timer confirmed as running' : end === null ? 'Entry removed' : `Timer ended at ${when(end)}` }
   return describe(key, { ...EMPTY, [key]: fix }).after
 }
 const union = (a: Key[], b: Key[]) => KEYS.filter((k) => a.includes(k) || b.includes(k))
@@ -184,7 +186,7 @@ export function reduce(s: State, a: Action): State {
       const fix = { ...pair[a.from], by: a.by, at: a.at, offline: false } as Fix
       return mirror({
         ...s, conflicts: without(s.conflicts, [a.key]), cloud: { ...s.cloud, [a.key]: fix }, undone: null,
-        notice: tell(a.by, { kind: 'chosen', from: a.by, key: a.key }), history: [...s.history, { by: a.by, at: a.at, text: `Settled: ${eventText(a.key, fix).toLowerCase()}` }],
+        notice: tell(a.by, { kind: 'chosen', from: a.by, key: a.key }), history: [...s.history, { by: a.by, at: a.at, text: `Conflict resolved: ${eventText(a.key, fix).toLowerCase()}` }],
       })
     }
     case 'undo': case 'redo': {
@@ -192,7 +194,7 @@ export function reduce(s: State, a: Action): State {
       return mirror({
         ...s, cloud: back ? EMPTY : s.undone ?? s.cloud, undone: back ? s.cloud : null, conflicts: {},
         notice: tell(a.by, { kind: back ? 'undone' : 'redone', from: a.by }),
-        history: [...s.history, { by: a.by, at: a.at, text: back ? 'Undid all changes' : 'Brought the changes back' }],
+        history: [...s.history, { by: a.by, at: a.at, text: back ? 'All changes undone' : 'Changes restored' }],
       })
     }
     case 'dismiss': return { ...s, notice: { ...s.notice, [a.device]: null } }

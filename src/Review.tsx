@@ -8,14 +8,14 @@ const toFix = (a: Answer, by: Device, at: number): Fix => {
   const { key: _key, ...rest } = a
   return { ...rest, by, at } as Fix
 }
-const SHORT: Record<Key, string> = { timer: 'Running timer', overlap: 'Overlapping entries', gap: 'Empty time' }
+const SHORT: Record<Key, string> = { timer: 'Timer over 8h', overlap: 'Overlapping entries', gap: 'Planned, not recorded' }
 export const ENTRIES: Record<Key, string[]> = { timer: ['timer'], overlap: ['a', 'b'], gap: ['gap'] }
 
 /** One line for the whole question of sync. It names no device, because we only know that one is missing. */
 export const Sync = ({ on, here }: { on: boolean; here: boolean }) => (
   <p className={on ? 'sync' : 'sync wait'}>
     {on ? <IconCloudCheck size={18} aria-hidden="true" /> : <IconCloudOff size={18} aria-hidden="true" />}
-    {on ? 'All devices synced' : here ? 'Not synced yet. A device is offline.' : 'Not synced yet. You’re offline.'}
+    {on ? 'All devices synced' : here ? 'Not synced. A device is offline.' : 'Not synced. This device is offline.'}
   </p>
 )
 const Effect = ({ day, from, to }: { day: string; from: number; to: number }) => (
@@ -68,7 +68,7 @@ export function Review({ r, onPreview, before, children }: { before?: React.Reac
         <div className="receipt">
           <h2 tabIndex={-1} data-question>Yesterday is checked</h2>
           <div className="big">{dur(saved)}<span>{money(saved)} for {CLIENT}</span></div>
-          {r.savedToday > 0 && <p className="q-body">The call went past midnight, so {dur(r.savedToday)} of it belongs to today{r.running ? ', and the timer is still running' : ''}.</p>}
+          {r.savedToday > 0 && <p className="q-body">{dur(r.savedToday)} of the client call falls after midnight and counts toward today’s total.{r.running && ' The timer is still running.'}</p>}
           <Sync on={phoneOn} here={linked} />
         </div>
       )}
@@ -77,7 +77,7 @@ export function Review({ r, onPreview, before, children }: { before?: React.Reac
       {asking === 'question' && (
         <div>
           {!r.editing && <p className="step">{KEYS.length - r.open.length + 1} of {KEYS.length}</p>}
-          <Question key={active + (r.editing ? '-edit' : '')} k={active!} now={r.at} device={device} onDraft={r.setDraft} onAnswer={r.answer} onCancel={r.editing ? () => r.go(null) : undefined}
+          <Question key={active + (r.editing ? '-edit' : '')} k={active!} now={r.at} device={device} note={!r.editing ? undefined : r.disputed.includes(active!) ? 'Two different answers are saved. Select the correct one.' : `Saved answer: ${describe(active!, r.record).after}.`} onDraft={r.setDraft} onAnswer={r.answer} onCancel={r.editing ? () => r.go(null) : undefined}
             effect={r.current && <div className="effects" role="status"><Effect day="Yesterday" from={saved} to={r.next} />{r.savedToday + r.nextToday > 0 && <Effect day="Today" from={r.savedToday} to={r.nextToday} />}</div>} />
         </div>
       )}
@@ -92,7 +92,7 @@ export function Review({ r, onPreview, before, children }: { before?: React.Reac
       {asking === 'done' && (
         <>
           <div className="next">
-            <Switch checked={state.reminder} onChange={(e) => r.dispatch({ type: 'reminder', on: e.currentTarget.checked })} label="Tell me when a timer runs past my plan" description="You’ll get a notification at the planned end, not the next morning." />
+            <Switch checked={state.reminder} onChange={(e) => r.dispatch({ type: 'reminder', on: e.currentTarget.checked })} label="Notify me when a timer reaches its planned end" description="Sent at the planned end time." />
             {state.reminder && <Button variant="default" mt="sm" disabled={!phoneOn} onClick={() => { r.dispatch({ type: 'preview' }); onPreview() }}>Show an example</Button>}
           </div>
           {linked && <Button className="undo" variant="subtle" leftSection={<IconArrowBackUp size={16} />} onClick={() => r.act({ type: 'undo', by: device, at: r.at })}>Undo all changes</Button>}
@@ -100,7 +100,7 @@ export function Review({ r, onPreview, before, children }: { before?: React.Reac
       )}
       {state.history.length > 0 && linked && (
         <Accordion variant="default" className="history"><Accordion.Item value="h"><Accordion.Control>Change history ({state.history.length})</Accordion.Control><Accordion.Panel>
-          <ol>{[...state.history].reverse().map((e, i) => <li key={i}><b>{e.text}</b><small>{clock(e.at)} on {e.by === device ? 'this' : 'another'} device{e.offline ? ', while offline' : ''}</small></li>)}</ol>
+          <ol>{[...state.history].reverse().map((e, i) => <li key={i}><b>{e.text}</b><small>{clock(e.at)} on {e.by === device ? 'this' : 'another'} device{e.offline ? ', offline' : ''}</small></li>)}</ol>
         </Accordion.Panel></Accordion.Item></Accordion>
       )}
     </div>

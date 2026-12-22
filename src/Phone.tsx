@@ -22,15 +22,15 @@ function DayList({ r, part }: { r: ReviewState; part?: 'now' | 'away' }) {
   const shown = part && focus ? rows.filter((e) => focus.includes(idOf(e)) === (part === 'now')) : part === 'now' ? [] : rows
   if (!shown.length) return null
   shown.reverse()
-  const hole = r.day.gap?.kind === 'off' ? 'Not working' : r.day.gap?.kind === 'unsure' ? 'Left out, not sure' : 'Nothing recorded'
+  const hole = r.day.gap?.kind === 'off' ? 'Not worked' : r.day.gap?.kind === 'unsure' ? 'Not sure, not counted' : 'Nothing recorded'
   return (
     <ul className="ph-list" aria-label={part === 'now' ? 'About this' : 'Entries'}>
       {shown.map((e) => {
         const id = idOf(e)
         const cls = [focus && (focus.includes(id) ? 'now' : 'away'), e !== 'hole' && (e.running || e.disputed) && 'warn', e === 'hole' && !r.day.gap && 'warn'].filter(Boolean).join(' ')
         return e === 'hole'
-          ? <li key="hole" className={cls}><span><b>{hole}</b><small>{clock(GAP.from)} to {clock(GAP.to)}{part === 'now' && !r.day.gap && '. You had planned:'}</small></span><span>{r.day.gap ? '0m' : '?'}</span>{part === 'now' && !r.day.gap && <div className="ph-plan">{plannedIn(GAP.from, GAP.to).map((p) => <div key={p.id}><b>{p.label}</b><small>{clock(p.start)} to {clock(p.end)}</small></div>)}</div>}</li>
-          : <li key={id} className={cls}><span><b>{e.label}</b><small>{e.disputed ? 'Not counted until you choose' : e.running ? '16:30, still running' : `${clock(e.start)} to ${when(e.end)}`}</small></span><span>{e.disputed ? '?' : dur(e.end - e.start)}</span>{!e.disputed && <Days entry={e} />}</li>
+          ? <li key="hole" className={cls}><span><b>{hole}</b><small>{clock(GAP.from)} to {clock(GAP.to)}{part === 'now' && !r.day.gap && '. 2h planned:'}</small></span><span>{r.day.gap ? '0m' : '?'}</span>{part === 'now' && !r.day.gap && <div className="ph-plan">{plannedIn(GAP.from, GAP.to).map((p) => <div key={p.id}><b>{p.label}</b><small>{clock(p.start)} to {clock(p.end)}</small></div>)}</div>}</li>
+          : <li key={id} className={cls}><span><b>{e.label}</b><small>{e.disputed ? 'Not counted until you select one' : e.running ? '16:30, still running' : `${clock(e.start)} to ${when(e.end)}`}</small></span><span>{e.disputed ? '?' : dur(e.end - e.start)}</span>{!e.disputed && <Days entry={e} />}</li>
       })}
     </ul>
   )
@@ -48,7 +48,7 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
   const show = (v: boolean) => { r.reset(); setOpen(v) }
   const notice = state.notice.phone && <NoticeCard key={state.notice.phone.kind} notice={state.notice.phone} device="phone" state={state}
     onUndo={() => r.act({ type: 'undo', by: 'phone', at })} onRedo={() => r.act({ type: 'redo', by: 'phone', at })} onDismiss={() => dispatch({ type: 'dismiss', device: 'phone' })} />
-  const offline = !online && <p className="ph-offline"><IconCloudOff size={16} aria-hidden="true" />{pending.length ? 'You’re offline. Your changes are saved here and will sync later.' : 'You’re offline. This may be out of date.'}</p>
+  const offline = !online && <p className="ph-offline"><IconCloudOff size={16} aria-hidden="true" />{pending.length ? 'No connection. Changes are saved on this device and will sync when it reconnects.' : 'No connection. This data may be out of date.'}</p>
   const clockText = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
   const ready = !r.left && !r.editing
   return (
@@ -91,13 +91,13 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
             <div className="ph-scroll" tabIndex={0}>
               {offline}
               {notice}
-              {r.left > 0 && <div className="ph-sum"><strong>{dur(r.saved)}</strong><p>Welcome back. {r.left} to check from yesterday.</p></div>}
+              {r.left > 0 && <div className="ph-sum"><strong>{dur(r.saved)}</strong><p>Recorded yesterday. {r.left === 1 ? '1 item' : `${r.left} items`} to check.</p></div>}
               <Review r={r} onPreview={() => {}} before={<DayList r={r} part="now" />}><DayList r={r} part="away" /></Review>
             </div>
           </div>
         </div>
       )}
-      {greet && <Lock gone={!locked} left={r.left} running={running} online={online} reminder={state.notice.phone?.kind === 'reminder'} onOpen={() => setLocked(false)} />}
+      {greet && <Lock gone={!locked} left={r.left} running={r.open.includes('timer')} online={online} reminder={state.notice.phone?.kind === 'reminder'} onOpen={() => setLocked(false)} />}
     </section>
   )
 }
