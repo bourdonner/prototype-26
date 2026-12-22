@@ -59,13 +59,22 @@ function Choices({ options, value, onChange, label, name, extra }: { options: Op
 }
 
 /** One question. Nothing is preselected: a suggestion is never saved unless the person picks it. */
-export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, device, now, note: context }: { onLater?: () => void; note?: string; now: number; k: Key; onDraft?: (a: Answer | null) => void; onAnswer: (a: Answer) => void; effect?: React.ReactNode; onCancel?: () => void; device: Device }) {
+export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, device, now, note: context, pulled }: { pulled?: Answer | null; onLater?: () => void; note?: string; now: number; k: Key; onDraft?: (a: Answer | null) => void; onAnswer: (a: Answer) => void; effect?: React.ReactNode; onCancel?: () => void; device: Device }) {
   const { title, body, options } = COPY[k]
   const [value, setValue] = useState('')
   const [time, setTime] = useState(0)
   const [to, setTo] = useState(0)
   const [note, setNote] = useState('')
   const [tried, setTried] = useState(false)
+
+  // Set on the timeline. The form shows it, so there is one answer and one Save.
+  useEffect(() => {
+    if (!pulled || pulled.key !== k) return
+    setTried(false)
+    if (pulled.key === 'timer') { setValue('other'); setTime(pulled.end as number) }
+    else if (pulled.key === 'overlap') { setValue('other'); setTime(pulled.switchAt) }
+    else if (pulled.kind === 'worked') { setValue('part'); setTime(pulled.from); setTo(pulled.to) }
+  }, [pulled])
 
   const answer = ((): Answer | null => {
     if (k === 'timer') {

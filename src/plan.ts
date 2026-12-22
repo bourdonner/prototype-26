@@ -1,6 +1,16 @@
 // Turns a sentence into a proposed plan. A stand-in for the language model: same input, same output, a small set of requests.
 import { clock, dur, type Block } from './model.ts'
 
+/** "Homepage design and call" is two tasks. The name says so, which is all this looks at. */
+export function twoTasks(b: Block): [string, string] | null {
+  const [first, second, more] = b.label.split(/\s+(?:and|&|\+)\s+/i)
+  return first && second && !more && b.end - b.start >= 30 ? [first, second[0].toUpperCase() + second.slice(1)] : null
+}
+export const splitBlock = (plan: Block[], b: Block, at: number): Block[] => {
+  const names = twoTasks(b)
+  return names ? plan.flatMap((p) => (p.id === b.id ? [{ ...p, label: names[0], end: at }, { id: `${p.id}-2`, label: names[1], start: at, end: p.end }] : [p])) : plan
+}
+
 export type Change = { id: string; before: string | null; after: string | null }
 export type Reading = { ok: true; next: Block[]; changes: Change[]; overlap: string | null } | { ok: false; message: string }
 

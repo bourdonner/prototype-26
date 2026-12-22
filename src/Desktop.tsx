@@ -1,7 +1,8 @@
 import { Button, CloseButton } from '@mantine/core'
 import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClock, IconDots, IconFileInvoice, IconFolder, IconLayoutSidebar, IconList, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconReceipt, IconSettings, IconSparkles, IconTag, IconTimeline, IconUmbrella, IconUser, IconUsers } from '@tabler/icons-react'
 import { aboutToday, NoticeCard } from './Notice'
-import { calendar, Reminder, Review, TodayPlan, type ReviewState } from './Review'
+import { problem } from './YesterdayPage'
+import { calendar, waitingFor, Reminder, Review, TodayPlan, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
 import { CLIENT, clock, dur, GAP, money, planned, RATE, settled, MIDNIGHT, split, TIMER_START, type Key } from './model'
 
@@ -101,7 +102,8 @@ export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; 
               </div>
             </div>
             <div className="work">
-              <Timeline {...calendar(r)} center={asksTimer ? [TIMER_START, MIDNIGHT] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null} />
+              <Timeline {...calendar(r)} center={asksTimer ? [TIMER_START, MIDNIGHT] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null}
+                flags={waitingFor(r).filter((k) => k !== r.active)} picked={null} onPick={r.pick} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} settled={r.settled} onChange={r.go} adjust={r.adjusting} onAdjust={r.adjust} />
               <div className="panel">{n && !aboutToday(n) && notice}<Review r={r} />{fixed && !r.editing && <Button size="md" className="finish" onClick={close}>Done</Button>}</div>
             </div>
           </div>

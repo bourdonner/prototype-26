@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Accordion, Button, Switch } from '@mantine/core'
 import { IconArrowBackUp, IconArrowRight, IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
 import { Conflict, Question, type Answer } from './Question'
+import { SplitTask } from './Split'
 import { Voice } from './Voice'
 import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, GAP, MIDNIGHT, planned, PLANNED, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
 
@@ -27,6 +28,8 @@ const Effect = ({ day, from, to }: { day: string; from: number; to: number }) =>
 export function useReview(state: State, dispatch: (a: Action) => void, now: number, device: Device) {
   const [editing, setEditing] = useState<Key | null>(null)
   const [draft, setDraft] = useState<Answer | null>(null)
+  const [pulled, setPulled] = useState<Answer | null>(null)
+  const [kept, setKept] = useState<string[]>([])
   const moved = useRef(false)
   const root = useRef<HTMLDivElement>(null)
   const linked = device === 'laptop' || state.phone.online
@@ -48,7 +51,7 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
     moved.current = false
     root.current?.querySelector<HTMLElement>('[data-question]')?.focus()
   }, [stepId])
-  const go = (key: Key | null) => { moved.current = true; setDraft(null); setEditing(key) }
+  const go = (key: Key | null) => { moved.current = true; setDraft(null); setPulled(null); setEditing(key) }
   const act = (a: Action) => { go(null); setChosen(null); dispatch(a) }
   return {
     state, dispatch, device, at, linked, record, conflicts, disputed, open, active, asking, current, day, list, editing, root, go, act, setDraft,
@@ -59,9 +62,15 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
     today: device === 'laptop' ? state.today : state.phone.today,
     clean: !!state.clean,
     /** Chooses which item to look at, without changing anything. */
-    pick: (key: Key | null) => { setEditing(null); setDraft(null); setChosen(key) },
+    pick: (key: Key | null) => { if (key !== active) moved.current = true; setEditing(null); setDraft(null); setPulled(null); setChosen(key) },
+    /** An answer set on the timeline. It fills the form and saves nothing. */
+    kept, keep: (label: string) => setKept((v) => [...v, label]),
+    adjust: setPulled, pulled,
+    /** Which question the timeline can answer now. */
+    adjusting: asking === 'question' ? active : null,
+    settled: KEYS.filter((k) => record[k] && !disputed.includes(k) && k !== active),
     clear: (key: Key) => act({ type: 'clear', key, by: device, at }),
-    reset: () => { setEditing(null); setDraft(null); setChosen(null) },
+    reset: () => { setEditing(null); setDraft(null); setPulled(null); setChosen(null) },
     answer: (a: Answer) => act({ type: 'fix', key: a.key, fix: toFix(a, device, at) }),
   }
 }
@@ -78,6 +87,8 @@ export function calendar(r: ReviewState) {
   }
 }
 
+/** Every item on the calendar opens its own question. */
+export const waitingFor = (r: ReviewState) => KEYS.filter((k) => (r.open.includes(k) || r.disputed.includes(k)))
 export const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
 
 /** What the plan asks for today. It knows nothing about yesterday. */
@@ -87,6 +98,7 @@ export function TodayPlan({ r, onPending }: { r: ReviewState; onPending?: (v: bo
       <div className="big">{dur(planned(r.today))}<span>Planned today</span><span>{money(planned(r.today))} for {CLIENT}</span></div>
       <ul>{r.today.map((t) => <li key={t.id}><span><b>{t.label}</b><small>{clock(t.start)} to {clock(t.end)}</small></span><span>{dur(t.end - t.start)}</span></li>)}</ul>
       {r.savedToday > 0 && <p className="q-body">{dur(r.savedToday)} recorded today.{r.running && ' The timer is still running.'}</p>}
+      {r.linked && <SplitTask plan={r.today} kept={r.kept} onKeep={r.keep} onApply={(today, text) => r.dispatch({ type: 'plan', today, text, by: r.device, at: r.at })} />}
       <Voice onPending={onPending} plan={r.today} online={r.linked} onApply={(today, text) => r.dispatch({ type: 'plan', today, text, by: r.device, at: r.at })} />
     </div>
   )
@@ -106,7 +118,7 @@ export function Ask({ r, onSave, onLater }: { r: ReviewState; onSave?: (k: Key |
   if (!active) return null
   if (asking === 'conflict') return <Conflict key={active} k={active} conflicts={r.conflicts} device={device} onLater={onLater} onOther={() => r.go(active)} onChoose={(from) => { onSave?.(null); r.act({ type: 'choose', key: active, from, by: device, at: r.at }) }} />
   return (
-    <Question key={active + (r.editing ? '-edit' : '')} k={active} now={r.at} device={device} note={!r.editing ? undefined : r.disputed.includes(active) ? 'Two different answers are saved. Select the correct one.' : `Saved answer: ${describe(active, r.record).after}.`} onDraft={r.setDraft} onAnswer={(a) => { onSave?.(active); r.answer(a) }} onCancel={r.editing ? () => r.go(null) : undefined} onLater={r.editing ? undefined : onLater}
+    <Question key={active + (r.editing ? '-edit' : '')} pulled={r.pulled} k={active} now={r.at} device={device} note={!r.editing ? undefined : r.disputed.includes(active) ? 'Two different answers are saved. Select the correct one.' : `Saved answer: ${describe(active, r.record).after}.`} onDraft={r.setDraft} onAnswer={(a) => { onSave?.(active); r.answer(a) }} onCancel={r.editing ? () => r.go(null) : undefined} onLater={r.editing ? undefined : onLater}
       effect={r.current && <div className="effects" role="status"><Effect day="Yesterday" from={saved} to={r.next} /></div>} />
   )
 }

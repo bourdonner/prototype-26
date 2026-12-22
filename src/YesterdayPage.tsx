@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@mantine/core'
 import { IconAlertTriangleFilled, IconChevronDown, IconChevronLeft, IconChevronUp } from '@tabler/icons-react'
-import { Ask, calendar, items, Review, Sync, type ReviewState } from './Review'
+import { Ask, calendar, items, Review, Sync, waitingFor, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
 import { CLIENT, describe, dur, GAP, KEYS, LONG_TIMER, MIDNIGHT, money, PLANNED, TIMER_START, type Key } from './model'
 
 /** Wide enough to hold every flagged item at once, the way a map opens on all its pins. */
 const ALL: [number, number] = [12 * 60 + 50, 17 * 60 + 50]
 
-function problem(k: Key, conflict: boolean, now: number) {
+export function problem(k: Key, conflict: boolean, now: number) {
   if (conflict) return { title: { timer: 'Two end times saved', overlap: 'Two switch times saved', gap: 'Two answers saved' }[k], text: { timer: 'Client call', overlap: 'Homepage layout, Homepage copy', gap: '14:30 to 16:30' }[k] }
   if (k === 'timer') return { title: `Timer running for over ${dur(LONG_TIMER)}`, text: `Client call, ${dur(now - TIMER_START)}` }
   if (k === 'gap') return { title: 'Planned time not recorded', text: '14:30 to 16:30, 2h' }
@@ -20,10 +20,10 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
   const [up, setUp] = useState(details)
   const [last, setLast] = useState<Key | null>(null)
   const { active } = r
-  const waiting = KEYS.filter((k) => r.open.includes(k) || r.disputed.includes(k))
+  const waiting = waitingFor(r)
   const saved = last && r.record[last]?.by === 'phone' && !r.disputed.includes(last) ? last : null
   const asking = !!active && !details
-  const zoomed = up && asking
+  const zoomed = up && !!active && (asking || !!r.editing)
   const end = r.current?.key === 'timer' ? r.current.end : null
   const center: [number, number] = !zoomed ? ALL
     : active === 'gap' ? [GAP.from - 5, GAP.to + 5] : active === 'overlap' ? [13 * 60 + 35, 14 * 60 + 25]
@@ -48,8 +48,8 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
       {offline}
       <div className="day-map">
         {!up && notice}
-        <Timeline {...calendar(r)} center={center} fill={active === 'timer' && zoomed && typeof end !== 'number' ? undefined : 0.96} active={zoomed ? { timer: ['timer', 'p2'], overlap: ['a', 'b'], gap: ['gap', 'p1', 'p2'] }[active!] : null}
-          flags={zoomed && active === 'timer' ? ['timer'] : waiting} picked={active} onPick={open} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} />
+        <Timeline tabs {...calendar(r)} center={center} fill={zoomed ? 0.72 : 0.96} active={zoomed ? { timer: ['timer', 'p2'], overlap: ['a', 'b'], gap: ['gap', 'p1', 'p2'] }[active!] : null}
+          flags={waiting.filter((k) => !zoomed || (k !== active || !r.adjusting) && active !== 'timer')} picked={active} onPick={open} settled={zoomed && active === 'timer' ? [] : r.settled} onChange={(k) => { setLast(null); setDetails(true); setUp(true); r.go(k) }} adjust={zoomed ? r.adjusting : null} onAdjust={r.adjust} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} />
       </div>
       <div className={up ? 'day-sheet up' : 'day-sheet'} ref={sheet} role={up ? 'dialog' : undefined} aria-label={up ? (details ? 'Changes' : card?.title) : undefined}>
         <div className="day-grip">
@@ -58,7 +58,7 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
         </div>
         {!up && saved && <div className="saved"><p role="status">Saved. {describe(saved, r.record).after}.</p><Button variant="default" size="xs" onClick={() => { setLast(null); r.clear(saved) }}>Undo</Button></div>}
         {details ? <div className="ph-scroll"><Review r={r} /></div>
-          : zoomed ? <div className="ph-scroll" key={active}><Ask r={r} onSave={(k) => { setLast(k); setUp(false) }} onLater={waiting.length > 1 ? next : undefined} /></div>
+          : up && asking ? <div className="ph-scroll" key={active}><Ask r={r} onSave={(k) => { setLast(k); setUp(false) }} onLater={waiting.length > 1 ? next : undefined} /></div>
           : card ? (
             <button className="peek" data-question aria-expanded={false} onClick={() => open(active!)}>
               <IconAlertTriangleFilled size={22} aria-hidden="true" /><span><b>{card.title}</b><small>{card.text}</small></span><IconChevronUp size={20} aria-hidden="true" />
