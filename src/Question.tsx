@@ -112,7 +112,7 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, device, now }
         )} />
       {tried && !value && <p className="err" role="alert">Choose an option to continue.</p>}
       {effect}
-      <Group gap={8} mt="md">
+      <Group gap={8} mt="md" className="actions">
         <Button type="submit" size="md" flex={1}>{cta}</Button>
         {onCancel && <Button size="md" variant="default" onClick={onCancel}>Cancel</Button>}
       </Group>

@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { ActionIcon, Button } from '@mantine/core'
-import { IconAntennaBars5, IconAntennaBarsOff, IconChevronLeft, IconCloudCheck, IconCloudOff, IconPlayerStopFilled } from '@tabler/icons-react'
+import { useEffect, useState } from 'react'
+import { Button, CloseButton } from '@mantine/core'
+import { IconAntennaBars5, IconAntennaBarsOff, IconCloudCheck, IconCloudOff, IconPlayerStopFilled } from '@tabler/icons-react'
 import { NoticeCard } from './Notice'
 import { ENTRIES, Review, type ReviewState } from './Review'
 import { clock, dur, GAP, split, TIMER_START, when, type Entry } from './model'
@@ -35,8 +35,10 @@ function DayList({ r, part }: { r: ReviewState; part?: 'now' | 'away' }) {
   )
 }
 
-export function Phone({ r, now }: { r: ReviewState; now: number }) {
+export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: boolean }) {
   const [open, setOpen] = useState(false)
+  // Like the laptop: the app is seen first, then the check comes up over it.
+  useEffect(() => { if (!greet) return; const t = setTimeout(() => setOpen(true), 1000); return () => clearTimeout(t) }, [greet])
   const { state, dispatch, at } = r
   const { online, pending } = state.phone
   const s = Math.floor((now - TIMER_START) * 60)
@@ -44,15 +46,13 @@ export function Phone({ r, now }: { r: ReviewState; now: number }) {
   const show = (v: boolean) => { r.reset(); setOpen(v) }
   const notice = state.notice.phone && <NoticeCard key={state.notice.phone.kind} notice={state.notice.phone} device="phone" state={state}
     onUndo={() => r.act({ type: 'undo', by: 'phone', at })} onRedo={() => r.act({ type: 'redo', by: 'phone', at })} onDismiss={() => dispatch({ type: 'dismiss', device: 'phone' })} />
+  const offline = !online && <p className="ph-offline"><IconCloudOff size={16} aria-hidden="true" />{pending.length ? 'You’re offline. Your changes are saved here and will sync later.' : 'You’re offline. This may be out of date.'}</p>
   return (
     <section className="phone" aria-label="Phone">
       <div className="ph-status"><span>{clock(now)}</span>{online ? <IconAntennaBars5 size={18} aria-label="Signal" /> : <IconAntennaBarsOff size={18} aria-label="No signal" />}</div>
-      {open && <div className="ph-bar"><ActionIcon variant="subtle" color="gray.9" size={44} aria-label="Back" onClick={() => show(false)}><IconChevronLeft size={22} /></ActionIcon><b>Yesterday</b><strong>{dur(r.saved)}</strong></div>}
-      <div className="ph-scroll" tabIndex={0} key={open ? 'review' : 'home'}>
-        {!online && <p className="ph-offline"><IconCloudOff size={16} aria-hidden="true" />{pending.length ? 'You’re offline. Your changes are saved here and will sync later.' : 'You’re offline. This may be out of date.'}</p>}
-        {notice}
-        {open ? <Review r={r} onPreview={() => {}} before={<DayList r={r} part="now" />}><DayList r={r} part="away" /></Review> : (
-          <>
+      <div className="ph-scroll" tabIndex={0} inert={open} aria-hidden={open}>
+        {offline}
+        {!open && notice}
             {running && (
               <div className="ph-card">
                 <p>Client call, since 16:30 yesterday</p>
@@ -64,9 +64,24 @@ export function Phone({ r, now }: { r: ReviewState; now: number }) {
             {r.left > 0 ? <Button size="md" onClick={() => show(true)}>Fix yesterday, {r.left} to check</Button> : <Button size="md" variant="default" onClick={() => show(true)}>See what changed</Button>}
             <DayList r={{ ...r, active: null }} />
             {online && !r.left && <p className="ph-foot ok"><IconCloudCheck size={16} aria-hidden="true" />Same as your laptop</p>}
-          </>
-        )}
       </div>
+      {open && (
+        <div className="ph-veil">
+          <div className="ph-sheet" role="dialog" aria-label="Fix yesterday" onKeyDown={(e) => e.key === 'Escape' && show(false)}>
+            <div className="ph-bar">
+              <div><h2>{r.left ? 'Welcome back' : 'Yesterday'}</h2><p>{r.left ? `${r.left} to check from yesterday` : 'Tue, Dec 22'}</p></div>
+              <strong className={r.left ? 'off' : ''}>{dur(r.saved)}</strong>
+              <CloseButton size={44} aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={() => show(false)} />
+            </div>
+            <div className="ph-scroll" tabIndex={0}>
+              {offline}
+              {notice}
+              <Review r={r} onPreview={() => {}} before={<DayList r={r} part="now" />}><DayList r={r} part="away" /></Review>
+              {!r.left && !r.editing && <Button size="md" className="finish" onClick={() => show(false)}>Done</Button>}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

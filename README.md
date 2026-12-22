@@ -11,7 +11,7 @@ The page behind the check is modelled on the time tracker I used while researchi
 ## What to try
 Use the dark bar at the top. It is not part of the product.
 
-1. **Phone online.** Answer the three questions on either device and watch the other one follow.
+1. **Phone online.** The check opens over the app on both devices. Answer the three questions on either device and watch the other one follow.
 2. **Phone ended the timer offline: same time.** Fix yesterday with 17:00, then turn the phone's signal on. The two edits join.
 3. **Phone ended the timer offline: other time.** Do the same. Now both devices ask which time is right.
 4. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.

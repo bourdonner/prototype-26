@@ -60,7 +60,7 @@ export default function App() {
         <section className="laptop" aria-label="Laptop" ref={screen.ref} style={screen.box}>
           <div className="screen" style={screen.inner}><Desktop r={laptop} now={now} open={open} setOpen={setOpen} onPreview={() => narrow && setView('phone')} /></div>
         </section>
-        <Phone key={run} r={phone} now={now} />
+        <Phone key={run} greet={kind === 'online'} r={phone} now={now} />
       </main>
     </>
   )
