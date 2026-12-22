@@ -50,7 +50,7 @@ export const PLANNED = PLAN.reduce((sum, p) => sum + p.end - p.start, 0)
 export type Block = { id: string; start: number; end: number; label: string }
 export const TODAY: Block[] = [
   { id: 't1', start: h(24 + 10), end: h(24 + 12), label: 'Homepage revisions' },
-  { id: 't2', start: h(24 + 13), end: h(24 + 16), label: 'Contact page design and call' },
+  { id: 't2', start: h(24 + 13), end: h(24 + 16), label: 'Blog images and newsletter' },
 ]
 export const planned = (list: Block[]) => list.reduce((sum, p) => sum + p.end - p.start, 0)
 /** What was planned during a stretch. It is a reminder of what may be missing, never an answer. */

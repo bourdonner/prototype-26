@@ -33,19 +33,19 @@ test('a clean day has nothing to check and matches its plan', () => {
 })
 test('a request becomes a proposed plan', () => {
   const say = (t: string) => { const r = interpret(t, m.TODAY); return r.ok ? r.next.map((b) => `${b.label} ${m.clock(b.start)}-${m.clock(b.end)}`).join(' | ') : r.message }
-  const [A, B] = ['Homepage revisions 10:00-12:00', 'Contact page design and call 13:00-16:00']
+  const [A, B] = ['Homepage revisions 10:00-12:00', 'Blog images and newsletter 13:00-16:00']
   for (const [t, want] of [
-    ['Move contact page design to 2 pm.', `${A} | Contact page design and call 14:00-17:00`], ['move the contact page to 2:30 p.m.', `${A} | Contact page design and call 14:30-17:30`], ['Remove homepage revisions', B],
-    ['make contact page design two hours', `${A} | Contact page design and call 13:00-15:00`], ['shorten the contact page by half an hour', `${A} | Contact page design and call 13:00-15:30`], ['Start at 11', 'Homepage revisions 11:00-13:00 | Contact page design and call 14:00-17:00'],
-    ['push everything one hour later', 'Homepage revisions 11:00-13:00 | Contact page design and call 14:00-17:00'], ['Add invoice review at 4 pm for 1 hour', `${A} | ${B} | Invoice review 16:00-17:00`], ['add a call with Ana for 30 minutes', `${A} | ${B} | Call with ana 16:00-16:30`],
-    ['I can only work 3 hours today', `${A} | Contact page design and call 13:00-14:00`], ['remove homepage revisions and move contact page design to 10 am', 'Contact page design and call 10:00-13:00'],
+    ['Move blog images to 2 pm.', `${A} | Blog images and newsletter 14:00-17:00`], ['move the blog images to 2:30 p.m.', `${A} | Blog images and newsletter 14:30-17:30`], ['Remove homepage revisions', B],
+    ['make blog images two hours', `${A} | Blog images and newsletter 13:00-15:00`], ['shorten the blog images by half an hour', `${A} | Blog images and newsletter 13:00-15:30`], ['Start at 11', 'Homepage revisions 11:00-13:00 | Blog images and newsletter 14:00-17:00'],
+    ['push everything one hour later', 'Homepage revisions 11:00-13:00 | Blog images and newsletter 14:00-17:00'], ['Add invoice review at 4 pm for 1 hour', `${A} | ${B} | Invoice review 16:00-17:00`], ['add a call with Ana for 30 minutes', `${A} | ${B} | Call with ana 16:00-16:30`],
+    ['I can only work 3 hours today', `${A} | Blog images and newsletter 13:00-14:00`], ['remove homepage revisions and move blog images to 10 am', 'Blog images and newsletter 10:00-13:00'],
   ]) assert.equal(say(t), want, t)
-  assert.match(say('order a pizza'), /not recognized/); assert.match(say('remove the dentist'), /not found/); assert.match(say('move contact page design to 11 pm'), /outside today/); assert.match(say(''), /No request/)
-  const clash = interpret('move contact page design to 11 am', m.TODAY); assert.ok(clash.ok && /overlap for 1h/.test(clash.overlap!))
+  assert.match(say('order a pizza'), /not recognized/); assert.match(say('remove the dentist'), /not found/); assert.match(say('move blog images to 11 pm'), /outside today/); assert.match(say(''), /No request/)
+  const clash = interpret('move blog images to 11 am', m.TODAY); assert.ok(clash.ok && /overlap for 1h/.test(clash.overlap!))
 })
 test('a block with two tasks can be split, and the total stays the same', () => {
-  const b = m.TODAY[1]; assert.deepEqual(twoTasks(b), ['Contact page design', 'Call']); assert.equal(twoTasks(m.TODAY[0]), null); assert.equal(twoTasks({ ...b, label: 'Android review' }), null)
-  const next = splitBlock(m.TODAY, b, b.start + 120); assert.equal(m.planned(next), m.planned(m.TODAY)); assert.deepEqual(next.map((x) => x.label), ['Homepage revisions', 'Contact page design', 'Call']); assert.equal(next[2].start, next[1].end); assert.equal(new Set(next.map((x) => x.id)).size, 3)
+  const b = m.TODAY[1]; assert.deepEqual(twoTasks(b), ['Blog images', 'Newsletter']); assert.equal(twoTasks(m.TODAY[0]), null); assert.equal(twoTasks({ ...b, label: 'Android review' }), null)
+  const next = splitBlock(m.TODAY, b, b.start + 120); assert.equal(m.planned(next), m.planned(m.TODAY)); assert.deepEqual(next.map((x) => x.label), ['Homepage revisions', 'Blog images', 'Newsletter']); assert.equal(next[2].start, next[1].end); assert.equal(new Set(next.map((x) => x.id)).size, 3)
   const added = interpret('add invoice review and call at 5 pm for 2 hours', m.TODAY); assert.ok(added.ok && twoTasks(added.next[2])?.[1] === 'Call')
 })
 test('a new plan reaches the other device, and an offline phone gets it later', () => {

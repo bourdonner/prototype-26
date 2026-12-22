@@ -56,7 +56,7 @@ export function Voice({ plan, online, onApply, onPending }: { onPending?: (v: bo
           </button>
           <div role="status">
             <b>{mode === 'listening' ? 'Listening' : applied ? 'Plan updated' : 'Speak to the AI to change today’s plan'}</b>
-            <p>{!online ? 'Not available offline.' : mode === 'listening' ? text || 'Say what to change.' : applied ? `${dur(planned(plan))} planned today.` : problem || '“Move contact page design to 2 pm.”'}</p>
+            <p>{!online ? 'Not available offline.' : mode === 'listening' ? text || 'Say what to change.' : applied ? `${dur(planned(plan))} planned today.` : problem || '“Add invoice review at 4 pm for 1 hour.”'}</p>
           </div>
           {applied && <Button size="xs" variant="default" onClick={() => { onApply(done.before, 'Plan change undone'); clear() }}>Undo</Button>}
         </div>

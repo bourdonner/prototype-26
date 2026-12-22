@@ -14,7 +14,7 @@ export const splitBlock = (plan: Block[], b: Block, at: number): Block[] => {
 export type Change = { id: string; before: string | null; after: string | null }
 export type Reading = { ok: true; next: Block[]; changes: Change[]; overlap: string | null } | { ok: false; message: string }
 
-const DAY = 1440, HINT = 'Example: “Move contact page design to 2 pm.”'
+const DAY = 1440, HINT = 'Example: “Add invoice review at 4 pm for 1 hour.”'
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 const clean = (s: string) => WORDS.reduce((t, w, i) => t.replace(new RegExp(`\\b${w}\\b`, 'g'), String(i)), s.toLowerCase()
   .replace(/half an hour|half hour/g, '30 minutes').replace(/\b(an|1) hour and a half\b/g, '1.5 hours').replace(/\ban hour\b/g, '1 hour').replace(/\bnoon\b/g, '12 pm')

@@ -87,10 +87,10 @@ await Promise.all([
   }),
   flow('split', W, async (h) => {
     await h.situation('No problems yesterday'); const card = h.L.getByRole('group', { name: 'Split this block' }), list = () => h.L.locator('.today > ul').innerText()
-    await card.getByText('2 tasks planned in one block').waitFor(); assert.match(await list(), /and call/); await h.shot('1-laptop')
+    await card.getByText('2 tasks planned in one block').waitFor(); assert.match(await list(), /and newsletter/); await h.shot('1-laptop')
     const s = card.getByRole('slider'); await s.focus(); await h.p.keyboard.press('ArrowRight'); await h.p.keyboard.press('ArrowRight'); await card.getByText('13:00 to 15:00').waitFor()
-    await card.getByRole('button', { name: 'Split into 2 tasks' }).click(); assert.match(await list(), /13:00 to 15:00[\s\S]*Call\s+15:00 to 16:00/); assert.match(await h.L.locator('.today .big').innerText(), /^5h/); await h.shot('2-split')
-    await h.L.locator('.split').getByRole('button', { name: 'Undo' }).click(); assert.match(await list(), /and call/); await card.getByRole('button', { name: 'Keep as one' }).click(); assert.equal(await card.count(), 0)
+    await card.getByRole('button', { name: 'Split into 2 tasks' }).click(); assert.match(await list(), /13:00 to 15:00[\s\S]*Newsletter\s+15:00 to 16:00/); assert.match(await h.L.locator('.today .big').innerText(), /^5h/); await h.shot('2-split')
+    await h.L.locator('.split').getByRole('button', { name: 'Undo' }).click(); assert.match(await list(), /and newsletter/); await card.getByRole('button', { name: 'Keep as one' }).click(); assert.equal(await card.count(), 0)
     await h.L.getByRole('button', { name: 'Done' }).click(); await h.L.getByRole('button', { name: /^Check today/ }).click(); assert.equal(await card.count(), 0, 'it does not ask again')
   }),
   flow('keep', W, async (h) => {
@@ -136,11 +136,11 @@ await Promise.all([
     await h.p.addInitScript(() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.ear = this } stop() { this.onend() } abort() {} } }); await h.p.reload(); await h.L.getByRole('dialog').waitFor(); await h.situation('No problems yesterday')
     const hear = async (t) => { await h.p.evaluate((t) => { window.ear.onresult({ results: [[{ transcript: t }]] }); }, t); await h.p.waitForTimeout(50) }, end = () => h.p.evaluate(() => window.ear.onend())
     await h.P.locator('.lock-card').click(); const card = h.P.locator('.ph-sheet'); await card.waitFor(); await h.shot('1-idle')
-    await card.getByRole('button', { name: 'Speak to the AI' }).click(); await hear('Move contact page design to 2 pm'); await h.shot('2-listening'); await end(); await card.getByText('Proposed change, not applied').waitFor(); await h.shot('3-proposal'); assert.ok(await card.locator('.go-on').isDisabled(), 'only Apply or Discard'); assert.match(await h.L.locator('.today > ul').innerText(), /13:00 to 16:00/, 'nothing changes before Apply')
+    await card.getByRole('button', { name: 'Speak to the AI' }).click(); await hear('Move blog images to 2 pm'); await h.shot('2-listening'); await end(); await card.getByText('Proposed change, not applied').waitFor(); await h.shot('3-proposal'); assert.ok(await card.locator('.go-on').isDisabled(), 'only Apply or Discard'); assert.match(await h.L.locator('.today > ul').innerText(), /13:00 to 16:00/, 'nothing changes before Apply')
     await card.getByRole('button', { name: 'Apply' }).click(); assert.match(await h.L.locator('.today > ul').innerText(), /14:00 to 17:00/); assert.ok(await h.L.getByText('Today’s plan changed on another device').isVisible()); await h.shot('4-applied')
     await card.getByRole('button', { name: 'Undo' }).click(); assert.match(await h.L.locator('.today > ul').innerText(), /13:00 to 16:00/)
     await h.L.getByRole('button', { name: 'Speak to the AI' }).click(); await h.p.evaluate(() => { window.ear.onerror({ error: 'not-allowed' }); window.ear.onend() }); await h.L.getByText('Microphone blocked').waitFor()
-    await h.L.getByLabel('Change to today’s plan').fill('Move contact page design to 11 am'); await h.p.keyboard.press('Enter'); await h.L.getByText('overlap for 1h').waitFor(); await h.shot('5-laptop'); await h.L.getByRole('button', { name: 'Discard' }).click()
+    await h.L.getByLabel('Change to today’s plan').fill('Move blog images to 11 am'); await h.p.keyboard.press('Enter'); await h.L.getByText('overlap for 1h').waitFor(); await h.shot('5-laptop'); await h.L.getByRole('button', { name: 'Discard' }).click()
     await h.L.getByRole('button', { name: 'Type instead' }).click(); await h.L.getByLabel('Change to today’s plan').fill('remove homepage revisions'); await h.L.getByRole('button', { name: 'Send' }).click(); await h.L.getByRole('button', { name: 'Apply' }).click(); assert.match(await h.L.locator('.today .big').innerText(), /^3h/)
     await h.signal(); assert.ok(await card.getByRole('button', { name: 'Speak to the AI' }).isDisabled())
   }, true),
