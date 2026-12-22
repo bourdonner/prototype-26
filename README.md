@@ -35,7 +35,7 @@ When a planned block names two tasks, such as "Blog images and newsletter", Chec
 
 ## Rules the record follows
 - On the phone, the last saved answer can be undone on its own.
-- Three things are flagged: a timer running for more than 8h, planned time with nothing recorded, and entries that overlap. Each question states the rule that flagged it.
+- Three things are flagged: a timer running for more than 8h, planned time with nothing recorded, and entries that overlap. The title of each item says which one it is.
 - A long timer can be right, so keeping it as it is, still running, is one of the answers.
 - An entry belongs to the day it started, with all its hours, even when it ends after midnight. It never appears under today.
 - Questions go from the newest entry to the oldest, because the freshest memory helps with the older ones.

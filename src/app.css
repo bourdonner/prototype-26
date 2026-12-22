@@ -195,3 +195,4 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 .split.done { display: flex; justify-content: space-between; align-items: center } .split.done .mantine-Button-root { min-height: 0 } .phone .split.done .mantine-Button-root { min-height: 40px }
 .handle.switch em { right: auto; left: 6px; bottom: auto; top: 5px }
 .block.short { line-height: 1.1 } .day-map .short.disputed { padding-right: 36px } .day-map .short > span { overflow: hidden; text-overflow: ellipsis }
+.question h2:has(+ :not(.q-body)) { margin-bottom: 12px }

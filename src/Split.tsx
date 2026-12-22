@@ -18,7 +18,7 @@ function Proposal({ block, onKeep, onSplit }: { block: Block; onKeep: () => void
   const [first, second] = twoTasks(block)!
   return (
     <div className="split" role="group" aria-label="Split this block">
-      <div className="split-top"><IconSparkles size={20} aria-hidden="true" /><div><b>2 tasks planned in one block</b><p>{block.label}. One entry does not show the hours of each task.</p></div></div>
+      <div className="split-top"><IconSparkles size={20} aria-hidden="true" /><div><b>2 tasks planned in one block</b></div></div>
       <ul>{[[first, block.start, at], [second, at, block.end]].map(([label, from, to]) => <li key={String(label)}><span><b>{label}</b><small>{clock(+from)} to {clock(+to)}</small></span><span>{dur(+to - +from)}</span></li>)}</ul>
       <Slider thumbLabel="Time where the second task starts" label={null} min={block.start} max={block.end} domain={[block.start, block.end]} step={15} value={at} onChange={(v) => setAt(Math.min(block.end - 15, Math.max(block.start + 15, v)))} thumbProps={{ 'aria-valuetext': clock(at) }} />
       <Group gap={8}><Button variant="default" onClick={onKeep}>Keep as one</Button><Button variant="default" flex={1} onClick={() => onSplit(at)}>Split into 2 tasks</Button></Group>

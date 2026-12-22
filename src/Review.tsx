@@ -104,7 +104,7 @@ export function TodayPlan({ r, onPending }: { r: ReviewState; onPending?: (v: bo
 export function Reminder({ r, onPreview }: { r: ReviewState; onPreview: () => void }) {
   return (
     <div className="next">
-      <Switch checked={r.state.reminder} onChange={(e) => r.dispatch({ type: 'reminder', on: e.currentTarget.checked })} label="Notify me when a timer reaches its planned end" description="Sent at the planned end time." />
+      <Switch checked={r.state.reminder} onChange={(e) => r.dispatch({ type: 'reminder', on: e.currentTarget.checked })} label="Notify me when a timer reaches its planned end" />
       {r.state.reminder && <Button variant="default" mt="sm" disabled={!r.state.phone.online} onClick={() => { r.dispatch({ type: 'preview' }); onPreview() }}>Show an example</Button>}
     </div>
   )
@@ -116,7 +116,7 @@ export function Ask({ r, onSave, onLater }: { r: ReviewState; onSave?: (k: Key |
   if (!active) return null
   if (asking === 'conflict') return <Conflict key={active} k={active} conflicts={r.conflicts} device={device} onLater={onLater} onOther={() => r.go(active)} onChoose={(from) => { onSave?.(null); r.act({ type: 'choose', key: active, from, by: device, at: r.at }) }} />
   return (
-    <Question key={active + (r.editing ? '-edit' : '')} pulled={r.pulled} k={active} now={r.at} device={device} note={!r.editing ? undefined : r.disputed.includes(active) ? 'Two different answers are saved. Select the correct one.' : `Saved answer: ${describe(active, r.record).after}.`} onDraft={r.setDraft} onAnswer={(a) => { onSave?.(active); r.answer(a) }} onCancel={r.editing ? () => r.go(null) : undefined} onLater={r.editing ? undefined : onLater}
+    <Question key={active + (r.editing ? '-edit' : '')} pulled={r.pulled} k={active} now={r.at} device={device} note={!r.editing ? undefined : r.disputed.includes(active) ? undefined : `Saved: ${describe(active, r.record).after}`} onDraft={r.setDraft} onAnswer={(a) => { onSave?.(active); r.answer(a) }} onCancel={r.editing ? () => r.go(null) : undefined} onLater={r.editing ? undefined : onLater}
       effect={r.current && <div className="effects" role="status"><Effect day="Yesterday" from={saved} to={r.next} /></div>} />
   )
 }

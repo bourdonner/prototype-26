@@ -6,34 +6,29 @@ import { clock, dur, when, GAP, LONG_TIMER, OVERLAP, PLANNED_END, TIMER_START, t
 type Option = { value: string; title: string; hint?: string; side?: string }
 export type Answer = { key: 'timer'; end: number | null | 'running' } | { key: 'overlap'; switchAt: number } | { key: 'gap'; kind: 'worked'; from: number; to: number; note: string } | { key: 'gap'; kind: 'off' | 'unsure' }
 
-/** The system speaking: the rule that flagged the entry, the data, then the question. */
-const COPY: Record<Key, { title: string; body: (now: number) => string; options: Option[] }> = {
+/** What was found, in one line. The answers say the rest. */
+export const TITLE: Record<Key, string> = { timer: `Timer running for over ${dur(LONG_TIMER)}`, overlap: 'Overlapping entries', gap: 'Planned time not recorded' }
+const COPY: Record<Key, { options: Option[] }> = {
   timer: {
-    title: 'Is this timer still active?',
-    body: (now) => `Timers running for more than ${dur(LONG_TIMER)} are flagged. This one started yesterday at ${clock(TIMER_START)} and has been running for ${dur(now - TIMER_START)}.`,
     options: [
-      { value: 'keep', title: 'Yes, still running' },
-      { value: 'plan', title: 'No, it ended at 17:00', hint: 'End of the planned block', side: '30m' },
-      { value: 'other', title: 'No, it ended at another time' },
+      { value: 'keep', title: 'Still running' },
+      { value: 'plan', title: 'Ended at 17:00', hint: 'End of the planned block', side: '30m' },
+      { value: 'other', title: 'Ended at another time' },
       { value: 'remove', title: 'Remove this entry', hint: 'Deletes the recorded time' },
     ],
   },
   overlap: {
-    title: 'When did you switch tasks?',
-    body: () => 'Overlapping entries are flagged because the same time is counted twice. These entries overlap from 13:50 to 14:10. The total is the same for any time you select.',
     options: [
-      { value: 'start', title: '13:50', hint: 'Homepage copy started' },
-      { value: 'end', title: '14:10', hint: 'Homepage layout ended' },
-      { value: 'other', title: 'Another time in between' },
+      { value: 'start', title: 'Switched at 13:50', hint: 'Homepage copy started' },
+      { value: 'end', title: 'Switched at 14:10', hint: 'Homepage layout ended' },
+      { value: 'other', title: 'Switched at another time' },
     ],
   },
   gap: {
-    title: 'Did you work from 14:30 to 16:30?',
-    body: () => 'Planned time with nothing recorded is flagged. This period has 2h planned and 0m recorded.',
     options: [
-      { value: 'all', title: 'Yes, all of it', side: '2h' },
-      { value: 'part', title: 'Yes, part of it' },
-      { value: 'off', title: 'No' },
+      { value: 'all', title: 'Worked 14:30 to 16:30', side: '2h' },
+      { value: 'part', title: 'Worked part of it' },
+      { value: 'off', title: 'Not worked' },
       { value: 'unsure', title: 'Not sure', hint: 'Not added to the total' },
     ],
   },
@@ -60,7 +55,7 @@ function Choices({ options, value, onChange, label, name, extra }: { options: Op
 
 /** One question. Nothing is preselected: a suggestion is never saved unless the person picks it. */
 export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, device, now, note: context, pulled }: { pulled?: Answer | null; onLater?: () => void; note?: string; now: number; k: Key; onDraft?: (a: Answer | null) => void; onAnswer: (a: Answer) => void; effect?: React.ReactNode; onCancel?: () => void; device: Device }) {
-  const { title, body, options } = COPY[k]
+  const { options } = COPY[k], title = TITLE[k]
   const [value, setValue] = useState('')
   const [time, setTime] = useState(0)
   const [to, setTo] = useState(0)
@@ -101,7 +96,7 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, devi
   return (
     <form className="question" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (answer) onAnswer(answer) }}>
       <h2 tabIndex={-1} data-question>{title}</h2>
-      <p className="q-body">{context ?? body(now)}</p>
+      {context && <p className="q-body">{context}</p>}
       <Choices options={options} value={value} name={`${k}-${device}`} label={title}
         onChange={(v) => { setValue(v); setTried(false); setTime(k === 'timer' ? PLANNED_END : k === 'overlap' ? (OVERLAP.from + OVERLAP.to) / 2 : GAP.from); setTo(GAP.to) }}
         extra={(v) => (
@@ -123,17 +118,17 @@ const NoteField = ({ value, onChange }: { value: string; onChange: (v: string) =
   <TextInput className="time" label="Description (optional)" placeholder="Homepage design" value={value} maxLength={60} onChange={(e) => onChange(e.currentTarget.value)} />
 )
 
-const CONFLICT: Record<Key, { title: string; body: string }> = {
-  timer: { title: 'Which end time is correct?', body: 'This entry has two end times saved on different devices. It is not counted until you select one.' },
-  overlap: { title: 'Which switch time is correct?', body: 'These entries have two switch times saved on different devices. The total is the same for both.' },
-  gap: { title: 'Which answer is correct for 14:30 to 16:30?', body: 'This period has two answers saved on different devices. It is not counted until you select one.' },
+export const CONFLICT: Record<Key, string> = {
+  timer: 'Two end times saved',
+  overlap: 'Two switch times saved',
+  gap: 'Two answers saved',
 }
 /** Same question on both devices. Neither version wins by being newer. */
 export function Conflict({ k, conflicts, device, onChoose, onOther, onLater }: { onLater?: () => void; k: Key; conflicts: Conflicts; device: Device; onChoose: (from: Device) => void; onOther: () => void }) {
   const [value, setValue] = useState('')
   const [tried, setTried] = useState(false)
   const pair = conflicts[k]!
-  const { title, body } = CONFLICT[k]
+  const title = CONFLICT[k]
   const row = (d: Device): Option => {
     const f = pair[d] as Fix
     const time = 'end' in f ? (f.end === 'running' ? 'Still running' : f.end === null ? 'Remove this entry' : when(f.end)) : 'switchAt' in f ? clock(f.switchAt) : f.kind === 'worked' ? `Worked ${clock(f.from)} to ${clock(f.to)}` : f.kind === 'off' ? 'Not worked' : 'Not sure'
@@ -143,7 +138,6 @@ export function Conflict({ k, conflicts, device, onChoose, onOther, onLater }: {
   return (
     <form className="question" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (value) onChoose(value as Device) }}>
       <h2 tabIndex={-1} data-question>{title}</h2>
-      <p className="q-body">{body}</p>
       <Choices options={[row('laptop'), row('phone')]} value={value} onChange={(v) => { setValue(v); setTried(false) }} name={`conflict-${k}-${device}`} label={title} />
       {tried && !value && <p className="err" role="alert">Select an option.</p>}
       <Group gap={8} mt="md" className="actions">{onLater && <Button size="md" variant="default" onClick={onLater}>Later</Button>}<Button type="submit" size="md" flex={1}>{value ? 'Save this answer' : 'Save on all devices'}</Button></Group>

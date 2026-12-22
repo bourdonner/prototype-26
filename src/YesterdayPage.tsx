@@ -2,17 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@mantine/core'
 import { IconAlertTriangleFilled, IconChevronDown, IconChevronLeft, IconChevronUp } from '@tabler/icons-react'
 import { Ask, calendar, items, Review, Sync, waitingFor, type ReviewState } from './Review'
+import { CONFLICT, TITLE } from './Question'
 import { Timeline } from './Timeline'
-import { CLIENT, describe, dur, GAP, KEYS, LONG_TIMER, MIDNIGHT, money, PLANNED, TIMER_START, type Key } from './model'
+import { CLIENT, describe, dur, GAP, KEYS, MIDNIGHT, money, PLANNED, TIMER_START, type Key } from './model'
 
 /** Wide enough to hold every flagged item at once, the way a map opens on all its pins. */
 const ALL: [number, number] = [12 * 60 + 50, 17 * 60 + 50]
 
 export function problem(k: Key, conflict: boolean, now: number) {
-  if (conflict) return { title: { timer: 'Two end times saved', overlap: 'Two switch times saved', gap: 'Two answers saved' }[k], text: { timer: 'Client call', overlap: 'Homepage layout, Homepage copy', gap: '14:30 to 16:30' }[k] }
-  if (k === 'timer') return { title: `Timer running for over ${dur(LONG_TIMER)}`, text: `Client call, ${dur(now - TIMER_START)}` }
-  if (k === 'gap') return { title: 'Planned time not recorded', text: '14:30 to 16:30, 2h' }
-  return { title: '20m counted twice', text: 'Homepage layout, Homepage copy' }
+  if (conflict) return { title: CONFLICT[k], text: { timer: 'Client call', overlap: 'Homepage layout, Homepage copy', gap: '14:30 to 16:30' }[k] }
+  if (k === 'timer') return { title: TITLE.timer, text: `Client call, ${dur(now - TIMER_START)}` }
+  if (k === 'gap') return { title: TITLE.gap, text: '14:30 to 16:30, 2h' }
+  return { title: TITLE.overlap, text: '20m counted twice' }
 }
 
 /** Check yesterday on the phone. The calendar fills the page, and the item being checked sits in a sheet below it. */
