@@ -11,8 +11,8 @@ The laptop page and the phone app behind the check are modelled on the time trac
 ## What to try
 Use the dark bar at the top. It is not part of the product.
 
-1. **Phone online.** The phone shows one step at a time, with a progress bar. An item can be left for later. The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
-2. **Nothing to check.** The same summary opens on a day with no problems: hours recorded yesterday, hours planned today.
+1. **Phone online.** The phone opens yesterday as a calendar, with the flagged items marked on it. Tap an item on the calendar, or the sheet below it, to answer. The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
+2. **No problems yesterday.** Check yesterday does not open. Check today does.
 3. **Phone ended the timer offline: same time.** Check yesterday with 17:00, then turn the phone's signal on. The two edits join.
 4. **Phone ended the timer offline: other time.** Do the same. Now both devices ask which time is right.
 5. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.
@@ -21,6 +21,11 @@ Use the dark bar at the top. It is not part of the product.
 The microphone sits next to today's plan. Say or type a change, for example "Move contact page design to 2 pm", "I can only work 3 hours today" or "Add invoice review at 4 pm for 1 hour". The proposal shows before and after, and only Apply changes the plan.
 
 The voice is real where the browser supports it (Chrome, Edge, Safari), in English. The browser may send the audio to its own speech service. The understanding is a stand-in: `src/plan.ts` handles a small set of requests with rules, with no AI model behind it. A real version would put a model there and keep the same proposal step.
+
+## Two checks
+- **Check yesterday** opens only when something was flagged or two devices disagree.
+- **Check today** opens once a day, on whichever device comes first, with the hours planned for today. When both apply, yesterday comes first.
+- Neither shows information about the other.
 
 ## Rules the record follows
 - On the phone, the last saved answer can be undone on its own.

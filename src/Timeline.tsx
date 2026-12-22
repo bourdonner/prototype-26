@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconPencil } from '@tabler/icons-react'
-import { clock, dur, MIDNIGHT, PLAN, plannedIn, split, when, type Entry } from './model'
+import { clock, dur, MIDNIGHT, PLAN, GAP, OVERLAP, plannedIn, split, TIMER_START, when, type Entry, type Key } from './model'
 
 const START = 12 * 60 + 45
 /** Pixels per minute. The stretch being asked about sets the zoom, so a long timer never shrinks a 20 minute problem. */
@@ -15,9 +15,13 @@ type Props = {
   center: Range | null
   /** Time the timer covered that the current answer leaves out. */
   dropped: Range | null
+  /** How much of the height the centre may take, from 0 to 1 */
+  fill?: number
+  /** Flagged items that can be tapped, like pins on a map */
+  flags?: Key[]; picked?: Key | null; onPick?: (k: Key) => void; pinLabel?: (k: Key) => string
 }
 
-export function Timeline({ entries, preview, disputedText, focus, active, center, dropped, now }: Props) {
+export function Timeline({ entries, preview, disputedText, focus, active, center, dropped, now, fill, flags = [], picked, onPick, pinLabel }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
   useLayoutEffect(() => {
@@ -30,8 +34,8 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
   const last = night ? now + 30 : Math.max(17 * 60 + 45, ...entries.map((e) => e.end + 20))
   const fit = room / (last - START)
   const span = center ? center[1] - center[0] : 0
-  const px = center ? Math.min(CLOSEST, (room * (span > 300 ? 0.9 : 0.74)) / span) : Math.min(OVERVIEW, fit)
-  const tick = px > 5 ? 10 : px > 3 ? 30 : 60
+  const px = center ? Math.min(CLOSEST, (room * (fill ?? (span > 300 ? 0.9 : 0.74))) / span) : Math.min(OVERVIEW, fit)
+  const tick = px > 5 ? 10 : px > 3 ? 30 : px > 0.35 ? 60 : 240
   const y = (min: number) => (min - START) * px
   const scale = Math.round(px * 50), seen = useRef(false), key = center ? center[0] : 0
   useEffect(() => {
@@ -45,6 +49,8 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
   const [a, b] = [entries.find((e) => e.id === 'a')!, entries.find((e) => e.id === 'b')!]
   const tone = (id: string) => (!active ? '' : active.includes(id) ? ' now' : ' away')
   const lanes = a.end > b.start
+  /** A pin covers its item, and is never smaller than a finger. */
+  const pin = (k: Key) => { const [from, to] = k === 'timer' ? [TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? now] : k === 'gap' ? [GAP.from, GAP.to] : [OVERLAP.from, OVERLAP.to]; const h = Math.max(44, (to - from) * px); return { top: k === 'overlap' ? y((from + to) / 2) - h / 2 : y(from), height: h } }
   const forgotten = active?.includes('gap') && focus?.text === 'Nothing recorded'
   return (
     <div className="tl">
@@ -61,7 +67,7 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
           </ul>
           <ul className="tl-col" aria-label="Recorded">
             {focus && <li className={`hole${focus.text === 'Nothing recorded' ? '' : ' answered'}${tone('gap')}`} style={{ top: y(focus.from) + 1, height: (focus.to - focus.from) * px - 2 }}>{!forgotten ? focus.text : plannedIn(focus.from, focus.to).map((p) => (
-              <div key={p.id} className="ghost-plan" style={{ top: (p.start - focus.from) * px + 5, height: (p.end - p.start) * px - 11 }}><strong>{p.label}</strong><span>Planned {clock(p.start)} to {clock(p.end)}</span><span>Not recorded</span></div>
+              <div key={p.id} className="ghost-plan" data-short={(p.end - p.start) * px < 74 || undefined} style={{ top: (p.start - focus.from) * px + 5, height: (p.end - p.start) * px - 11 }}><strong>{p.label}</strong><span>Planned {clock(p.start)} to {clock(p.end)}</span><span>Not recorded</span></div>
             ))}</li>}
             {entries.map((e) => {
               const lane = lanes && (e.id === 'a' || e.id === 'b') ? e.id : ''
@@ -70,7 +76,7 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
               return (
                 <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 58 && 'short'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + 1, height }}>
                   <strong>{e.label}</strong>
-                  <span>{e.running ? `16:30, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${when(e.end)}`}{!e.disputed && !lane && <> · {dur(e.end - e.start)}</>}</span>
+                  <span>{e.running ? `16:30, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${when(e.end)}`}{!e.disputed && !lane && <i className="len"> · {dur(e.end - e.start)}</i>}</span>
                   {height > 80 && e.source === 'added' && <span className="src"><IconPencil size={14} aria-hidden="true" />Added this morning</span>}
                   {parts.today * px > 30 && !e.disputed && <span className="parts" style={{ top: (MIDNIGHT - e.start) * px }}><b>{dur(parts.yesterday)} yesterday</b><b>{dur(parts.today)} today</b></span>}
                 </li>
@@ -78,6 +84,7 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
             })}
             {dropped && dropped[1] > dropped[0] && <li className="dropped" style={{ top: y(dropped[0]) + 3, height: (dropped[1] - dropped[0]) * px - 4 }}>{dur(dropped[1] - dropped[0])} not counted</li>}
             {lanes && <li className={`twice${tone('a')}`} style={{ top: y(b.start), height: (a.end - b.start) * px }}><span>{dur(a.end - b.start)} counted twice</span></li>}
+            {onPick && flags.map((k) => <li key={k} className={`pin ${k}${k === picked ? ' on' : ''}`} style={pin(k)}><button aria-label={`Check: ${pinLabel?.(k)}`} onClick={() => onPick(k)}><i aria-hidden="true">!</i></button></li>)}
           </ul>
           {last > MIDNIGHT && <div className="midnight" style={{ top: y(MIDNIGHT) }}><span>Yesterday<i>, Dec 22</i></span><span>Today<i>, Dec 23</i></span></div>}
         </div>}

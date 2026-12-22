@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState } from 'react'
+import { Button } from '@mantine/core'
+import { IconAlertTriangleFilled, IconChevronDown, IconChevronLeft, IconChevronUp } from '@tabler/icons-react'
+import { Ask, calendar, items, Review, Sync, type ReviewState } from './Review'
+import { Timeline } from './Timeline'
+import { CLIENT, describe, dur, GAP, KEYS, LONG_TIMER, money, PLANNED, TIMER_START, type Key } from './model'
+
+/** Wide enough to hold every flagged item at once, the way a map opens on all its pins. */
+const ALL: [number, number] = [12 * 60 + 50, 17 * 60 + 50]
+
+function problem(k: Key, conflict: boolean, now: number) {
+  if (conflict) return { title: { timer: 'Two end times saved', overlap: 'Two switch times saved', gap: 'Two answers saved' }[k], text: { timer: 'Client call', overlap: 'Homepage layout, Homepage copy', gap: '14:30 to 16:30' }[k] }
+  if (k === 'timer') return { title: `Timer running for over ${dur(LONG_TIMER)}`, text: `Client call, ${dur(now - TIMER_START)}` }
+  if (k === 'gap') return { title: 'Planned time not recorded', text: '14:30 to 16:30, 2h' }
+  return { title: '20m counted twice', text: 'Homepage layout, Homepage copy' }
+}
+
+/** Check yesterday on the phone. The calendar fills the page, and the item being checked sits in a sheet below it. */
+export function YesterdayPage({ r, now, online, offline, notice, details, setDetails, onClose }: { r: ReviewState; now: number; online: boolean; offline: React.ReactNode; notice: React.ReactNode; details: boolean; setDetails: (v: boolean) => void; onClose: () => void }) {
+  const [up, setUp] = useState(details)
+  const [last, setLast] = useState<Key | null>(null)
+  const { active } = r
+  const waiting = KEYS.filter((k) => r.open.includes(k) || r.disputed.includes(k))
+  const saved = last && r.record[last]?.by === 'phone' && !r.disputed.includes(last) ? last : null
+  const asking = !!active && !details
+  const zoomed = up && asking
+  const end = r.current?.key === 'timer' ? r.current.end : null
+  const center: [number, number] = !zoomed ? ALL
+    : active === 'gap' ? [GAP.from - 5, GAP.to + 5] : active === 'overlap' ? [13 * 60 + 35, 14 * 60 + 25]
+    : typeof end === 'number' ? [end - 75, end + 45] : r.disputed.includes('timer') ? [16 * 60 + 15, 17 * 60 + 15] : [TIMER_START, now]
+  const open = (k: Key) => { setLast(null); r.pick(k); setDetails(false); setUp(true) }
+  const fold = () => { r.pick(active); r.go(null); setDetails(false); setUp(false) }
+  const next = () => { setLast(null); setUp(false); r.pick(waiting[(waiting.indexOf(active!) + 1) % waiting.length]) }
+  const card = active && problem(active, r.disputed.includes(active) && !r.editing, now)
+  const sheet = r.root
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) { first.current = false; return }
+    sheet.current?.querySelector<HTMLElement>('[data-question]')?.focus({ preventScroll: true })
+  }, [up, details, active])
+
+  return (
+    <section className={zoomed ? 'day-page zoomed' : 'day-page'} aria-label="Check yesterday" onKeyDown={(e) => { if (e.key === 'Escape') { if (up) fold(); else onClose() } }}>
+      <header className="day-top">
+        <button className="round" aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={onClose}><IconChevronLeft size={22} /></button>
+        <div><h2>{r.left ? `${items(r.left)} to check` : 'Yesterday is checked'}</h2><p>Yesterday, Dec 22 · <strong className="hours">{dur(r.saved)}</strong> recorded</p></div>
+      </header>
+      {offline}
+      <div className="day-map">
+        {!up && notice}
+        <Timeline {...calendar(r, now)} now={now} center={center} fill={active === 'timer' && zoomed && typeof end !== 'number' ? undefined : 0.96} active={zoomed ? { timer: ['timer', 'p2'], overlap: ['a', 'b'], gap: ['gap', 'p1', 'p2'] }[active!] : null}
+          flags={zoomed && active === 'timer' ? ['timer'] : waiting} picked={active} onPick={open} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} />
+      </div>
+      <div className={up ? 'day-sheet up' : 'day-sheet'} ref={sheet} role={up ? 'dialog' : undefined} aria-label={up ? (details ? 'Changes' : card?.title) : undefined}>
+        <div className="day-grip">
+        {details ? <h2 tabIndex={-1} data-question>Changes</h2> : <div className="steps-bar" role="img" aria-label={`${KEYS.length - r.left} of ${KEYS.length} checked`}>{KEYS.map((k) => <i key={k} className={!waiting.includes(k) ? 'past' : k === active ? 'here' : ''} />)}</div>}
+        {up && <button className="fold" aria-label="Back to the calendar" onClick={fold}><IconChevronDown size={22} /></button>}
+        </div>
+        {!up && saved && <div className="saved"><p role="status">Saved. {describe(saved, r.record).after}.</p><Button variant="default" size="xs" onClick={() => { setLast(null); r.clear(saved) }}>Undo</Button></div>}
+        {details ? <div className="ph-scroll"><Review r={r} /></div>
+          : zoomed ? <div className="ph-scroll" key={active}><Ask r={r} onSave={(k) => { setLast(k); setUp(false) }} onLater={waiting.length > 1 ? next : undefined} /></div>
+          : card ? (
+            <button className="peek" data-question aria-expanded={false} onClick={() => open(active!)}>
+              <IconAlertTriangleFilled size={22} aria-hidden="true" /><span><b>{card.title}</b><small>{card.text}</small></span><IconChevronUp size={20} aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="result">
+              <div className="big" tabIndex={-1} data-question>{dur(r.saved)}<span>Recorded yesterday, {dur(PLANNED)} planned</span><span>{money(r.saved)} for {CLIENT}</span></div>
+              <Sync on={online} here={online} />
+              <div className="two"><Button size="md" variant="default" onClick={() => { setLast(null); setDetails(true); setUp(true) }}>View changes</Button><Button size="md" onClick={onClose}>Done</Button></div>
+            </div>
+          )}
+      </div>
+    </section>
+  )
+}

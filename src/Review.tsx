@@ -3,7 +3,7 @@ import { Accordion, Button, Switch } from '@mantine/core'
 import { IconArrowBackUp, IconArrowRight, IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
 import { Conflict, Question, type Answer } from './Question'
 import { Voice } from './Voice'
-import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, planned, PLANNED, total, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
+import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, GAP, planned, PLANNED, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
 
 const toFix = (a: Answer, by: Device, at: number): Fix => {
   const { key: _key, ...rest } = a
@@ -34,9 +34,8 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
   const conflicts = linked ? state.conflicts : {}
   const disputed = conflictKeys(conflicts)
   const open = openKeys(record)
-  const [skipped, setSkipped] = useState<Key[]>([])
-  const waits = (k: Key) => !skipped.includes(k)
-  const active: Key | null = editing ?? disputed.find(waits) ?? open.find(waits) ?? null
+  const [chosen, setChosen] = useState<Key | null>(null)
+  const active: Key | null = editing ?? [...disputed, ...open].find((k) => k === chosen) ?? disputed.at(0) ?? open.at(0) ?? null
   const asking = active && !editing && disputed.includes(active) ? 'conflict' : active ? 'question' : 'done'
   const at = Math.floor(now)
   const current = draft && draft.key === active && asking === 'question' ? draft : null
@@ -50,7 +49,7 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
     root.current?.querySelector<HTMLElement>('[data-question]')?.focus()
   }, [stepId])
   const go = (key: Key | null) => { moved.current = true; setDraft(null); setEditing(key) }
-  const act = (a: Action) => { go(null); dispatch(a) }
+  const act = (a: Action) => { go(null); setChosen(null); dispatch(a) }
   return {
     state, dispatch, device, at, linked, record, conflicts, disputed, open, active, asking, current, day, list, editing, root, go, act, setDraft,
     running: !disputed.includes('timer') && (!record.timer || record.timer.end === 'running'),
@@ -58,14 +57,26 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
     savedToday: total(entries(record, now, disputed), 'today'),
     todaySeen: device === 'laptop' ? state.todaySeen : state.phone.todaySeen,
     today: device === 'laptop' ? state.today : state.phone.today,
-    clean: !!state.clean, skipped,
-    skip: (key: Key) => { go(null); setSkipped((s) => [...s, key]) },
+    clean: !!state.clean,
+    /** Chooses which item to look at, without changing anything. */
+    pick: (key: Key | null) => { setEditing(null); setDraft(null); setChosen(key) },
     clear: (key: Key) => act({ type: 'clear', key, by: device, at }),
-    reset: () => { setEditing(null); setDraft(null); setSkipped([]) },
+    reset: () => { setEditing(null); setDraft(null); setChosen(null) },
     answer: (a: Answer) => act({ type: 'fix', key: a.key, fix: toFix(a, device, at) }),
   }
 }
 export type ReviewState = ReturnType<typeof useReview>
+
+/** What the calendar draws, the same on every screen. */
+export function calendar(r: ReviewState, now: number) {
+  const { timer } = r.state.conflicts, call = r.list.find((e) => e.id === 'timer'), gap = r.day.gap?.kind
+  const ends = timer && [timer.laptop.end, timer.phone.end].map((e) => (e === null ? 'removed' : e === 'running' ? 'still running' : when(e))).join(' or ')
+  return {
+    entries: r.list, preview: r.current ? ENTRIES[r.current.key] : [], disputedText: { timer: `Ends ${ends}, not counted`, gap: 'Two answers, not counted' },
+    dropped: r.active === 'timer' && r.asking === 'question' && !call?.running ? [call?.end ?? TIMER_START, now] as [number, number] : null,
+    focus: gap === 'worked' || r.disputed.includes('gap') ? null : { ...GAP, text: gap === 'off' ? 'Not worked' : gap === 'unsure' ? 'Not sure, not counted' : 'Nothing recorded' },
+  }
+}
 
 export const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
 

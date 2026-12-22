@@ -1,9 +1,9 @@
 import { Button, CloseButton } from '@mantine/core'
 import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClock, IconDots, IconFileInvoice, IconFolder, IconLayoutSidebar, IconList, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconReceipt, IconSettings, IconSparkles, IconTag, IconTimeline, IconUmbrella, IconUser, IconUsers } from '@tabler/icons-react'
 import { aboutToday, NoticeCard } from './Notice'
-import { ENTRIES, Reminder, Review, TodayPlan, type ReviewState } from './Review'
+import { calendar, Reminder, Review, TodayPlan, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
-import { CLIENT, clock, dur, GAP, money, planned, RATE, settled, split, TIMER_START, when, type Key } from './model'
+import { CLIENT, clock, dur, GAP, money, planned, RATE, settled, split, TIMER_START, type Key } from './model'
 
 const NAV = [
   ['Analyze', [[IconChartBar, 'Reports']]],
@@ -75,9 +75,7 @@ export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; 
     if (open === 'today') dispatch({ type: 'seen', by: 'laptop' })
     r.reset(); setOpen(null)
   }
-  const ends = state.conflicts.timer && [state.conflicts.timer.laptop.end, state.conflicts.timer.phone.end].map((e) => (e === null ? 'removed' : e === 'running' ? 'still running' : when(e))).join(' or ')
   const fixed = settled(state)
-  const call = r.list.find((e) => e.id === 'timer')
   const asksTimer = r.active === 'timer' && r.asking === 'question'
   return (
     <>
@@ -103,8 +101,7 @@ export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; 
               </div>
             </div>
             <div className="work">
-              <Timeline now={now} center={asksTimer ? [TIMER_START, now] : r.active && CENTER[r.active]} dropped={asksTimer && !call?.running ? [call?.end ?? TIMER_START, now] : null} entries={r.list} active={r.active ? FOCUS[r.active] : null} preview={r.current ? ENTRIES[r.current.key] : []} disputedText={{ timer: `Ends ${ends}, not counted`, gap: 'Two answers, not counted' }}
-                focus={r.day.gap?.kind === 'worked' || r.disputed.includes('gap') ? null : { ...GAP, text: r.day.gap?.kind === 'off' ? 'Not worked' : r.day.gap?.kind === 'unsure' ? 'Not sure, not counted' : 'Nothing recorded' }} />
+              <Timeline {...calendar(r, now)} now={now} center={asksTimer ? [TIMER_START, now] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null} />
               <div className="panel">{n && !aboutToday(n) && notice}<Review r={r} />{fixed && !r.editing && <Button size="md" className="finish" onClick={close}>Done</Button>}</div>
             </div>
           </div>
