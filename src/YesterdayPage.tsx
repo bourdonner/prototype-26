@@ -24,6 +24,7 @@ export function problem(k: Key, conflict: boolean, now: number) {
 export function YesterdayPage({ r, now, online, offline, notice, details, setDetails, onClose, hello, endHello }: { hello: boolean; endHello: () => void; r: ReviewState; now: number; online: boolean; offline: React.ReactNode; notice: React.ReactNode; details: boolean; setDetails: (v: boolean) => void; onClose: () => void }) {
   const [up, setUp] = useState(details)
   const [last, setLast] = useState<Key | null>(null)
+  const [live, setLive] = useState<number | null>(null)
   const { active } = r
   const waiting = waitingFor(r)
   const saved = last && r.record[last]?.by === 'phone' && !r.disputed.includes(last) ? last : null
@@ -50,13 +51,13 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
       {done && <Checked r={r} online={online} linked={online} notice={notice} onDone={onClose} />}
       <header className="day-top" inert={done}>
         <button className="round" aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={onClose}><IconChevronLeft size={22} /></button>
-        <div><h2>{r.left ? 'Check yesterday' : 'Yesterday is checked'}</h2><p>{r.left > 0 && `${alerts(r.left)} · `}<Total value={dur(r.saved)} className="hours" /> recorded</p></div>
+        <div><h2>{r.left ? 'Check yesterday' : 'Yesterday is checked'}</h2><p>{r.left > 0 && `${alerts(r.left)} · `}<Total value={dur(live ?? r.next)} className="hours" /> recorded</p></div>
         {r.left > 0 && <Button className="day-skip" size="xs" variant="default" onClick={onClose}>Skip</Button>}
       </header>
       {offline}
       <div className="day-map" inert={done}>
         {!up && !done && notice}
-        <Timeline tabs {...calendar(r)} center={center} fill={zoomed ? 0.72 : 0.96} active={zoomed ? { timer: ['timer', 'p2'], overlap: ['a', 'b'], gap: ['gap', 'p1', 'p2'] }[active!] : null}
+        <Timeline tabs onLive={setLive} {...calendar(r)} center={center} fill={zoomed ? 0.72 : 0.96} active={zoomed ? { timer: ['timer', 'p2'], overlap: ['a', 'b'], gap: ['gap', 'p1', 'p2'] }[active!] : null}
           flags={waiting.filter((k) => !zoomed || (k !== active || !r.adjusting) && active !== 'timer')} picked={active} onPick={open} settled={zoomed && active === 'timer' ? [] : r.settled} onChange={(k) => { setLast(null); setDetails(true); setUp(true); r.go(k) }} adjust={zoomed ? r.adjusting : null} onAdjust={r.adjust} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} />
       </div>
       <div className={up ? 'day-sheet up' : 'day-sheet'} ref={sheet} inert={done} role={up ? 'dialog' : undefined} aria-label={up ? (details ? 'Changes' : card?.title) : undefined}>

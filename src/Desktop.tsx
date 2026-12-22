@@ -74,20 +74,29 @@ function Tracker({ r, now, onReview, onToday, onStop, covered, noPlan, setNoPlan
   )
 }
 
+/** A click outside a dialog closes it. The press must start outside too, so a drag that ends there does not. */
+const outside = (close: () => void) => {
+  return {
+    onPointerDown: (e: React.PointerEvent) => { (e.currentTarget as HTMLElement).dataset.pressed = String(e.target === e.currentTarget) },
+    onClick: (e: React.MouseEvent) => { if (e.target === e.currentTarget && (e.currentTarget as HTMLElement).dataset.pressed === 'true') close() },
+  }
+}
+
 export type Check = 'yesterday' | 'today'
 
 function TodayModal({ r, notice, onPreview, onClose }: { r: ReviewState; notice: React.ReactNode; onPreview: () => void; onClose: () => void }) {
   const [phase, setPhase] = useState<TodayPhase>(r.todaySeen ? 'work' : 'hello')
   const root = useRef<HTMLDivElement>(null), still = phase !== 'work'
+  const [shown, setShown] = useState(planned(r.today))
   return (
-    <div className="veil">
+    <div className="veil" {...outside(onClose)}>
       <div className={still ? 'modal opening' : 'modal'} ref={root} role="dialog" aria-label="Check today" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
         <TodayHello r={r} phase={phase} onWork={() => { setPhase('work'); setTimeout(() => focusQuestion(root.current)) }} onClose={onClose} />
         <div className="top" inert={still}>
           <div><h2>Check today</h2><p>Wednesday, December 23 · {CLIENT}, ${RATE}/h</p></div>
-          <div className="sum"><div className="total"><Total value={`${dur(planned(r.today))} planned`} /><i className="dot" aria-hidden="true" /><span className="money">{money(planned(r.today))}</span></div><CloseButton size="lg" aria-label="Close" onClick={onClose} /></div>
+          <div className="sum"><div className="total"><Total value={`${dur(shown)} planned`} /><i className="dot" aria-hidden="true" /><Total tag="span" className="money" value={money(shown)} /></div><CloseButton size="lg" aria-label="Close" onClick={onClose} /></div>
         </div>
-        <TodayWork r={r} still={still} notice={notice} onPreview={onPreview} onDone={() => setPhase('planned')} />
+        <TodayWork r={r} onTotal={setShown} still={still} notice={notice} onPreview={onPreview} onDone={() => setPhase('planned')} />
       </div>
     </div>
   )
@@ -96,6 +105,8 @@ function TodayModal({ r, notice, onPreview, onClose }: { r: ReviewState; notice:
 export function Desktop({ r, now, open, setOpen, onPreview, hello, endHello }: { hello: boolean; endHello: () => void; r: ReviewState; now: number; open: Check | null; setOpen: (v: Check | null, wait?: number) => void; onPreview: () => void }) {
   const { state, dispatch, at } = r
   const [noPlan, setNoPlan] = useState(false)
+  // The header of the check follows the open answer, before it is saved. The week behind it only shows what is saved.
+  const [live, setLive] = useState<number | null>(null), shown = live ?? r.next
   const box = useRef<HTMLDivElement>(null)
   const n = state.notice.laptop
   const notice = n && <NoticeCard key={n.kind} notice={n} device="laptop" state={state} onUndo={() => r.act({ type: 'undo', by: 'laptop', at })} onRedo={() => r.act({ type: 'redo', by: 'laptop', at })} onDismiss={() => dispatch({ type: 'dismiss', device: 'laptop' })} />
@@ -116,7 +127,7 @@ export function Desktop({ r, now, open, setOpen, onPreview, hello, endHello }: {
       {!open && notice && <div className="toast">{notice}</div>}
       {open === 'today' && <TodayModal r={r} notice={n && aboutToday(n) && notice} onPreview={onPreview} onClose={close} />}
       {open === 'yesterday' && (
-        <div className="veil">
+        <div className="veil" {...outside(close)}>
           <div className={hello ? 'modal opening' : finished ? 'modal opening finished' : 'modal'} ref={box} role="dialog" aria-label="Check yesterday" onKeyDown={(e) => e.key === 'Escape' && close()}>
             {hello && <Hello text="Yesterday’s work needs a review" note={<em className="pill">{alerts(r.left)}</em>} turn="yesterday" onDone={() => { endHello(); setTimeout(() => focusQuestion(r.root.current)) }} />}
             {finished && <Checked r={r} online={state.phone.online} linked={r.linked} onDone={close} />}
@@ -124,12 +135,12 @@ export function Desktop({ r, now, open, setOpen, onPreview, hello, endHello }: {
               <div><h2>{fixed ? 'Yesterday' : 'Check yesterday'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>
               <div className="sum">
                 {fixed && <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span>}
-                <div className="total"><Total value={dur(r.saved)} className={fixed ? '' : 'off'} /><i className="dot" aria-hidden="true" /><span className={fixed ? 'money' : 'money off'}>{money(r.saved)}</span></div>
+                <div className="total"><Total value={dur(shown)} className={fixed ? '' : 'off'} /><i className="dot" aria-hidden="true" /><Total tag="span" value={money(shown)} className={fixed ? 'money' : 'money off'} /></div>
                 <CloseButton size="lg" aria-label={fixed ? 'Close' : 'Close and finish later'} onClick={close} />
               </div>
             </div>
             <div className="work" inert={hello || finished}>
-              <Timeline noPlan={noPlan} onPlan={setNoPlan} {...calendar(r)} center={asksTimer ? [TIMER_START, MIDNIGHT] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null}
+              <Timeline noPlan={noPlan} onPlan={setNoPlan} onLive={setLive} {...calendar(r)} center={asksTimer ? [TIMER_START, MIDNIGHT] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null}
                 flags={waitingFor(r).filter((k) => k !== r.active)} picked={null} onPick={r.pick} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} settled={r.settled} onChange={r.go} adjust={r.adjusting} onAdjust={r.adjust} />
               <div className="panel">{n && !aboutToday(n) && notice}{!finished && <Review r={r} />}{!fixed && <Button className="skip" variant="default" onClick={close}>Skip</Button>}</div>
             </div>

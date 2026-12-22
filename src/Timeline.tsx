@@ -4,7 +4,7 @@ import { Adjust, withLive, type Live } from './Adjust'
 import { Pages, TabBar, type Tab } from './Pages'
 import type { Answer } from './Question'
 import { PlanToggle } from './PlanSwitch'
-import { clock, dur, MIDNIGHT, PLAN, GAP, OVERLAP, plannedIn, TIMER_START, when, type Entry, type Key } from './model'
+import { total, clock, dur, MIDNIGHT, PLAN, GAP, OVERLAP, plannedIn, TIMER_START, when, type Entry, type Key } from './model'
 
 const START = 12 * 60 + 45
 /** Pixels per minute. The stretch being asked about sets the zoom, so a long timer never shrinks a 20 minute problem. */
@@ -31,11 +31,13 @@ type Props = {
   tabs?: boolean
   /** Only what was recorded */
   noPlan?: boolean; onPlan?: (v: boolean) => void
+  /** The total while an edge is being dragged, and null after it. */
+  onLive?: (total: number | null) => void
 }
 const NAME: Record<Key, string> = { timer: 'Client call', overlap: 'Homepage layout and Homepage copy', gap: '14:30 to 16:30' }
 
 /** One day only. An entry that goes past midnight is cut there, and what comes after belongs to the next day. */
-export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel, settled = [], onChange, adjust, onAdjust, tabs, noPlan, onPlan }: Props) {
+export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel, settled = [], onChange, adjust, onAdjust, tabs, noPlan, onPlan, onLive }: Props) {
   const [tab, setTab] = useState<Tab>('recorded')
   // Questions are about what was recorded.
   useEffect(() => setTab('recorded'), [adjust, picked])
@@ -50,6 +52,12 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
   }, [])
   const entries = withLive(all, live).map((e) => ({ ...e, end: Math.min(e.end, MIDNIGHT), over: e.end > MIDNIGHT, until: e.end }))
   const ending = live?.edge === 'end'
+  const dragged = live ? total(withLive(all, live)) : null
+  useEffect(() => {
+    // The answer reaches the form just after the edge is released, so the total waits for it.
+    const t = setTimeout(() => onLive?.(dragged), dragged === null ? 80 : 0)
+    return () => clearTimeout(t)
+  }, [dragged])
   const dropped = ending ? [live.at, MIDNIGHT] : left && [left[0], Math.min(left[1], MIDNIGHT)]
   const uncounted = left ? left[1] - left[0] : 0
   // While an edge is being dragged the scale stays still, or the time would slide away from the finger.

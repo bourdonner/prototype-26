@@ -112,6 +112,18 @@ export function Week({ r, now, covered, onReview, onToday, noPlan, setNoPlan }: 
   }, [spot, room])
   useEffect(() => { if (chosen) focusQuestion(pop.current) }, [spot])
   const leave = () => { close(); box.current?.focus({ preventScroll: true }) }
+  // A press outside the card closes it. A press on a block, a handle or a button has its own meaning, and the scrollbar only scrolls.
+  const shut = useRef(leave); shut.current = close
+  useEffect(() => {
+    if (!chosen || covered) return
+    const press = (e: PointerEvent) => {
+      const at = e.target as HTMLElement
+      if (!at.closest?.('.laptop') || pop.current?.contains(at) || at.closest('button, input, .handle, .block') || (at === box.current && e.offsetX > at.clientWidth)) return
+      shut.current()
+    }
+    document.addEventListener('pointerdown', press)
+    return () => document.removeEventListener('pointerdown', press)
+  }, [!!chosen, covered])
 
   const height = (from: number, to: number) => Math.max(14, (to - from) * px - 2)
   const place = (from: number, to: number) => ({ top: y(from) + 1, height: height(from, to) })

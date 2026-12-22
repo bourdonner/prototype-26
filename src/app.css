@@ -197,8 +197,8 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 .question h2:has(+ :not(.q-body)) { margin-bottom: 12px }
 
 /* Check today: the same calendar, with the plan on it */
-.tl.today-cal .tl-head, .tl.today-cal .tl-body { grid-template-columns: 48px minmax(0, 1fr) } .day-map .tl.today-cal .tl-body { grid-template-columns: 38px minmax(0, 1fr) }
-.today-cal .plan { background: var(--tint); border: 1px solid #e2b7dc } .today-cal .plan span { color: #6b3b65 } .today-cal .plan.now { background: #f3d9ee; border: 1px solid var(--plum); box-shadow: 0 0 0 3px #a84c9d40 } .today-cal .plan.preview { background: #f9ecf6; border: 2px dashed var(--plum); box-shadow: none } .today-cal .plan.away { background: #fff; border: 1px solid #e3dfe3 } .today-cal .plan.away span { color: #757075 }
+.tl.today-cal .tl-head, .tl.today-cal .tl-body { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) } .day-map .tl.today-cal .tl-head, .day-map .tl.today-cal .tl-body { grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr); gap: 8px } .day-map .tl.today-cal.no-plan .tl-body { grid-template-columns: 38px minmax(0, 0fr) minmax(0, 1fr); column-gap: 4px } .day-map .tl.today-cal .tl-head { padding: 10px 12px 8px 0 } .day-map .tl.today-cal:not(.no-plan) .len { display: none }
+.today-cal .plan { background: var(--tint); border: 1px solid #e2b7dc } .today-cal .plan span { color: #6b3b65 } .today-cal .plan.now { background: #f3d9ee; border: 1px solid var(--plum); box-shadow: 0 0 0 3px #a84c9d40 } .today-cal .plan.preview { background: #f9ecf6; border: 2px dashed var(--plum); box-shadow: none } .today-cal .plan.away { background: #fff; border: 1px solid #e3dfe3 } .today-cal .plan.away span { color: #757075 } .today-cal .tl-plan .plan.now { background: #faf8fa; border: 1px dashed #6f666f; box-shadow: none } .today-cal .tl-plan .plan.now span { color: var(--soft) }
 .now-line { position: absolute; inset-inline: -8px 0; border-top: 2px solid #b3261e; z-index: 2; pointer-events: none } .now-line::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: #b3261e }
 .pin.tip button { border-color: var(--plum) } .pin.tip i { background: var(--plum); display: grid; place-items: center } .peek.tip > svg:first-child { color: var(--plum) }
 .halves { display: grid; gap: 10px } .halves li { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid #dcd8dc; border-radius: 8px; font-variant-numeric: tabular-nums } .halves li > span:first-child { display: grid } .halves b { font-weight: 600 } .halves small { color: var(--soft); font-size: 14px }
@@ -268,13 +268,18 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 .question .choice { animation: say .45s cubic-bezier(.2, .8, .2, 1) backwards } .question [role=radiogroup] > * > :nth-child(2) .choice { animation-delay: .05s } .question [role=radiogroup] > * > :nth-child(3) .choice { animation-delay: .1s } .question [role=radiogroup] > * > :nth-child(4) .choice { animation-delay: .15s } .receipt > *, .result > * { animation: say .5s cubic-bezier(.2, .8, .2, 1) backwards } .receipt > :nth-child(2), .result > :nth-child(2) { animation-delay: .08s } .receipt > :nth-child(3), .result > :nth-child(3) { animation-delay: .16s }
 @media (prefers-reduced-motion: reduce) { .modal, .modal > .top, .modal > .work { transition: none !important } .hello span, .hello small, .question .choice, .receipt > *, .result > * { animation: none !important } }
 
+/* Digits that roll to the next value */
+.digit { position: relative; display: inline-block; font-variant-numeric: tabular-nums; -webkit-text-fill-color: transparent; clip-path: inset(0) }
+.digit::before { content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9'; white-space: pre; position: absolute; inset: 0 0 auto; text-align: center; -webkit-text-fill-color: currentColor; transform: translateY(calc(var(--d) * -10%)); transition: transform .55s cubic-bezier(.2, .8, .2, 1); pointer-events: none }
+@media (prefers-reduced-motion: reduce) { .digit::before { transition: none } }
+
 /* The sky: one full turn is 24 hours. --high is the height of the sun, from 1 at noon to -1 at midnight. */
 @property --sky { syntax: '<number>'; inherits: true; initial-value: 0 }
 .sky-row { position: relative; width: 100%; flex: none }
 .sky { --a: calc(var(--sky) * 1deg); --high: cos(var(--a)); position: relative; height: 100%; overflow: hidden; mask-image: linear-gradient(#000 calc(100% - 28px), transparent) }
 /* Plain numbers on purpose: Firefox does not interpolate a custom property when its keyframes use var(). */
 @keyframes yesterday { from { --sky: 0 } to { --sky: -360 } } @keyframes from-yesterday { from { --sky: -360 } to { --sky: 0 } } @keyframes tonight { from { --sky: 0 } to { --sky: 180 } } @keyframes from-tonight { from { --sky: 180 } to { --sky: 0 } }
-.sun, .moon { position: absolute; translate: -50% 50% } .sun { width: 116px; left: calc(50% + sin(var(--a)) * 170px); bottom: calc(14px + var(--high) * 70px); opacity: clamp(0, var(--high) * 2.5, 1); fill: #f2a531 } .moon { width: 88px; left: calc(50% - sin(var(--a)) * 170px); bottom: calc(14px - var(--high) * 70px); opacity: clamp(0, var(--high) * -2.5, 1); fill: #7c4a86 }
+.sun, .moon { position: absolute; translate: -50% 50% } .sun { width: 116px; left: calc(50% + sin(var(--a)) * min(170px, 36%)); bottom: calc(14px + var(--high) * 70px); opacity: clamp(0, var(--high) * 2.5, 1); fill: #f2a531 } .moon { width: 88px; left: calc(50% - sin(var(--a)) * min(170px, 36%)); bottom: calc(14px - var(--high) * 70px); opacity: clamp(0, var(--high) * -2.5, 1); fill: #7c4a86 }
 .sun { overflow: visible } .sun .wave { opacity: 0; transform-origin: 50% 50%; animation: wave 4.2s cubic-bezier(.2, .6, .35, 1) infinite } @keyframes wave { from { scale: 1; opacity: .4 } to { scale: 2.1; opacity: 0 } }
 .sky-check { position: absolute; left: calc(50% + 14px); bottom: 38px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #1c7a43; color: #fff; box-shadow: 0 0 0 4px #fff }
 
@@ -285,12 +290,12 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 
 /* The end of the check: a small card, no calendar */
 .checked { position: absolute; inset: 0; z-index: 9; display: grid; place-content: center; background: #fff; animation: settle .5s both } @keyframes settle { from { opacity: 0 } }
-.checked .scene { width: 500px; height: 460px } .checked .sky-row { height: 170px } .checked .say { gap: 6px } .checked h2 { font-size: 22px; outline: none } .checked .big { font-size: 44px; font-weight: 650; letter-spacing: -.03em; line-height: 1.2 } .checked .big span { font-size: 16px; text-wrap: balance } .checked .sync { margin-top: 6px } .checked .say > .mantine-Button-root { margin-top: 14px; min-width: 200px }
-.modal.finished { clip-path: inset(calc(50% - 230px) calc(50% - 250px) round 24px) } .narrow .modal.finished { clip-path: none } .narrow .modal.finished > .top, .narrow .modal.finished > .work { display: none } .narrow .modal.finished > .checked { position: static; place-content: stretch } .narrow .modal.finished .scene { width: 100% }
+.checked .leave { position: absolute; top: 14px; right: 14px; z-index: 3 } .checked .scene { width: 500px; height: 350px } .checked .sky-row { height: 170px } .checked .say { gap: 6px } .checked h2 { font-size: 22px; outline: none } .checked .big { font-size: 44px; font-weight: 650; letter-spacing: -.03em; line-height: 1.2 } .checked .big span { font-size: 16px; text-wrap: balance } .checked .sync { margin-top: 6px }
+.modal.finished { clip-path: inset(calc(50% - 175px) calc(50% - 250px) round 24px) } .narrow .modal.finished { clip-path: none } .narrow .modal.finished > .top, .narrow .modal.finished > .work { display: none } .narrow .modal.finished > .checked { position: static; place-content: stretch } .narrow .modal.finished .scene { width: 100% }
 
 /* The phone gives the scene the whole page */
-.day-page > .hello, .day-page > .checked { display: block; z-index: 20; border-radius: 0 0 34px 34px; overflow: hidden } .day-page .scene { width: 100%; height: 100% } .day-page .sky-row { height: 48% } .day-page > .checked .sky-row { height: 38% } .day-page .say { justify-content: flex-start; padding: 12px 20px 24px } .day-page .hello b { max-width: 280px }
-.day-page > .checked .say > .mantine-Button-root { width: 100%; margin-top: auto } .day-page .scene > .notice { flex: none; margin: 8px 8px 0; text-align: left } .day-page > .checked .scene:has(> .notice) .sky-row { height: 160px }
+.day-page > .hello, .day-page > .checked { display: block; z-index: 20; border-radius: 0 0 34px 34px; overflow: hidden } .day-page .scene { width: 100%; height: 100% } .day-page .sky-row { height: 48% }  .day-page .say { justify-content: flex-start; padding: 12px 20px 24px } .day-page .hello b { max-width: 280px }
+.day-page .scene > .notice { flex: none; margin: 58px 8px 0; text-align: left } .day-page > .checked .scene:has(> .notice) .sky-row { height: 160px }
 @media (prefers-reduced-motion: reduce) { .sky, .sky *, .checked { animation: none !important } }
 .question.bad .choice { border-color: #b3261e }
 

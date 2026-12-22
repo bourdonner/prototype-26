@@ -6,6 +6,7 @@ import { Grip, type Edge, type Live } from './Adjust'
 import { Effect, Reminder, type ReviewState } from './Review'
 import { TimeWheel } from './Wheel'
 import { Voice } from './Voice'
+import { Total } from './Total'
 import { CLIENT, clock, dur, MIDNIGHT as DAY, money, planned, type Block } from './model'
 import { overlapIn, splitBlock, twoTasks } from './plan'
 import { focusQuestion } from './focus'
@@ -54,7 +55,7 @@ export function useToday(r: ReviewState, auto: boolean) {
 }
 type Today = ReturnType<typeof useToday>
 
-function Calendar({ t, zoom }: { t: Today; zoom?: boolean }) {
+function Calendar({ t, zoom, onTotal }: { t: Today; zoom?: boolean; onTotal: (total: number) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
   const [live, setLive] = useState<Live>(null)
@@ -79,22 +80,28 @@ function Calendar({ t, zoom }: { t: Today; zoom?: boolean }) {
     box.current!.scrollTo({ top: block ? y((block.start + block.end) / 2) - room / 2 : 0, behavior: seen.current && !calm ? 'smooth' : 'instant' })
     seen.current = true
   }, [block?.id, room, zoom])
-  const shown = [...t.draft(live)].sort((a, b) => a.start - b.start)
+  const shown = [...t.draft(live)].sort((a, b) => a.start - b.start), sum = planned(shown)
+  useEffect(() => onTotal(sum), [sum])
+  /** A suggestion is reviewed next to the plan as it is now, like Planned and Recorded in Check yesterday. */
+  const review = mode === 'split' || !!t.proposal
   const ours = (b: Block) => !!block && (b.id === block.id || b.id === `${block.id}-2`)
   const lane = (b: Block, i: number) => (shown.some((o) => o !== b && o.start < b.end && b.start < o.end) ? (i % 2 ? ' lane-b' : ' lane-a') : '')
   const same = (b: Block) => plan.some((p) => p.id === b.id && p.start === b.start && p.end === b.end && p.label === b.label)
   const hours = Array.from({ length: Math.floor((end - start) / 60) + 1 }, (_, i) => Math.ceil(start / 60) * 60 + i * 60).filter((h) => h <= end)
   const grips = t.grips(live, start + 15, end - 15)
   return (
-    <div className={live ? 'tl today-cal dragging' : 'tl today-cal'}>
-      {!zoom && <div className="tl-head" aria-hidden="true"><span /><span>Planned</span></div>}
+    <div className={`tl today-cal${live ? ' dragging' : ''}${review ? '' : ' no-plan'}`}>
+      {(!zoom || review) && <div className="tl-head" aria-hidden="true"><span /><span>Planned</span><span>{review ? 'Suggestion' : 'Planned'}</span></div>}
       <div className="tl-scroll" ref={box} tabIndex={0} role="group" aria-label="Timeline">
         {room > 0 && <div className="tl-body" style={{ height: y(end) }}>
           <div className="tl-hours" aria-hidden="true">{hours.map((h) => <span key={h} style={{ top: y(h) }}>{clock(h)}</span>)}</div>
-          <ul className="tl-col" aria-label="Planned today">
+          <ul className="tl-col tl-plan" aria-label="Planned" aria-hidden={!review || undefined}>
+            {plan.map((b) => { const height = Math.max(14, (b.end - b.start) * px - 2); return <li key={b.id} className={`block plan${height < 46 ? ' short' : ''}${shown.some((s) => s.id === b.id && s.start === b.start && s.end === b.end && s.label === b.label) ? ' away' : ' now'}`} style={{ top: y(b.start) + 1, height }}><strong>{b.label}</strong><span>{clock(b.start)} to {clock(b.end)}<i className="len"> · {dur(b.end - b.start)}</i></span></li> })}
+          </ul>
+          <ul className="tl-col" aria-label={review ? 'Suggestion' : 'Planned today'}>
             {shown.map((b, i) => {
               const height = Math.max(14, (b.end - b.start) * px - 2)
-              return <li key={b.id} className={`block plan${lane(b, i)}${height < 46 ? ' short' : ''}${block ? (ours(b) ? ' now' : ' away') : ''}${same(b) ? '' : ' preview'}`} style={{ top: y(b.start) + 1, height }}><strong>{b.label}</strong><span>{clock(b.start)} to {clock(b.end)} · {dur(b.end - b.start)}</span></li>
+              return <li key={b.id} className={`block plan${lane(b, i)}${height < 46 ? ' short' : ''}${block ? (ours(b) ? ' now' : ' away') : review && same(b) ? ' away' : ''}${same(b) ? '' : ' preview'}`} style={{ top: y(b.start) + 1, height }}><strong>{b.label}</strong><span>{clock(b.start)} to {clock(b.end)}<i className="len"> · {dur(b.end - b.start)}</i></span></li>
             })}
             {t.r.at < end && <li className="now-line" aria-label={`Now, ${clock(t.r.at)}`} style={{ top: y(t.r.at) }} />}
             {t.r.linked && !t.proposal && plan.filter((b) => b.id !== block?.id).map((b) => (
@@ -153,13 +160,13 @@ export function TodayHello({ r, phase, onWork, onClose }: { r: ReviewState; phas
   return phase === 'planned' ? <Hello key="planned" text="Today is planned" note={`${dur(total)} · ${money(total)} for ${CLIENT}`} turn="from-tonight" done onDone={onClose} /> : null
 }
 
-export function TodayWork({ r, still, notice, onPreview, onDone }: { still: boolean; r: ReviewState; notice: React.ReactNode; onPreview: () => void; onDone: () => void }) {
+export function TodayWork({ r, still, notice, onPreview, onDone, onTotal }: { onTotal: (total: number) => void; still: boolean; r: ReviewState; notice: React.ReactNode; onPreview: () => void; onDone: () => void }) {
   const t = useToday(r, true)
   const root = useRef<HTMLDivElement>(null), first = useRef(true)
   useEffect(() => { if (first.current) { first.current = false; return } focusQuestion(root.current) }, [t.block?.id])
   return (
     <div className="work" inert={still}>
-      <Calendar t={t} />
+      <Calendar t={t} onTotal={onTotal} />
       <div className="panel" ref={root}>
         {notice}
         <Undo t={t} />
@@ -177,6 +184,7 @@ export function TodayPage({ r, offline, notice, onClose }: { r: ReviewState; off
   const t = useToday(r, false)
   const sheet = useRef<HTMLDivElement>(null), first = useRef(true)
   const up = !!t.block
+  const [shown, setShown] = useState(planned(r.today))
   const [phase, setPhase] = useState<TodayPhase>(r.todaySeen ? 'work' : 'hello'), still = phase !== 'work'
   useEffect(() => { if (first.current) { first.current = false; return } focusQuestion(sheet.current) }, [t.block?.id])
   return (
@@ -184,10 +192,10 @@ export function TodayPage({ r, offline, notice, onClose }: { r: ReviewState; off
       <TodayHello r={r} phase={phase} onWork={() => { setPhase('work'); setTimeout(() => focusQuestion(sheet.current)) }} onClose={onClose} />
       <header className="day-top" inert={still}>
         <button className="round" aria-label="Close" onClick={onClose}><IconChevronLeft size={22} /></button>
-        <div><h2>Check today</h2><p>{dur(planned(r.today))} planned · {money(planned(r.today))} for {CLIENT}</p></div>
+        <div><h2>Check today</h2><p><Total tag="span" value={dur(shown)} /> planned · <Total tag="span" value={money(shown)} /> for {CLIENT}</p></div>
       </header>
       {offline}
-      <div className="day-map" inert={still}>{!up && notice}<Calendar t={t} zoom /></div>
+      <div className="day-map" inert={still}>{!up && notice}<Calendar t={t} zoom onTotal={setShown} /></div>
       <div className={up ? 'day-sheet up' : 'day-sheet idle'} ref={sheet} inert={still}>
         {up ? (
           <>

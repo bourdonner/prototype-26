@@ -84,4 +84,4 @@ npm run test:e2e                       # full flows and accessibility, needs Mic
 Built with React and [Mantine](https://mantine.dev), and written with Claude Code. The rules live in `src/model.ts`, apart from the interface.
 
 ## Credits
-The error shake, the changing total and the check mark use CSS from [transitions.dev](https://transitions.dev) by Jakub Antalik, under its own license (see `src/transitions.css`).
+The error shake and the check mark use CSS from [transitions.dev](https://transitions.dev) by Jakub Antalik, under its own license (see `src/transitions.css`).
