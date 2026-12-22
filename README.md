@@ -1,4 +1,4 @@
-# Fix yesterday
+# Check yesterday
 
 A working prototype: a freelancer repairs yesterday's time record on a laptop, and the phone agrees.
 
@@ -12,7 +12,7 @@ The laptop page and the phone app behind the check are modelled on the time trac
 Use the dark bar at the top. It is not part of the product.
 
 1. **Phone online.** The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
-2. **Phone ended the timer offline: same time.** Fix yesterday with 17:00, then turn the phone's signal on. The two edits join.
+2. **Phone ended the timer offline: same time.** Check yesterday with 17:00, then turn the phone's signal on. The two edits join.
 3. **Phone ended the timer offline: other time.** Do the same. Now both devices ask which time is right.
 4. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.
 

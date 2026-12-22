@@ -14,7 +14,7 @@ async function flow(name, width, fn, locked = width !== 1920) {
     p, L, P,
     pick: async (scope, title, cta) => { await scope.locator('.choice', { hasText: title }).first().click(); if (cta) await scope.getByRole('button', { name: cta, exact: true }).click() },
     sum: () => L.locator('.sum strong').innerText(), phone: () => P.locator('.ph-day strong, .ph-sum strong').last().innerText(),
-    fixOnPhone: async () => { if (!(await P.getByRole('dialog').count())) await P.getByRole('button', { name: /^Fix yesterday/ }).click() },
+    fixOnPhone: async () => { if (!(await P.getByRole('dialog').count())) await P.getByRole('button', { name: /^Check yesterday, / }).click() },
     /** Types into the wheel: two digits for the hour, then two for the minute. */
     time: async (scope, label, digits) => { await scope.getByRole('spinbutton', { name: `${label}, hour` }).focus(); await p.keyboard.type(digits, { delay: 40 }); await p.waitForTimeout(80) },
     signal: () => p.getByRole('switch', { name: 'Phone has signal' }).click({ force: true }),
@@ -70,10 +70,10 @@ await Promise.all([
     await h.pick(h.L, 'Yes, the whole time', 'Add 2h'); await h.pick(h.L, '14:10', 'Switch at 14:10'); assert.match(await card.innerText(), /Yesterday is checked\s+All devices synced/)
     assert.equal(await h.p.evaluate(() => /(your|the) (phone|laptop)|on (phone|laptop)/i.test(document.querySelector('main').textContent)), false, 'no device is named')
     await h.L.getByRole('switch', { name: 'Tell me when a timer' }).click(); await h.L.getByRole('button', { name: 'Show an example' }).click(); assert.equal(await card.count(), 2); await h.p.waitForTimeout(1500); await h.shot('2-done')
-    await card.last().click(); await h.p.locator('.ph-sheet').waitFor(); assert.ok(await h.P.getByText('Yesterday is fixed').isVisible()); await h.shot('3-open')
+    await card.last().click(); await h.p.locator('.ph-sheet').waitFor(); assert.ok(await h.P.getByRole('heading', { name: 'Yesterday is checked' }).isVisible()); assert.equal(await h.p.evaluate(() => /\bfix/i.test(document.title + document.querySelector('main').textContent)), false, 'the product says check, not fix'); await h.shot('3-open')
   }, true),
   flow('close', W, async (h) => {
-    await h.p.keyboard.press('Tab'); await h.L.getByRole('button', { name: 'Close and finish later' }).click(); await h.shot('1'); await h.L.getByRole('button', { name: /^Fix yesterday, 3/ }).click(); assert.ok(await h.L.getByRole('dialog').isVisible())
+    await h.p.keyboard.press('Tab'); await h.L.getByRole('button', { name: 'Close and finish later' }).click(); await h.shot('1'); await h.L.getByRole('button', { name: /^Check yesterday, 3/ }).click(); assert.ok(await h.L.getByRole('dialog').isVisible())
   }),
   flow('phone-all', W, async (h) => {
     await h.shot('1'); assert.ok(await h.P.getByRole('button', { name: 'Done' }).isDisabled()); { const [x, y] = [await h.P.locator('.choice').last().boundingBox(), await h.P.locator('.actions').boundingBox()]; assert.ok(x.y + x.height <= y.y + 1, 'all answers are in view') } await h.P.getByRole('button', { name: 'Close and finish later' }).click(); assert.equal(await h.P.getByRole('dialog').count(), 0); await h.shot('0-home'); await h.fixOnPhone(); await h.pick(h.P, '17:00'); await h.shot('2-preview'); { const [a, b] = [await h.P.locator('.actions').boundingBox(), await h.P.boundingBox()]; assert.ok(a.y + a.height < b.y + b.height - 8, 'the main button stays in view') } await h.P.getByRole('button', { name: 'End timer at 17:00' }).click(); assert.equal(await h.sum(), '2h 20m')

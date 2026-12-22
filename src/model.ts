@@ -97,12 +97,12 @@ export const minutesIn = (hour: number, min: number, max: number) => range(Math.
 export function describe(key: Key, day: Day): { before: string; after: string } {
   if (key === 'timer') {
     const before = 'Timer still running since 16:30'
-    if (!day.timer) return { before, after: 'Not fixed yet' }
+    if (!day.timer) return { before, after: 'Not checked yet' }
     return { before, after: day.timer.end === 'running' ? 'Kept as it is, still running' : day.timer.end === null ? 'Entry removed' : `Ended at ${when(day.timer.end)}, ${dur(day.timer.end - TIMER_START)}` }
   }
-  if (key === 'overlap') return { before: '20 minutes counted twice', after: day.overlap ? `Switched tasks at ${clock(day.overlap.switchAt)}` : 'Not fixed yet' }
+  if (key === 'overlap') return { before: '20 minutes counted twice', after: day.overlap ? `Switched tasks at ${clock(day.overlap.switchAt)}` : 'Not checked yet' }
   const before = 'Nothing from 14:30 to 16:30'
-  if (!day.gap) return { before, after: 'Not fixed yet' }
+  if (!day.gap) return { before, after: 'Not checked yet' }
   if (day.gap.kind === 'worked') return { before, after: `Added ${clock(day.gap.from)} to ${clock(day.gap.to)}, ${dur(day.gap.to - day.gap.from)}` }
   return { before, after: day.gap.kind === 'off' ? 'Not working, nothing added' : 'Not sure, left out of the total' }
 }

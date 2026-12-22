@@ -66,7 +66,7 @@ export function Review({ r, onPreview, before, children }: { before?: React.Reac
     <div className="review" ref={r.root}>
       {asking === 'done' && (
         <div className="receipt">
-          <h2 tabIndex={-1} data-question>{r.running ? 'Yesterday is checked' : 'Yesterday is fixed'}</h2>
+          <h2 tabIndex={-1} data-question>Yesterday is checked</h2>
           <div className="big">{dur(saved)}<span>{money(saved)} for {CLIENT}</span></div>
           {r.savedToday > 0 && <p className="q-body">The call went past midnight, so {dur(r.savedToday)} of it belongs to today{r.running ? ', and the timer is still running' : ''}.</p>}
           <Sync on={phoneOn} here={linked} />

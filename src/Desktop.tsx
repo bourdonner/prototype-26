@@ -47,7 +47,7 @@ function Tracker({ r, now, onReview, onStop, covered }: { onStop: () => void; r:
             <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><b>{dur(r.savedToday)}</b></div>
             {late ? <ul><li className={late.running ? 'warn' : ''}><strong>{late.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>Since yesterday, {late.running ? 'still running' : `until ${clock(late.end)}`}</span><b>{dur(split(late).today)}</b></li></ul> : <p className="none">Nothing tracked yet.</p>}
             <div className="day"><h2>Yesterday</h2><span>Tue, Dec 22</span>
-              {r.left ? <Button size="xs" onClick={onReview}>Fix yesterday, {r.left} to check</Button> : <><span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked by you</span><Button size="xs" variant="subtle" onClick={onReview}>See what changed</Button></>}
+              {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <><span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked by you</span><Button size="xs" variant="subtle" onClick={onReview}>See what changed</Button></>}
               <b>{dur(r.saved)}</b></div>
             <ul>{[...r.list].reverse().map((e) => (
               <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><strong>{e.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>{clock(e.start)} – {e.disputed ? '?' : clock(Math.min(e.end, 1440))}</span><b>{e.disputed ? '?' : dur(split(e).yesterday)}</b></li>
@@ -78,7 +78,7 @@ export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; 
       {!open && notice && <div className="toast">{notice}</div>}
       {open && (
         <div className="veil">
-          <div className="modal" role="dialog" aria-label="Fix yesterday" onKeyDown={(e) => e.key === 'Escape' && close()}>
+          <div className="modal" role="dialog" aria-label="Check yesterday" onKeyDown={(e) => e.key === 'Escape' && close()}>
             <div className="top">
               <div><h2>{fixed ? 'Yesterday' : 'Welcome back. Yesterday needs a quick check'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>
               <div className="sum">

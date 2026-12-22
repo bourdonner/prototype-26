@@ -71,7 +71,7 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
           )}
           <div className="ph-card">
             <div className="ph-day"><h2>Yesterday</h2><strong>{dur(r.saved)}</strong></div>
-            {r.left > 0 ? <Button fullWidth size="md" onClick={() => show(true)}>Fix yesterday, {r.left} to check</Button> : <Button fullWidth size="md" variant="default" onClick={() => show(true)}>See what changed</Button>}
+            {r.left > 0 ? <Button fullWidth size="md" onClick={() => show(true)}>Check yesterday, {r.left} left</Button> : <Button fullWidth size="md" variant="default" onClick={() => show(true)}>See what changed</Button>}
             <DayList r={{ ...r, active: null }} />
             {!r.left && <Sync on={online} here={online} />}
           </div>
@@ -82,10 +82,10 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
       </div>
       {open && (
         <div className="ph-veil">
-          <div className="ph-sheet" role="dialog" aria-label="Fix yesterday" onKeyDown={(e) => e.key === 'Escape' && show(false)}>
+          <div className="ph-sheet" role="dialog" aria-label="Check yesterday" onKeyDown={(e) => e.key === 'Escape' && show(false)}>
             <div className="ph-bar">
               <button className="round" aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={() => show(false)}><IconX size={20} /></button>
-              <h2>{r.left ? 'Fix yesterday' : 'Yesterday'}</h2>
+              <h2>{r.left ? 'Check yesterday' : 'Yesterday'}</h2>
               <button className="round go-on" aria-label="Done" disabled={!ready} onClick={() => show(false)}><IconCheck size={24} /></button>
             </div>
             <div className="ph-scroll" tabIndex={0}>
