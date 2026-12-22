@@ -25,7 +25,7 @@ The voice is real where the browser supports it (Chrome, Edge, Safari), in Engli
 ## Two checks
 - **Check yesterday** opens only when something was flagged or two devices disagree.
 - **Check today** opens once a day, on whichever device comes first, with the hours planned for today. When both apply, yesterday comes first.
-- Neither shows information about the other.
+- Neither shows information about the other. The calendar of yesterday ends at midnight, even when an entry does not.
 
 ## Rules the record follows
 - On the phone, the last saved answer can be undone on its own.

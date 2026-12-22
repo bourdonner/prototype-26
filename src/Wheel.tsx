@@ -85,7 +85,7 @@ export function TimeWheel({ label, value, onChange, min, max, base }: { label: s
     <div className="wheel" role="group" aria-labelledby={id} ref={box}>
       <p><span id={id}>{label}</span><b>{when(safe)}{base !== undefined && ` · ${dur(safe - base)}`}</b></p>
       <div className="wheel-body">
-        <Column label={`${label}, hour`} unit="hour" notch={1} value={hour} items={hoursIn(min, max).map((h) => ({ value: h, label: clock(h * 60).slice(0, 2), note: h >= 24 ? 'today' : undefined }))}
+        <Column label={`${label}, hour`} unit="hour" notch={1} value={hour} items={hoursIn(min, max).map((h) => ({ value: h, label: clock(h * 60).slice(0, 2), note: h >= 24 ? '+1 day' : undefined }))}
           onChange={(h) => change(fit(h * 60 + (latest.current % 60), Math.max(min, h * 60), Math.min(max, h * 60 + 59)))} onTyped={() => box.current?.querySelectorAll<HTMLElement>('[role=spinbutton]')[1].focus()} />
         <i aria-hidden="true">:</i>
         <Column label={`${label}, minute`} unit="min" notch={5} value={safe % 60} items={minutesIn(hour, min, max).map((m) => ({ value: m, label: two(m) }))} onChange={(m) => change(fit(Math.floor(latest.current / 60) * 60 + m, min, max))} />

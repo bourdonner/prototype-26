@@ -96,7 +96,7 @@ export function clock(min: number) {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 }
 /** Same as clock, but says so when the time is after midnight. */
-export const when = (min: number) => clock(min) + (min >= MIDNIGHT ? ' today' : '')
+export const when = (min: number) => clock(min) + (min >= MIDNIGHT ? ' next day' : '')
 export function dur(min: number) {
   const m = Math.floor(min), hours = Math.floor(m / 60), rest = m % 60
   return hours && rest ? `${hours}h ${rest}m` : hours ? `${hours}h` : `${rest}m`

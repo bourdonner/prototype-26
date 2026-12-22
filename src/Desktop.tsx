@@ -3,7 +3,7 @@ import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, Ico
 import { aboutToday, NoticeCard } from './Notice'
 import { calendar, Reminder, Review, TodayPlan, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
-import { CLIENT, clock, dur, GAP, money, planned, RATE, settled, split, TIMER_START, type Key } from './model'
+import { CLIENT, clock, dur, GAP, money, planned, RATE, settled, MIDNIGHT, split, TIMER_START, type Key } from './model'
 
 const NAV = [
   ['Analyze', [[IconChartBar, 'Reports']]],
@@ -101,7 +101,7 @@ export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; 
               </div>
             </div>
             <div className="work">
-              <Timeline {...calendar(r, now)} now={now} center={asksTimer ? [TIMER_START, now] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null} />
+              <Timeline {...calendar(r)} center={asksTimer ? [TIMER_START, MIDNIGHT] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null} />
               <div className="panel">{n && !aboutToday(n) && notice}<Review r={r} />{fixed && !r.editing && <Button size="md" className="finish" onClick={close}>Done</Button>}</div>
             </div>
           </div>

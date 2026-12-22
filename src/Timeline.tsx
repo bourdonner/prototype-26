@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconPencil } from '@tabler/icons-react'
-import { clock, dur, MIDNIGHT, PLAN, GAP, OVERLAP, plannedIn, split, TIMER_START, when, type Entry, type Key } from './model'
+import { clock, dur, MIDNIGHT, PLAN, GAP, OVERLAP, plannedIn, TIMER_START, when, type Entry, type Key } from './model'
 
 const START = 12 * 60 + 45
 /** Pixels per minute. The stretch being asked about sets the zoom, so a long timer never shrinks a 20 minute problem. */
 const OVERVIEW = 2.6, CLOSEST = 8
 type Range = [from: number, to: number]
 type Props = {
-  entries: Entry[]; preview: string[]; disputedText?: Record<string, string>; now: number
+  entries: Entry[]; preview: string[]; disputedText?: Record<string, string>
   focus?: { from: number; to: number; text: string } | null
   /** What the question is about. Everything else steps back, but stays readable. */
   active: string[] | null
@@ -21,7 +21,8 @@ type Props = {
   flags?: Key[]; picked?: Key | null; onPick?: (k: Key) => void; pinLabel?: (k: Key) => string
 }
 
-export function Timeline({ entries, preview, disputedText, focus, active, center, dropped, now, fill, flags = [], picked, onPick, pinLabel }: Props) {
+/** One day only. An entry that goes past midnight is cut there, and what comes after belongs to the next day. */
+export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
   useLayoutEffect(() => {
@@ -30,8 +31,10 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
     const o = new ResizeObserver(read); o.observe(el)
     return () => o.disconnect()
   }, [])
-  const night = !!dropped || entries.some((e) => e.running)
-  const last = night ? now + 30 : Math.max(17 * 60 + 45, ...entries.map((e) => e.end + 20))
+  const entries = all.map((e) => ({ ...e, end: Math.min(e.end, MIDNIGHT), over: e.end > MIDNIGHT, until: e.end }))
+  const dropped = left && [left[0], Math.min(left[1], MIDNIGHT)]
+  const night = !!dropped || entries.some((e) => e.over)
+  const last = night ? MIDNIGHT + 20 : Math.max(17 * 60 + 45, ...entries.map((e) => e.end + 20))
   const fit = room / (last - START)
   const span = center ? center[1] - center[0] : 0
   const px = center ? Math.min(CLOSEST, (room * (fill ?? (span > 300 ? 0.9 : 0.74))) / span) : Math.min(OVERVIEW, fit)
@@ -43,21 +46,21 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     box.current!.scrollTo({ top: center ? y((center[0] + center[1]) / 2) - room / 2 : 0, behavior: seen.current && !calm ? 'smooth' : 'instant' })
     seen.current = true
-    // The clock ticks every second. Only a new question or a new zoom may move the page under the reader.
+    // The clock ticks every second. Only a new question or a new zoom may move the page.
   }, [key, scale, room])
-  const hours = Array.from({ length: Math.floor((last - 780) / tick) + 1 }, (_, i) => 780 + i * tick).filter((t) => !night || Math.abs(t - now) * px > 18)
+  const hours = Array.from({ length: Math.floor((last - 780) / tick) + 1 }, (_, i) => 780 + i * tick).filter((t) => t <= MIDNIGHT)
   const [a, b] = [entries.find((e) => e.id === 'a')!, entries.find((e) => e.id === 'b')!]
   const tone = (id: string) => (!active ? '' : active.includes(id) ? ' now' : ' away')
   const lanes = a.end > b.start
   /** A pin covers its item, and is never smaller than a finger. */
-  const pin = (k: Key) => { const [from, to] = k === 'timer' ? [TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? now] : k === 'gap' ? [GAP.from, GAP.to] : [OVERLAP.from, OVERLAP.to]; const h = Math.max(44, (to - from) * px); return { top: k === 'overlap' ? y((from + to) / 2) - h / 2 : y(from), height: h } }
+  const pin = (k: Key) => { const [from, to] = k === 'timer' ? [TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? MIDNIGHT] : k === 'gap' ? [GAP.from, GAP.to] : [OVERLAP.from, OVERLAP.to]; const h = Math.max(44, (to - from) * px); return { top: k === 'overlap' ? y((from + to) / 2) - h / 2 : y(from), height: h } }
   const forgotten = active?.includes('gap') && focus?.text === 'Nothing recorded'
   return (
     <div className="tl">
       <div className="tl-head" aria-hidden="true"><span /><span>Planned</span><span>Recorded</span></div>
       <div className="tl-scroll" ref={box} tabIndex={0} role="group" aria-label="Timeline">
         {room > 0 && <div className="tl-body" style={{ height: y(last) }}>
-          <div className="tl-hours" aria-hidden="true">{hours.map((t) => <span key={t} className={t % 60 ? 'minor' : ''} style={{ top: y(t) }}>{clock(t)}</span>)}{night && <span className="tl-now" style={{ top: y(now) }}>{clock(now)}</span>}</div>
+          <div className="tl-hours" aria-hidden="true">{hours.map((t) => <span key={t} className={t % 60 ? 'minor' : ''} style={{ top: y(t) }}>{clock(t)}</span>)}</div>
           <ul className="tl-col" aria-label="Planned">
             {PLAN.map((p) => (
               <li key={p.id} className={`block plan${tone(p.id)}${(p.end - p.start) * px < 58 ? ' short' : ''}`} style={{ top: y(p.start) + 1, height: (p.end - p.start) * px - 2 }}>
@@ -72,13 +75,12 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
             {entries.map((e) => {
               const lane = lanes && (e.id === 'a' || e.id === 'b') ? e.id : ''
               const height = Math.max(20, (e.end - e.start) * px - 2)
-              const parts = split(e)
               return (
-                <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 58 && 'short'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + 1, height }}>
+                <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.over && 'over', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 58 && 'short'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + 1, height }}>
                   <strong>{e.label}</strong>
-                  <span>{e.running ? `16:30, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${when(e.end)}`}{!e.disputed && !lane && <i className="len"> · {dur(e.end - e.start)}</i>}</span>
-                  {height > 80 && e.source === 'added' && <span className="src"><IconPencil size={14} aria-hidden="true" />Added this morning</span>}
-                  {parts.today * px > 30 && !e.disputed && <span className="parts" style={{ top: (MIDNIGHT - e.start) * px }}><b>{dur(parts.yesterday)} yesterday</b><b>{dur(parts.today)} today</b></span>}
+                  <span>{e.running ? `16:30, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${when(e.until)}`}{!e.disputed && !lane && !e.over && <i className="len"> · {dur(e.end - e.start)}</i>}</span>
+                  {height > 80 && e.source === 'added' && <span className="src"><IconPencil size={14} aria-hidden="true" />Added manually</span>}
+                  {e.over && height > 100 && !e.disputed && <span className="past">{dur(e.end - e.start)} until midnight</span>}
                 </li>
               )
             })}
@@ -86,7 +88,6 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
             {lanes && <li className={`twice${tone('a')}`} style={{ top: y(b.start), height: (a.end - b.start) * px }}><span>{dur(a.end - b.start)} counted twice</span></li>}
             {onPick && flags.map((k) => <li key={k} className={`pin ${k}${k === picked ? ' on' : ''}`} style={pin(k)}><button aria-label={`Check: ${pinLabel?.(k)}`} onClick={() => onPick(k)}><i aria-hidden="true">!</i></button></li>)}
           </ul>
-          {last > MIDNIGHT && <div className="midnight" style={{ top: y(MIDNIGHT) }}><span>Yesterday<i>, Dec 22</i></span><span>Today<i>, Dec 23</i></span></div>}
         </div>}
       </div>
     </div>

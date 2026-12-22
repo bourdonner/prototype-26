@@ -3,7 +3,7 @@ import { Accordion, Button, Switch } from '@mantine/core'
 import { IconArrowBackUp, IconArrowRight, IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
 import { Conflict, Question, type Answer } from './Question'
 import { Voice } from './Voice'
-import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, GAP, planned, PLANNED, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
+import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, GAP, MIDNIGHT, planned, PLANNED, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
 
 const toFix = (a: Answer, by: Device, at: number): Fix => {
   const { key: _key, ...rest } = a
@@ -68,12 +68,12 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
 export type ReviewState = ReturnType<typeof useReview>
 
 /** What the calendar draws, the same on every screen. */
-export function calendar(r: ReviewState, now: number) {
+export function calendar(r: ReviewState) {
   const { timer } = r.state.conflicts, call = r.list.find((e) => e.id === 'timer'), gap = r.day.gap?.kind
   const ends = timer && [timer.laptop.end, timer.phone.end].map((e) => (e === null ? 'removed' : e === 'running' ? 'still running' : when(e))).join(' or ')
   return {
     entries: r.list, preview: r.current ? ENTRIES[r.current.key] : [], disputedText: { timer: `Ends ${ends}, not counted`, gap: 'Two answers, not counted' },
-    dropped: r.active === 'timer' && r.asking === 'question' && !call?.running ? [call?.end ?? TIMER_START, now] as [number, number] : null,
+    dropped: r.active === 'timer' && r.asking === 'question' && !call?.running ? [call?.end ?? TIMER_START, MIDNIGHT] as [number, number] : null,
     focus: gap === 'worked' || r.disputed.includes('gap') ? null : { ...GAP, text: gap === 'off' ? 'Not worked' : gap === 'unsure' ? 'Not sure, not counted' : 'Nothing recorded' },
   }
 }

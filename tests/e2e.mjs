@@ -39,18 +39,20 @@ const main = async (h) => { await h.pick(h.L, '17:00', 'End timer at 17:00'); aw
 const seen = async (h, sel) => { const [a, b] = [await h.L.locator(`.tl ${sel}`).boundingBox(), await h.L.locator('.tl-scroll').boundingBox()]; assert.ok(a.y >= b.y - 1 && a.y + a.height <= b.y + b.height + 1, `${sel} is out of view`) }
 /** However long the timer is, the 20 minutes in question have to be easy to see. */
 const large = async (h, sel, px) => { const { height } = await h.L.locator(`.tl ${sel}`).boundingBox(); assert.ok(height >= px, `${sel} is only ${Math.round(height)}px tall`) }
+/** Yesterday and today are two contexts. Nothing on Check yesterday may show the next day. */
+const noToday = async (box) => { const t = await box.innerText(); assert.ok(!/today|dec(ember)? 23|this morning|\b0[1-9]:\d\d\b/i.test(t), `today on Check yesterday: ${t.match(/.*(today|dec(ember)? 23|this morning|\b0[1-9]:\d\d\b).*/i)?.[0]}`) }
 const W = 1920
 await Promise.all([
   flow('main', W, async (h) => {
-    assert.match(await h.sum(), /^9h 20m$/); assert.equal(await h.L.locator('.tl .now').count(), 2); assert.ok(await h.L.locator('.tl .away').count() >= 4); await h.shot('1-start'); await seen(h, '.running')
+    assert.match(await h.sum(), /^9h 20m$/); assert.equal(await h.L.locator('.tl .now').count(), 2); assert.ok(await h.L.locator('.tl .away').count() >= 4); await h.shot('1-start'); await seen(h, '.running'); await noToday(h.L.getByRole('dialog', { name: 'Check yesterday' }))
     assert.ok(await h.L.getByText('Timers running for more than 8h are flagged. This one started yesterday at 16:30 and has been running for 16h 42m.').isVisible())
     await h.L.getByRole('button', { name: 'Save' }).click(); assert.ok(await h.L.getByText('Select an option').isVisible())
-    await h.pick(h.L, '17:00'); await h.shot('2-preview'); await h.L.getByRole('button', { name: 'End timer at 17:00' }).click()
+    await h.pick(h.L, '17:00'); await h.shot('2-preview'); await noToday(h.L.getByRole('dialog', { name: 'Check yesterday' })); await h.L.getByRole('button', { name: 'End timer at 17:00' }).click()
     assert.equal(await h.sum(), '2h 20m'); assert.equal(await h.phone(), '2h 20m'); assert.equal(await h.P.locator('.ph-timer').count(), 0)
     await h.shot('3-gap'); await seen(h, '.hole'); await large(h, '.hole', 350); assert.equal(await h.L.locator('.ghost-plan').count(), 2); await h.pick(h.L, 'Yes, all of it', 'Add 2h'); assert.equal(await h.sum(), '4h 20m'); await h.shot('4-overlap'); await seen(h, '.twice'); await large(h, '.twice', 90)
     assert.ok(await h.p.evaluate(() => document.activeElement?.matches('[data-question]')), 'focus follows the step')
     await h.pick(h.L, '14:10', 'Switch at 14:10'); assert.equal(await h.sum(), '4h'); assert.equal(await h.phone(), '4h'); assert.equal(await h.L.locator('.tl .away').count(), 0)
-    await h.P.getByRole('button', { name: 'See changes' }).click(); await h.shot('5-done')
+    await h.P.getByRole('button', { name: 'See changes' }).click(); await h.shot('5-done'); await noToday(h.L.getByRole('dialog', { name: 'Check yesterday' }))
     assert.ok(!/today|planned for/i.test(await h.L.locator('.panel').innerText()), 'nothing about today')
     await h.L.getByRole('button', { name: 'Change: Planned, not recorded' }).click(); await h.pick(h.L, 'Yes, part of it')
     await h.time(h.L, 'From', '1500'); await h.time(h.L, 'To', '1600'); await h.shot('6-part'); await h.L.getByRole('button', { name: 'Add 1h' }).click(); assert.equal(await h.sum(), '3h')
@@ -64,7 +66,7 @@ await Promise.all([
     await h.P.getByRole('button', { name: 'Close', exact: true }).click(); await h.P.getByRole('button', { name: 'End timer' }).click(); await h.pick(h.P, '17:00', 'End timer at 17:00'); assert.equal(await h.sum(), '2h')
   }),
   flow('past-midnight', W, async (h) => {
-    await h.pick(h.L, 'Another time'); await h.time(h.L, 'Ended at', '0100'); await h.L.getByText('01:00 today · 8h 30m').first().waitFor(); await h.shot('1'); await h.L.getByRole('button', { name: 'End timer at 01:00 today' }).click()
+    await h.pick(h.L, 'Another time'); await h.time(h.L, 'Ended at', '0100'); await h.L.getByText('01:00 next day · 8h 30m').first().waitFor(); assert.ok(await h.L.getByText('7h 30m until midnight').isVisible()); await h.shot('1'); await h.L.getByRole('button', { name: 'End timer at 01:00 next day' }).click()
     await h.pick(h.L, 'Not sure', 'Leave out of total'); await h.pick(h.L, '13:50', 'Switch at 13:50'); assert.equal(await h.sum(), '9h'); await h.shot('2'); await h.L.getByRole('button', { name: 'Done' }).click(); await h.today(h.L); assert.equal(await h.L.locator('.log .day b').first().innerText(), '1h'); await h.shot('3-page')
   }),
   flow('lock', W, async (h) => {
@@ -116,7 +118,7 @@ await Promise.all([
     await h.shot('1'); assert.match(await h.P.locator('.day-top h2').innerText(), /^3 items to check$/); assert.equal(await h.P.locator('.pin').count(), 3)
     { const box = await h.P.locator('.day-map .tl-scroll').boundingBox(); for (const i of [1, 2]) { const b = await h.P.locator('.pin').nth(i).boundingBox(); assert.ok(b.y >= box.y - 1 && b.y + b.height <= box.y + box.height + 1, 'every item is on the calendar at once') } }
     await h.P.getByRole('button', { name: 'Close and finish later' }).click(); await h.today(h.P); await h.shot('0-home'); await h.fixOnPhone(); await h.p.locator('.day-page').waitFor()
-    await h.P.locator('.peek').click(); await h.shot('2-timer'); { const [x, y] = [await h.P.locator('.choice').last().boundingBox(), await h.P.locator('.actions').boundingBox()]; assert.ok(x.y + x.height <= y.y + 1, 'all answers are in view') }
+    await h.P.locator('.peek').click(); await h.shot('2-timer'); await noToday(h.P.locator('.day-page')); { const [x, y] = [await h.P.locator('.choice').last().boundingBox(), await h.P.locator('.actions').boundingBox()]; assert.ok(x.y + x.height <= y.y + 1, 'all answers are in view') }
     await h.pick(h.P, '17:00'); await h.shot('2-preview'); await h.P.getByRole('button', { name: 'End timer at 17:00' }).click(); assert.equal(await h.sum(), '2h 20m')
     await h.shot('3-next'); await h.P.locator('.peek').click(); await h.shot('3-gap'); await h.pick(h.P, 'Yes, all of it', 'Add 2h'); await h.P.locator('.peek').click(); await h.shot('3-overlap'); await h.pick(h.P, '14:10', 'Switch at 14:10'); assert.equal(await h.phone(), '4h'); assert.equal(await h.sum(), '4h'); await h.shot('4-done'); assert.equal(await h.P.locator('.pin').count(), 0)
     assert.ok(await h.P.getByText('All devices synced').last().isVisible()); await h.P.getByRole('button', { name: 'View changes' }).click(); await h.shot('5-changes'); await h.P.getByRole('button', { name: 'Change: Planned, not recorded' }).click(); await h.pick(h.P, 'Not sure', 'Leave out of total'); assert.equal(await h.sum(), '2h')
@@ -133,8 +135,8 @@ await Promise.all([
     await hour.hover(); await h.p.mouse.wheel(0, 100); await reads('18:00 · 1h 30m'); await minute.hover(); await h.p.mouse.wheel(0, 100); await reads('18:05 · 1h 35m')
     const b = await hour.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2, row = b.height / 5
     await h.p.mouse.move(x, y); await h.p.mouse.down(); await h.p.mouse.move(x, y - row * 2, { steps: 8 }); await h.p.mouse.up(); await reads('20:05 · 3h 35m'); await h.shot('1')
-    await h.p.mouse.click(x, y - row); await reads('19:05 · 2h 35m'); await hour.focus(); await h.p.keyboard.press('Home'); await reads('16:31 · 1m'); await h.p.keyboard.press('End'); await reads('09:12 today · 16h 42m')
-    for (const [t, r] of [['2347', '23:47 · 7h 17m'], ['0305', '03:05 today · 10h 35m'], ['1733', '17:33 · 1h 3m']]) { await hour.focus(); await h.p.keyboard.type(t); await reads(r) }
+    await h.p.mouse.click(x, y - row); await reads('19:05 · 2h 35m'); await hour.focus(); await h.p.keyboard.press('Home'); await reads('16:31 · 1m'); await h.p.keyboard.press('End'); await reads('09:12 next day · 16h 42m')
+    for (const [t, r] of [['2347', '23:47 · 7h 17m'], ['0305', '03:05 next day · 10h 35m'], ['1733', '17:33 · 1h 3m']]) { await hour.focus(); await h.p.keyboard.type(t); await reads(r) }
     await h.time(h.L, 'Ended at', '1650'); await reads('16:50 · 20m'); await h.p.keyboard.press('Enter'); assert.equal(await h.sum(), '2h 10m')
     await h.pick(h.P, 'Yes, part of it'); await h.p.waitForTimeout(700); { const [x, y] = [await h.P.locator('.wheel').last().boundingBox(), await h.P.locator('.actions').boundingBox()]; assert.ok(x.y + x.height <= y.y + 1, 'the wheel opens in view') } await h.shot('2-phone')
   }),

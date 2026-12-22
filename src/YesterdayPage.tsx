@@ -3,7 +3,7 @@ import { Button } from '@mantine/core'
 import { IconAlertTriangleFilled, IconChevronDown, IconChevronLeft, IconChevronUp } from '@tabler/icons-react'
 import { Ask, calendar, items, Review, Sync, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
-import { CLIENT, describe, dur, GAP, KEYS, LONG_TIMER, money, PLANNED, TIMER_START, type Key } from './model'
+import { CLIENT, describe, dur, GAP, KEYS, LONG_TIMER, MIDNIGHT, money, PLANNED, TIMER_START, type Key } from './model'
 
 /** Wide enough to hold every flagged item at once, the way a map opens on all its pins. */
 const ALL: [number, number] = [12 * 60 + 50, 17 * 60 + 50]
@@ -27,7 +27,7 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
   const end = r.current?.key === 'timer' ? r.current.end : null
   const center: [number, number] = !zoomed ? ALL
     : active === 'gap' ? [GAP.from - 5, GAP.to + 5] : active === 'overlap' ? [13 * 60 + 35, 14 * 60 + 25]
-    : typeof end === 'number' ? [end - 75, end + 45] : r.disputed.includes('timer') ? [16 * 60 + 15, 17 * 60 + 15] : [TIMER_START, now]
+    : typeof end === 'number' ? [Math.min(end, MIDNIGHT) - 75, Math.min(end + 45, MIDNIGHT)] : r.disputed.includes('timer') ? [16 * 60 + 15, 17 * 60 + 15] : [TIMER_START, MIDNIGHT]
   const open = (k: Key) => { setLast(null); r.pick(k); setDetails(false); setUp(true) }
   const fold = () => { r.pick(active); r.go(null); setDetails(false); setUp(false) }
   const next = () => { setLast(null); setUp(false); r.pick(waiting[(waiting.indexOf(active!) + 1) % waiting.length]) }
@@ -48,7 +48,7 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
       {offline}
       <div className="day-map">
         {!up && notice}
-        <Timeline {...calendar(r, now)} now={now} center={center} fill={active === 'timer' && zoomed && typeof end !== 'number' ? undefined : 0.96} active={zoomed ? { timer: ['timer', 'p2'], overlap: ['a', 'b'], gap: ['gap', 'p1', 'p2'] }[active!] : null}
+        <Timeline {...calendar(r)} center={center} fill={active === 'timer' && zoomed && typeof end !== 'number' ? undefined : 0.96} active={zoomed ? { timer: ['timer', 'p2'], overlap: ['a', 'b'], gap: ['gap', 'p1', 'p2'] }[active!] : null}
           flags={zoomed && active === 'timer' ? ['timer'] : waiting} picked={active} onPick={open} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} />
       </div>
       <div className={up ? 'day-sheet up' : 'day-sheet'} ref={sheet} role={up ? 'dialog' : undefined} aria-label={up ? (details ? 'Changes' : card?.title) : undefined}>

@@ -113,7 +113,7 @@ test('a long timer can be right: keeping it changes nothing and it keeps countin
   assert.equal(m.total(m.entries(s.cloud, at + 10)), 560); assert.equal(m.total(m.entries(s.cloud, at + 10), 'today'), 562)
 })
 test('a timer can end after midnight, and each day gets its own hours', () => {
-  const list = m.entries(run(m.initial(), timer(1500)).cloud, at); assert.equal(m.total(list), 560); assert.equal(m.total(list, 'today'), 60); assert.equal(m.when(1500), '01:00 today')
+  const list = m.entries(run(m.initial(), timer(1500)).cloud, at); assert.equal(m.total(list), 560); assert.equal(m.total(list, 'today'), 60); assert.equal(m.when(1500), '01:00 next day')
 })
 
 test('check today is seen once, and a phone that saw it offline tells the others', () => {
