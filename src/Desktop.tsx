@@ -118,7 +118,7 @@ export function Desktop({ r, now, open, setOpen, onPreview, hello, endHello }: {
       {open === 'yesterday' && (
         <div className="veil">
           <div className={hello ? 'modal opening' : finished ? 'modal opening finished' : 'modal'} ref={box} role="dialog" aria-label="Check yesterday" onKeyDown={(e) => e.key === 'Escape' && close()}>
-            {hello && <Hello text="You have changes to make to yesterday’s work" note={<em className="pill">{alerts(r.left)}</em>} turn="yesterday" onDone={() => { endHello(); setTimeout(() => focusQuestion(r.root.current)) }} />}
+            {hello && <Hello text="Yesterday’s work needs a review" note={<em className="pill">{alerts(r.left)}</em>} turn="yesterday" onDone={() => { endHello(); setTimeout(() => focusQuestion(r.root.current)) }} />}
             {finished && <Checked r={r} online={state.phone.online} linked={r.linked} onDone={close} />}
             <div className="top" inert={hello || finished}>
               <div><h2>{fixed ? 'Yesterday' : 'Check yesterday'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>

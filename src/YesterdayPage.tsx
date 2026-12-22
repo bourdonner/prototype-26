@@ -45,7 +45,7 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
 
   return (
     <section className={zoomed ? 'day-page zoomed' : 'day-page'} aria-label="Check yesterday" onKeyDown={(e) => { if (e.key === 'Escape') { if (up) fold(); else onClose() } }}>
-      {hello && r.left > 0 && <Hello text="You have changes to make to yesterday’s work" note={<em className="pill">{alerts(r.left)}</em>} turn="yesterday" onDone={() => { endHello(); setTimeout(() => focusQuestion(sheet.current)) }} />}
+      {hello && r.left > 0 && <Hello text="Yesterday’s work needs a review" note={<em className="pill">{alerts(r.left)}</em>} turn="yesterday" onDone={() => { endHello(); setTimeout(() => focusQuestion(sheet.current)) }} />}
       {done && <Checked r={r} online={online} linked={online} notice={notice} onDone={onClose} />}
       <header className="day-top" inert={done}>
         <button className="round" aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={onClose}><IconChevronLeft size={22} /></button>

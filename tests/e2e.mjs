@@ -74,7 +74,7 @@ await Promise.all([
   }),
   flow('hello', W, async (h) => {
     const w = h.L.locator('.hello'), size = () => h.L.locator('.modal').evaluate((e) => getComputedStyle(e).clipPath)
-    assert.match(await w.innerText(), /^You have changes to make to yesterday’s work\s+3 alerts$/); const small = await size(); await h.p.waitForTimeout(900); await h.shot('1'); await w.waitFor({ state: 'detached', timeout: 9000 }); await h.p.waitForTimeout(800); assert.notEqual(await size(), small, 'it opens in full'); await h.shot('2')
+    assert.match(await w.innerText(), /^Yesterday’s work needs a review\s+3 alerts$/); const small = await size(); await h.p.waitForTimeout(900); await h.shot('1'); await w.waitFor({ state: 'detached', timeout: 9000 }); await h.p.waitForTimeout(800); assert.notEqual(await size(), small, 'it opens in full'); await h.shot('2')
     const [a, b] = [await h.L.locator('.total strong').boundingBox(), await h.L.locator('.total small').boundingBox()]; assert.ok(b.x > a.x + a.width - 1 && Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 8, 'hours and money share a line')
     await h.L.getByRole('button', { name: 'Skip' }).click(); await h.today(h.L); assert.match(await h.L.locator('[data-head=yesterday] strong').innerText(), /^18h 3/); await h.L.getByRole('button', { name: /^Check yesterday/ }).click(); assert.equal(await w.count(), 0, 'it is said once')
     await h.P.locator('.lock-card').click(); await h.P.locator('.hello').waitFor(); await h.p.waitForTimeout(700); await h.shot('3-phone'); await h.P.locator('.hello').waitFor({ state: 'detached', timeout: 9000 }); await h.P.getByRole('button', { name: 'Skip' }).click(); assert.equal(await h.P.locator('.day-page').count(), 0)
@@ -246,7 +246,7 @@ await Promise.all([
   flow('voice', W, async (h) => {
     await h.p.addInitScript(() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.ear = this } stop() { this.onend() } abort() {} } }); await h.p.reload(); await h.L.getByRole('dialog').waitFor(); await h.situation('No problems yesterday')
     const hear = async (t) => { await h.p.evaluate((t) => { window.ear.onresult({ results: [[{ transcript: t }]] }); }, t); await h.p.waitForTimeout(50) }, end = () => h.p.evaluate(() => window.ear.onend())
-    await h.P.locator('.lock-card').click(); const card = h.P.locator('.day-page'); await card.waitFor(); await h.shot('1-idle')
+    await h.P.locator('.lock-card').click(); const card = h.P.locator('.day-page'); await card.waitFor(); await h.past(h.P); await h.shot('1-idle')
     await card.getByRole('button', { name: 'Speak to the AI' }).click(); await hear('Move blog images to 2 pm'); await h.shot('2-listening'); await end(); await card.getByText('Proposed change, not applied').waitFor(); await h.shot('3-proposal'); assert.equal(await card.getByRole('button', { name: 'Done' }).count(), 0, 'only Apply or Discard'); assert.match(await card.locator('.today-cal .preview').innerText(), /14:00 to 17:00/, 'the calendar shows the proposal'); assert.match(await h.L.locator('.today-cal ul').innerText(), /14:30 to 16:00/, 'nothing changes before Apply')
     await card.getByRole('button', { name: 'Apply' }).click(); await h.settle(); assert.match(await h.L.locator('.today-cal ul').innerText(), /14:00 to 15:30/); assert.ok(await h.L.getByText('Today’s plan changed on another device').isVisible()); await h.shot('4-applied')
     await card.getByRole('button', { name: 'Undo' }).click(); await h.settle(); assert.match(await h.L.locator('.today-cal ul').innerText(), /13:00 to 14:30/)
