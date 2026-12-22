@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Button, CloseButton } from '@mantine/core'
 import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClock, IconDots, IconFileInvoice, IconFolder, IconLayoutSidebar, IconList, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconReceipt, IconSettings, IconSparkles, IconTag, IconTimeline, IconUmbrella, IconUser, IconUsers } from '@tabler/icons-react'
 import { aboutToday, NoticeCard } from './Notice'
@@ -5,6 +6,7 @@ import { TodayWork } from './Today'
 import { problem } from './YesterdayPage'
 import { calendar, waitingFor, Review, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
+import { Week } from './Week'
 import { CLIENT, clock, dur, GAP, money, planned, RATE, settled, MIDNIGHT, TIMER_START, when, type Key } from './model'
 
 const NAV = [
@@ -21,6 +23,7 @@ const hms = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) 
 /** The time tracker behind the review, rebuilt from a real account. Only what the task needs is interactive. */
 function Tracker({ r, now, onReview, onToday, onStop, covered }: { onToday: () => void; onStop: () => void; r: ReviewState; now: number; onReview: () => void; covered: boolean }) {
   const running = r.running
+  const [view, setView] = useState<'calendar' | 'list'>('calendar')
   const time = hms(Math.floor((now - TIMER_START) * 60))
   return (
     <div className="app" inert={covered}>
@@ -41,10 +44,10 @@ function Tracker({ r, now, onReview, onToday, onStop, covered }: { onToday: () =
           {running ? <button className="go stop" aria-label="Stop timer" onClick={onStop}><IconPlayerStopFilled size={16} /></button> : <span className="go"><IconPlayerPlayFilled size={16} /></span>}
           <IconDots size={18} />
         </div>
-        <div className="bar2"><span className="week"><IconChevronLeft size={16} /><IconCalendar size={18} />This week · W52<IconChevronRight size={16} /></span><span className="views"><IconCalendar size={18} /><b><IconList size={18} />List</b></span></div>
+        <div className="bar2"><span className="week"><IconChevronLeft size={16} /><IconCalendar size={18} />This week · W52<IconChevronRight size={16} /></span><span className="views" role="group" aria-label="View"><button aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}><IconCalendar size={18} aria-hidden="true" />Calendar</button><button aria-pressed={view === 'list'} onClick={() => setView('list')}><IconList size={18} aria-hidden="true" />List</button></span></div>
         <div className="bar3">Tracked<i><b style={{ width: `${Math.min(100, (r.saved / 1440) * 100)}%` }} /></i><span>{dur(r.saved)}</span></div>
         <div className="cols">
-          <div className="log">
+          {view === 'calendar' ? <Week r={r} now={now} covered={covered} onReview={onReview} onToday={onToday} /> : <div className="log">
             <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><Button size="xs" variant="subtle" onClick={onToday}>Check today, {dur(planned(r.today))} planned</Button><b>0m</b></div>
             <p className="none">No time recorded.</p>
             <div className="day"><h2>Yesterday</h2><span>Tue, Dec 22</span>
@@ -53,7 +56,7 @@ function Tracker({ r, now, onReview, onToday, onStop, covered }: { onToday: () =
             <ul>{[...r.list].reverse().map((e) => (
               <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><strong>{e.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>{clock(e.start)} – {e.disputed ? '?' : e.running ? 'still running' : when(e.end)}</span><b>{e.disputed ? '?' : dur(e.end - e.start)}</b></li>
             ))}</ul>
-          </div>
+          </div>}
           <aside className="goals" aria-label="Goals and tasks">
             <h2>Goals</h2><div className="ghost">Work 5 hours every day<small>Example</small></div>
             <h2>Tasks</h2><div className="task"><b>Homepage design</b><em><IconFolder size={14} />{CLIENT}</em></div><div className="ghost">Add a task</div>
@@ -80,7 +83,7 @@ export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; 
   const asksTimer = r.active === 'timer' && r.asking === 'question'
   return (
     <>
-      <Tracker r={r} now={now} covered={!!open} onToday={() => setOpen('today')} onReview={() => { r.reset(); setOpen('yesterday') }} onStop={() => { setOpen('yesterday'); if (r.record.timer) r.go('timer') }} />
+      <Tracker r={r} now={now} covered={!!open} onToday={() => setOpen('today')} onReview={() => { r.reset(); setOpen('yesterday') }} onStop={() => { r.reset(); setOpen('yesterday'); if (r.record.timer) r.go('timer') }} />
       {!open && notice && <div className="toast">{notice}</div>}
       {open === 'today' && (
         <div className="veil">

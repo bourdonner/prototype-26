@@ -11,7 +11,7 @@ import { overlapIn, splitBlock, twoTasks } from './plan'
 const STEP = 15
 
 /** Everything Check today needs on one device. Changes stay a draft on the calendar until they are saved. */
-function useToday(r: ReviewState, auto: boolean) {
+export function useToday(r: ReviewState, auto: boolean) {
   const plan = r.today
   const mixed = (b: Block) => !!twoTasks(b) && !r.kept.includes(b.label)
   const hint = r.linked ? plan.find(mixed) : undefined
@@ -36,7 +36,12 @@ function useToday(r: ReviewState, auto: boolean) {
   }
   const send = (today: Block[], text: string) => r.dispatch({ type: 'plan', today, text, by: r.device, at: r.at })
   const save = (after: Block[], text: string) => { const next = [...after].sort((a, b) => a.start - b.start); send(next, text); setLast({ before: plan, after: next }); setPicked(null) }
+  /** The edges that can be dragged, between the first and the last time allowed. */
+  const grips = (live: Live, lo: number, hi: number): { edge: Edge; label: string; at: number; min: number; max: number }[] => !block ? [] : mode === 'split'
+    ? [{ edge: 'switch', label: 'Start of the second task', at: live?.at ?? at, min: block.start + STEP, max: block.end - STEP }]
+    : [{ edge: 'from', label: `Start of ${block.label}`, at: live?.edge === 'from' ? live.at : from, min: lo, max: to - STEP }, { edge: 'to', label: `End of ${block.label}`, at: live?.edge === 'to' ? live.at : to, min: from + STEP, max: hi }]
   return {
+    grips, forget: () => setLast(null),
     r, plan, hint, block, mode, at, from, to, draft, send, save, proposal, setProposal, changed: !!times,
     pick: (id: string | null) => { clear(); setPicked(id) },
     move: (edge: Edge, v: number) => (edge === 'switch' ? setCut(v) : setTimes({ from: edge === 'from' ? v : from, to: edge === 'to' ? v : to })),
@@ -75,9 +80,7 @@ function Calendar({ t, zoom }: { t: Today; zoom?: boolean }) {
   const lane = (b: Block, i: number) => (shown.some((o) => o !== b && o.start < b.end && b.start < o.end) ? (i % 2 ? ' lane-b' : ' lane-a') : '')
   const same = (b: Block) => plan.some((p) => p.id === b.id && p.start === b.start && p.end === b.end && p.label === b.label)
   const hours = Array.from({ length: Math.floor((end - start) / 60) + 1 }, (_, i) => Math.ceil(start / 60) * 60 + i * 60).filter((h) => h <= end)
-  const grips: { edge: Edge; label: string; at: number; min: number; max: number }[] = !block ? [] : mode === 'split'
-    ? [{ edge: 'switch', label: 'Start of the second task', at: live?.at ?? t.at, min: block.start + STEP, max: block.end - STEP }]
-    : [{ edge: 'from', label: `Start of ${block.label}`, at: live?.edge === 'from' ? live.at : t.from, min: start + 15, max: t.to - STEP }, { edge: 'to', label: `End of ${block.label}`, at: live?.edge === 'to' ? live.at : t.to, min: t.from + STEP, max: end - 15 }]
+  const grips = t.grips(live, start + 15, end - 15)
   return (
     <div className={live ? 'tl today-cal dragging' : 'tl today-cal'}>
       {!zoom && <div className="tl-head" aria-hidden="true"><span /><span>Planned{block && <em>{mode === 'split' ? 'Set the split time here' : 'Set the hours here'}</em>}</span></div>}
@@ -101,7 +104,7 @@ function Calendar({ t, zoom }: { t: Today; zoom?: boolean }) {
   )
 }
 
-function Form({ t, onCancel }: { t: Today; onCancel?: () => void }) {
+export function Form({ t, onCancel }: { t: Today; onCancel?: () => void }) {
   const { block, mode, plan, r } = t
   if (!block) return null
   const next = t.draft(), warn = overlapIn(next)

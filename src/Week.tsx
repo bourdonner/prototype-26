@@ -1,0 +1,143 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Button, CloseButton } from '@mantine/core'
+import { IconCheck, IconLayersIntersect, IconSparkles } from '@tabler/icons-react'
+import { Adjust, Grip, withLive, type Live } from './Adjust'
+import { Ask, calendar, waitingFor, type ReviewState } from './Review'
+import { Form, useToday } from './Today'
+import { problem } from './YesterdayPage'
+import type { Answer } from './Question'
+import { clock, dur, GAP, MIDNIGHT as DAY, PLAN, PLANNED, planned, TIMER_START, when, type Key } from './model'
+
+const NAME: Record<Key, string> = { timer: 'Client call', overlap: 'Homepage layout and Homepage copy', gap: '14:30 to 16:30' }
+const OTHERS = [['21', 'Mon'], ['24', 'Thu'], ['25', 'Fri'], ['26', 'Sat'], ['27', 'Sun']]
+const HOURS = Array.from({ length: 23 }, (_, i) => (i + 1) * 60)
+/** The working part of the day fits the screen. Earlier hours are a scroll away. */
+const FIRST = 7.5 * 60
+
+/** The week behind the checks. It draws what is saved, from any device, and everything on it can be changed here too. */
+export function Week({ r, now, covered, onReview, onToday }: { r: ReviewState; now: number; covered: boolean; onReview: () => void; onToday: () => void }) {
+  const t = useToday(r, false)
+  const [key, setKey] = useState<Key | null>(null)
+  const [saved, setSaved] = useState<{ key: Key; before: Answer | null } | null>(null)
+  const [live, setLive] = useState<Live>(null)
+  const [room, setRoom] = useState(0)
+  const box = useRef<HTMLDivElement>(null), pop = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = box.current!, read = () => setRoom(el.clientHeight)
+    read()
+    const o = new ResizeObserver(read); o.observe(el)
+    return () => o.disconnect()
+  }, [])
+  const px = Math.max(44 * 16, room) / (DAY - FIRST), y = (min: number) => min * px
+  useEffect(() => { if (room) box.current!.scrollTop = y(FIRST) }, [room])
+
+  const cal = calendar(r)
+  const entries = withLive(cal.entries, key ? live : null).map((e) => ({ ...e, end: Math.min(e.end, DAY), until: e.end }))
+  const a = entries.find((e) => e.id === 'a')!, b = entries.find((e) => e.id === 'b')!
+  const twice = a.end > b.start
+  /** What an entry from yesterday still takes of today. It is drawn here, but its hours stay on the day it started. */
+  const rest = entries.find((e) => e.until > DAY && !e.disputed)
+  const flags = waitingFor(r)
+  const { block } = t
+  const today = t.draft(key ? null : live).map((x) => ({ ...x, start: x.start - DAY, end: x.end - DAY })).sort((p, q) => p.start - q.start)
+  const same = (x: { id: string; start: number; end: number }) => r.today.some((p) => p.id === x.id && p.start - DAY === x.start && p.end - DAY === x.end)
+
+  const close = () => { if (key) r.reset(); setKey(null); setLive(null); t.pick(null) }
+  const open = (k: Key) => { t.pick(null); setSaved(null); setKey(k); if (flags.includes(k)) r.pick(k); else r.go(k) }
+  const openToday = (id: string) => { if (key) r.reset(); setKey(null); setSaved(null); t.forget(); t.pick(id) }
+  // A check on top, or the same item answered on another device, closes what was open here.
+  useEffect(() => { if (covered) { setKey(null); setSaved(null); t.pick(null); t.forget() } }, [covered])
+  useEffect(() => { if (key && r.active !== key) setKey(null) }, [key, r.active])
+  const undo = () => { if (!saved) return; if (saved.before) r.answer(saved.before); else r.clear(saved.key); setSaved(null) }
+
+  const chosen = key ?? block?.id
+  const range = key === 'timer' ? [TIMER_START, DAY] : key === 'gap' ? [GAP.from, GAP.to] : key ? [a.start, b.end] : block ? [block.start - DAY, block.end - DAY] : null
+  useLayoutEffect(() => {
+    const el = pop.current, scroll = box.current!
+    if (!el || !range) return
+    const top = y(range[0]), bottom = y(range[1])
+    if (top < scroll.scrollTop || bottom > scroll.scrollTop + scroll.clientHeight) scroll.scrollTop = top - 60
+    // The panel sits beside the day and slides up when it would not fit.
+    const place = () => {
+      const day = scroll.querySelector<HTMLElement>(key ? '[data-day=yesterday]' : '[data-day=today]')!, frame = el.offsetParent
+      // On a narrow screen the panel is fixed to the bottom instead.
+      if (!frame) return
+      el.style.left = `${Math.min(day.offsetLeft + day.offsetWidth + 10, frame.clientWidth - el.offsetWidth - 12)}px`
+      el.style.top = `${Math.max(8, Math.min(scroll.offsetTop + top - scroll.scrollTop, frame.clientHeight - el.offsetHeight - 12))}px`
+    }
+    place()
+    const o = new ResizeObserver(place); o.observe(el); scroll.addEventListener('scroll', place)
+    return () => { o.disconnect(); scroll.removeEventListener('scroll', place) }
+  }, [chosen, room])
+  useEffect(() => { if (chosen) pop.current?.querySelector<HTMLElement>('[data-question]')?.focus({ preventScroll: true }) }, [chosen])
+  const leave = () => { close(); box.current?.focus({ preventScroll: true }) }
+
+  const height = (from: number, to: number) => Math.max(14, (to - from) * px - 2)
+  const place = (from: number, to: number) => ({ top: y(from) + 1, height: height(from, to) })
+  const span = (k: Key) => (k === 'timer' ? [TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? DAY] : k === 'gap' ? [GAP.from, GAP.to] : [a.start, b.end])
+  const tone = (on: boolean) => (on ? ' now' : '')
+  const isKey = (id: string) => key === id || (key === 'overlap' && (id === 'a' || id === 'b'))
+  const empty = (d: string[]) => <div className="wk-day" key={d[0]} aria-hidden="true"><i /><i /></div>
+  const head = (d: string[]) => <div className="wk-head other" key={d[0]}><b>{d[0]}</b><span>{d[1]}<small>– / –</small></span></div>
+  return (
+    <div className={live ? 'wk dragging' : 'wk'} onKeyDown={(e) => { if (e.key === 'Escape' && chosen) { e.stopPropagation(); leave() } }}>
+      <div className="wk-row wk-heads">
+        <span />
+        {head(OTHERS[0])}
+        <div className="wk-head" data-head="yesterday"><b>22</b><span>Tue<small>{twice && !live && <IconLayersIntersect size={14} role="img" aria-label="Overlapping entries" />}<strong>{dur(r.saved)}</strong> / {dur(PLANNED)}</small></span>
+          {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : r.clean ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />No items to check</span> : <Button size="xs" variant="default" onClick={onReview}>See what changed</Button>}</div>
+        <div className="wk-head is-today" data-head="today"><b>23</b><span>Wed<small><strong>0m</strong> / {dur(planned(r.today))}</small></span><Button size="xs" variant="default" onClick={onToday}>Check today</Button></div>
+        {OTHERS.slice(1).map(head)}
+      </div>
+      <div className="wk-scroll" ref={box} tabIndex={0} role="group" aria-label="Week calendar">
+        {room > 0 && <div className="wk-row wk-body" style={{ height: y(DAY) }}>
+          <div className="wk-hours" aria-hidden="true">{HOURS.map((h) => <span key={h} style={{ top: y(h) }}>{clock(h)}</span>)}</div>
+          {empty(OTHERS[0])}
+          <div className="wk-day" data-day="yesterday">
+            <ul aria-label="Planned yesterday">{PLAN.map((p) => <li key={p.id} className="block plan" style={place(p.start, p.end)}><strong>{p.label}</strong><span>{clock(p.start)} – {clock(p.end)}</span></li>)}</ul>
+            <ul aria-label="Recorded yesterday">
+              {cal.focus && !entries.some((e) => e.id === 'gap') && <li className={`hole${cal.focus.text === 'Nothing recorded' ? '' : ' answered'}${tone(key === 'gap')}`} style={place(cal.focus.from, cal.focus.to)}>{cal.focus.text}</li>}
+              {entries.map((e) => {
+                const lane = twice && (e.id === 'a' || e.id === 'b') ? ` lane-${e.id}` : ''
+                return <li key={e.id} className={`block rec${lane}${e.running ? ' running' : ''}${e.disputed ? ' disputed' : ''}${e.until > DAY ? ' over' : ''}${cal.preview.includes(e.id) ? ' preview' : ''}${tone(isKey(e.id))}`} style={place(e.start, e.end)}>
+                  <strong>{e.label}</strong><span>{e.disputed ? cal.disputedText[e.id as 'timer' | 'gap'] : e.running ? '16:30, still running' : `${clock(e.start)} – ${when(e.until)}`}</span>
+                  {!e.disputed && !lane && height(e.start, e.end) > 60 && <span>{dur(e.until - e.start)}</span>}
+                  {e.until > DAY && !e.disputed && <span className="past">Continues after midnight</span>}
+                </li>
+              })}
+              {key === 'timer' && cal.dropped && !live && <li className="dropped" style={place(cal.dropped[0], DAY)}>{dur(cal.dropped[1] - cal.dropped[0])} not counted</li>}
+              <li className={twice ? 'twice' : 'twice gone'} aria-hidden={!twice} style={{ top: y(b.start), height: Math.max(0, a.end - b.start) * px }}><span>{twice && `${dur(a.end - b.start)} counted twice`}</span></li>
+              {!covered && (['overlap', 'gap', 'timer'] as Key[]).filter((k) => k !== key && (k !== 'timer' || entries.some((e) => e.id === 'timer') || flags.includes(k))).map((k) => {
+                const [from, to] = span(k), flag = flags.includes(k)
+                return <li key={k} className={`pin ${k}${flag ? '' : ' settled'}`} style={{ top: y(from), height: (to - from) * px }}><button aria-label={flag ? `Check: ${problem(k, r.disputed.includes(k), now).title}` : `Adjust: ${NAME[k]}`} onClick={() => open(k)}>{flag && <i aria-hidden="true">!</i>}</button></li>
+              })}
+              {key && r.adjusting === key && <Adjust key={key} k={key} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={r.adjust} />}
+            </ul>
+          </div>
+          <div className="wk-day is-today" data-day="today">
+            <ul aria-label="Planned today">
+              {today.map((x) => <li key={x.id} className={`block plan${tone(!!block && (x.id === block.id || x.id === `${block.id}-2`))}${same(x) ? '' : ' preview'}`} style={place(x.start, x.end)}><strong>{x.label}</strong><span>{clock(x.start)} – {clock(x.end)}</span></li>)}
+              {!covered && r.today.filter((x) => x.id !== block?.id).map((x) => <li key={x.id} className={x === t.hint ? 'pin tip' : 'pin settled'} style={{ top: y(x.start - DAY), height: (x.end - x.start) * px }}><button aria-label={`${x === t.hint ? 'Split' : 'Adjust'}: ${x.label}`} onClick={() => openToday(x.id)}>{x === t.hint && <i aria-hidden="true"><IconSparkles size={14} /></i>}</button></li>)}
+              {block && t.grips(live, DAY, DAY * 2 - 1).map((g) => <Grip key={g.edge} {...g} set y={(m) => y(m - DAY)} px={px} step={15} snap={15} say={clock} live={live} setLive={setLive} commit={t.move} length={t.mode === 'edit' ? t.to - t.from : 0} />)}
+            </ul>
+            <ul aria-label="Recorded today">
+              {rest && <li className={`block rec rest${rest.running ? ' running' : ''}${cal.preview.includes(rest.id) ? ' preview' : ''}${tone(key === 'timer')}`} style={{ top: 0, height: height(0, rest.until - DAY) }}><strong>{rest.label}</strong><span>{rest.running ? 'Still running' : `Ended at ${clock(rest.until)}`}</span><span>Counted on Tue</span></li>}
+              {rest && !covered && key !== 'timer' && <li className={`pin${flags.includes('timer') ? '' : ' settled'}`} style={{ top: 0, height: height(0, rest.until - DAY) }}><button aria-label="Continued from Tue: Client call" onClick={() => open('timer')} /></li>}
+            </ul>
+            <div className="wk-now" role="img" aria-label={`Now, ${clock(now)}`} style={{ top: y(now - DAY) }} />
+          </div>
+          {OTHERS.slice(1).map(empty)}
+        </div>}
+      </div>
+      {chosen && !covered && (
+        <div className="wk-pop" ref={pop} role="dialog" aria-label={key ? 'Adjust yesterday' : 'Adjust today'}>
+          <CloseButton className="wk-x" aria-label="Close" onClick={leave} />
+          {key ? r.active === key && <Ask r={r} onSave={() => { const { by: _by, at: _at, ...rest } = r.record[key] ?? ({} as never); setSaved({ key, before: r.record[key] ? ({ key, ...(rest as object) } as Answer) : null }); setKey(null) }} /> : <Form key={block!.id} t={t} />}
+        </div>
+      )}
+      {!covered && !chosen && (saved
+        ? <div className="wk-saved"><p role="status">Yesterday updated. {dur(r.saved)} recorded.</p><Button size="xs" variant="default" onClick={undo}>Undo</Button><CloseButton aria-label="Dismiss" onClick={() => setSaved(null)} /></div>
+        : t.undo && <div className="wk-saved"><p role="status">Plan updated. {dur(planned(r.today))} planned.</p><Button size="xs" variant="default" onClick={t.undo}>Undo</Button><CloseButton aria-label="Dismiss" onClick={t.forget} /></div>)}
+    </div>
+  )
+}
