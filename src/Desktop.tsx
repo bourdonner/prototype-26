@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, CloseButton } from '@mantine/core'
 import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClock, IconDots, IconFileInvoice, IconFolder, IconLayoutSidebar, IconList, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconReceipt, IconSettings, IconSparkles, IconTag, IconTimeline, IconUmbrella, IconUser, IconUsers } from '@tabler/icons-react'
 import { aboutToday, NoticeCard } from './Notice'
-import { TodayWork } from './Today'
+import { TodayHello, TodayWork, type TodayPhase } from './Today'
 import { problem } from './YesterdayPage'
-import { calendar, waitingFor, Review, type ReviewState } from './Review'
+import { alerts, calendar, waitingFor, Review, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
 import { PlanSwitch } from './PlanSwitch'
 import { focusQuestion } from './focus'
+import { Checked } from './Checked'
 import { Hello } from './Hello'
 import { Week } from './Week'
 import { CLIENT, clock, dur, GAP, money, nameOf, planned, RATE, settled, MIDNIGHT, TIMER_START, when, type Key } from './model'
@@ -60,7 +61,7 @@ function Tracker({ r, now, onReview, onToday, onStop, covered, noPlan, setNoPlan
             <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><Button size="xs" variant="subtle" onClick={onToday}>Check today, {dur(planned(r.today))} planned</Button><b>0m</b></div>
             <p className="none">No time recorded.</p>
             <div className="day"><h2>Yesterday</h2><span>Tue, Dec 22</span>
-              {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <span className="pill ok"><IconCheck size={14} aria-hidden="true" />{r.clean ? 'No items to check' : 'Checked'}</span>}
+              {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <span className="pill ok"><IconCheck size={14} aria-hidden="true" />{r.clean ? 'No alerts' : 'Checked'}</span>}
               <b>{dur(r.saved)}</b></div>
             <ul>{[...r.list].reverse().map((e) => (
               <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><strong>{e.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>{clock(e.start)} – {e.disputed ? '?' : e.running ? 'still running' : when(e.end)}</span><b>{e.disputed ? '?' : dur(e.end - e.start)}</b></li>
@@ -75,9 +76,27 @@ function Tracker({ r, now, onReview, onToday, onStop, covered, noPlan, setNoPlan
 
 export type Check = 'yesterday' | 'today'
 
+function TodayModal({ r, notice, onPreview, onClose }: { r: ReviewState; notice: React.ReactNode; onPreview: () => void; onClose: () => void }) {
+  const [phase, setPhase] = useState<TodayPhase>(r.todaySeen ? 'work' : 'hello')
+  const root = useRef<HTMLDivElement>(null), still = phase !== 'work'
+  return (
+    <div className="veil">
+      <div className={still ? 'modal opening' : 'modal'} ref={root} role="dialog" aria-label="Check today" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+        <TodayHello r={r} phase={phase} onWork={() => { setPhase('work'); setTimeout(() => focusQuestion(root.current)) }} onClose={onClose} />
+        <div className="top" inert={still}>
+          <div><h2>Check today</h2><p>Wednesday, December 23 · {CLIENT}, ${RATE}/h</p></div>
+          <div className="sum"><div className="total"><strong key={planned(r.today)} className="roll">{dur(planned(r.today))} planned</strong><small>{money(planned(r.today))}</small></div><CloseButton size="lg" aria-label="Close" onClick={onClose} /></div>
+        </div>
+        <TodayWork r={r} still={still} notice={notice} onPreview={onPreview} onDone={() => setPhase('planned')} />
+      </div>
+    </div>
+  )
+}
+
 export function Desktop({ r, now, open, setOpen, onPreview, hello, endHello }: { hello: boolean; endHello: () => void; r: ReviewState; now: number; open: Check | null; setOpen: (v: Check | null, wait?: number) => void; onPreview: () => void }) {
   const { state, dispatch, at } = r
   const [noPlan, setNoPlan] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
   const n = state.notice.laptop
   const notice = n && <NoticeCard key={n.kind} notice={n} device="laptop" state={state} onUndo={() => r.act({ type: 'undo', by: 'laptop', at })} onRedo={() => r.act({ type: 'redo', by: 'laptop', at })} onDismiss={() => dispatch({ type: 'dismiss', device: 'laptop' })} />
   /** Check yesterday comes first, because it is about a problem. Check today follows, unless it was already seen. */
@@ -88,40 +107,33 @@ export function Desktop({ r, now, open, setOpen, onPreview, hello, endHello }: {
     r.reset(); setOpen(null)
   }
   const fixed = settled(state)
+  const finished = fixed && !r.editing
+  useEffect(() => { if (finished && open === 'yesterday') focusQuestion(box.current) }, [finished, open])
   const asksTimer = r.active === 'timer' && r.asking === 'question'
   return (
     <>
       <Tracker noPlan={noPlan} setNoPlan={setNoPlan} r={r} now={now} covered={!!open} onToday={() => setOpen('today')} onReview={() => { r.reset(); setOpen('yesterday') }} onStop={() => { r.reset(); setOpen('yesterday'); if (r.record.timer) r.go('timer') }} />
       {!open && notice && <div className="toast">{notice}</div>}
-      {open === 'today' && (
-        <div className="veil">
-          <div className="modal" role="dialog" aria-label="Check today" onKeyDown={(e) => e.key === 'Escape' && close()}>
-            <div className="top">
-              <div><h2>Check today</h2><p>Wednesday, December 23 · {CLIENT}, ${RATE}/h</p></div>
-              <div className="sum"><div className="total"><strong key={planned(r.today)} className="roll">{dur(planned(r.today))} planned</strong><small>{money(planned(r.today))}</small></div><CloseButton size="lg" aria-label="Close" onClick={close} /></div>
-            </div>
-            <TodayWork r={r} notice={n && aboutToday(n) && notice} onPreview={onPreview} onDone={close} />
-          </div>
-        </div>
-      )}
+      {open === 'today' && <TodayModal r={r} notice={n && aboutToday(n) && notice} onPreview={onPreview} onClose={close} />}
       {open === 'yesterday' && (
         <div className="veil">
-          <div className={hello ? 'modal opening' : 'modal'} role="dialog" aria-label="Check yesterday" onKeyDown={(e) => e.key === 'Escape' && close()}>
-            {hello && <Hello left={r.left} onDone={() => { endHello(); setTimeout(() => focusQuestion(r.root.current)) }} />}
-            <div className="top" inert={hello}>
+          <div className={hello ? 'modal opening' : finished ? 'modal opening finished' : 'modal'} ref={box} role="dialog" aria-label="Check yesterday" onKeyDown={(e) => e.key === 'Escape' && close()}>
+            {hello && <Hello text="You have changes to make to yesterday’s work" note={<em className="pill">{alerts(r.left)}</em>} turn="yesterday" onDone={() => { endHello(); setTimeout(() => focusQuestion(r.root.current)) }} />}
+            {finished && <Checked r={r} online={state.phone.online} linked={r.linked} onDone={close} />}
+            <div className="top" inert={hello || finished}>
               <div><h2>{fixed ? 'Yesterday' : 'Check yesterday'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>
               <div className="sum">
                 <PlanSwitch hidden={noPlan} onChange={setNoPlan} />
-                {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span> : <span className="pill">{r.left} to check</span>}
+                {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span> : <span className="pill">{alerts(r.left)}</span>}
                 <div className="total"><strong key={dur(r.saved)} className={fixed ? 'roll' : 'off roll'}>{dur(r.saved)}</strong><small>{money(r.saved)}</small></div>
                 {!fixed && <Button size="xs" variant="default" onClick={close}>Skip</Button>}
                 <CloseButton size="lg" aria-label={fixed ? 'Close' : 'Close and finish later'} onClick={close} />
               </div>
             </div>
-            <div className="work" inert={hello}>
+            <div className="work" inert={hello || finished}>
               <Timeline noPlan={noPlan} {...calendar(r)} center={asksTimer ? [TIMER_START, MIDNIGHT] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null}
                 flags={waitingFor(r).filter((k) => k !== r.active)} picked={null} onPick={r.pick} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} settled={r.settled} onChange={r.go} adjust={r.adjusting} onAdjust={r.adjust} />
-              <div className="panel">{n && !aboutToday(n) && notice}<Review r={r} />{fixed && !r.editing && <Button size="md" className="finish" onClick={close}>Done</Button>}</div>
+              <div className="panel">{n && !aboutToday(n) && notice}{!finished && <Review r={r} />}</div>
             </div>
           </div>
         </div>

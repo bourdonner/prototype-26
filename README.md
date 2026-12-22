@@ -35,7 +35,7 @@ The tracker shows the week as planned next to recorded, and always draws what is
 Three ways, one control. Click a time to open the wheel, or just type: the active part is highlighted and two digits move on to the minutes. Or drag the edge on the calendar.
 
 ## First words
-Check yesterday first appears as a small card with one sentence, then opens in full. It can be skipped at any moment, and a click goes straight on. With reduced motion there is no movement.
+Check yesterday first appears as a small card with one sentence, then opens in full. It can be skipped at any moment, and a click goes straight on. The sun and the moon turn back a day for yesterday and ahead to tonight for today. When each check is done they return to now, with a check mark. With reduced motion there is no movement.
 
 ## Sync
 The device that saves shows its change at once. The other one keeps what it had until the change arrives, and both show a small "Syncing devices" panel, then "All devices synced". Offline, the panel says that it is not synced. The delay is simulated: there is no server.
@@ -61,7 +61,7 @@ The plan sits on the calendar. Click a block to drag its edges, set the times on
 - Every answer shows the new total before it is saved.
 - If two devices disagree, the entry stays out of the total until the person chooses. The newest edit does not win silently.
 - A device only gets a message about changes made on another one. Messages never name a device, because the app cannot be sure which one it was.
-- Every change stays in the history and can be undone from either device.
+- Every change can be undone from either device.
 
 ## Assumptions
 - 8h is a starting threshold for a timer left on. It needs real usage data to be tuned.

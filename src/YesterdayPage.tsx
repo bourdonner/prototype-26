@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@mantine/core'
 import { IconAlertTriangleFilled, IconChevronDown, IconChevronLeft, IconChevronUp } from '@tabler/icons-react'
-import { Ask, calendar, items, Review, Sync, waitingFor, type ReviewState } from './Review'
+import { alerts, Ask, calendar, Review, waitingFor, type ReviewState } from './Review'
 import { CONFLICT, TITLE } from './Question'
 import { Timeline } from './Timeline'
 import { Hello } from './Hello'
-import { CLIENT, describe, dur, GAP, KEYS, MIDNIGHT, money, PLANNED, TIMER_START, type Key } from './model'
+import { Checked } from './Checked'
+import { describe, dur, GAP, KEYS, MIDNIGHT, TIMER_START, type Key } from './model'
 import { focusQuestion } from './focus'
 
 /** Wide enough to hold every flagged item at once, the way a map opens on all its pins. */
@@ -25,7 +26,7 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
   const { active } = r
   const waiting = waitingFor(r)
   const saved = last && r.record[last]?.by === 'phone' && !r.disputed.includes(last) ? last : null
-  const asking = !!active && !details
+  const asking = !!active && !details, done = !active && !details
   const zoomed = up && !!active && (asking || !!r.editing)
   const end = r.current?.key === 'timer' ? r.current.end : null
   const center: [number, number] = !zoomed ? ALL
@@ -39,24 +40,25 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
   const first = useRef(true)
   useEffect(() => {
     if (first.current) { first.current = false; return }
-    focusQuestion(sheet.current)
+    focusQuestion(done ? sheet.current!.parentElement : sheet.current)
   }, [up, details, active])
 
   return (
     <section className={zoomed ? 'day-page zoomed' : 'day-page'} aria-label="Check yesterday" onKeyDown={(e) => { if (e.key === 'Escape') { if (up) fold(); else onClose() } }}>
-      {hello && r.left > 0 && <Hello left={r.left} onDone={() => { endHello(); setTimeout(() => focusQuestion(sheet.current)) }} />}
-      <header className="day-top">
+      {hello && r.left > 0 && <Hello text="You have changes to make to yesterday’s work" note={<em className="pill">{alerts(r.left)}</em>} turn="yesterday" onDone={() => { endHello(); setTimeout(() => focusQuestion(sheet.current)) }} />}
+      {done && <Checked r={r} online={online} linked={online} notice={notice} onDone={onClose} />}
+      <header className="day-top" inert={done}>
         <button className="round" aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={onClose}><IconChevronLeft size={22} /></button>
-        <div><h2>{r.left ? 'Check yesterday' : 'Yesterday is checked'}</h2><p>{r.left > 0 && `${items(r.left)} · `}<strong key={dur(r.saved)} className="hours roll">{dur(r.saved)}</strong> recorded</p></div>
+        <div><h2>{r.left ? 'Check yesterday' : 'Yesterday is checked'}</h2><p>{r.left > 0 && `${alerts(r.left)} · `}<strong key={dur(r.saved)} className="hours roll">{dur(r.saved)}</strong> recorded</p></div>
         {r.left > 0 && <Button className="day-skip" size="xs" variant="default" onClick={onClose}>Skip</Button>}
       </header>
       {offline}
-      <div className="day-map">
-        {!up && notice}
+      <div className="day-map" inert={done}>
+        {!up && !done && notice}
         <Timeline tabs {...calendar(r)} center={center} fill={zoomed ? 0.72 : 0.96} active={zoomed ? { timer: ['timer', 'p2'], overlap: ['a', 'b'], gap: ['gap', 'p1', 'p2'] }[active!] : null}
           flags={waiting.filter((k) => !zoomed || (k !== active || !r.adjusting) && active !== 'timer')} picked={active} onPick={open} settled={zoomed && active === 'timer' ? [] : r.settled} onChange={(k) => { setLast(null); setDetails(true); setUp(true); r.go(k) }} adjust={zoomed ? r.adjusting : null} onAdjust={r.adjust} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} />
       </div>
-      <div className={up ? 'day-sheet up' : 'day-sheet'} ref={sheet} role={up ? 'dialog' : undefined} aria-label={up ? (details ? 'Changes' : card?.title) : undefined}>
+      <div className={up ? 'day-sheet up' : 'day-sheet'} ref={sheet} inert={done} role={up ? 'dialog' : undefined} aria-label={up ? (details ? 'Changes' : card?.title) : undefined}>
         <div className="day-grip">
         {details ? <h2 tabIndex={-1} data-question>Changes</h2> : <div className="steps-bar" role="img" aria-label={`${KEYS.length - r.left} of ${KEYS.length} checked`}>{KEYS.map((k) => <i key={k} className={!waiting.includes(k) ? 'past' : k === active ? 'here' : ''} />)}</div>}
         {up && <button className="fold" aria-label="Back to the calendar" onClick={fold}><IconChevronDown size={22} /></button>}
@@ -68,13 +70,7 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
             <button className="peek" data-question aria-expanded={false} onClick={() => open(active!)}>
               <IconAlertTriangleFilled size={22} aria-hidden="true" /><span><b>{card.title}</b><small>{card.text}</small></span><IconChevronUp size={20} aria-hidden="true" />
             </button>
-          ) : (
-            <div className="result">
-              <div className="big" tabIndex={-1} data-question>{dur(r.saved)}<span>Recorded yesterday, {dur(PLANNED)} planned</span><span>{money(r.saved)} for {CLIENT}</span></div>
-              <Sync on={online} here={online} />
-              <div className="two"><Button size="md" variant="default" onClick={() => { setLast(null); setDetails(true); setUp(true) }}>View changes</Button><Button size="md" onClick={onClose}>Done</Button></div>
-            </div>
-          )}
+          ) : null}
       </div>
     </section>
   )

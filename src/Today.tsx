@@ -1,3 +1,4 @@
+import { Hello } from './Hello'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, Group } from '@mantine/core'
 import { IconChevronDown, IconChevronLeft, IconChevronUp, IconSparkles } from '@tabler/icons-react'
@@ -144,12 +145,20 @@ const Undo = ({ t }: { t: Today }) => t.undo && <div className="saved"><p role="
 const Speak = ({ t }: { t: Today }) => <Voice plan={t.plan} online={t.r.linked} onPending={t.setProposal} onApply={t.send} />
 
 /** Laptop: the calendar next to what can be changed, like Check yesterday. */
-export function TodayWork({ r, notice, onPreview, onDone }: { r: ReviewState; notice: React.ReactNode; onPreview: () => void; onDone: () => void }) {
+export type TodayPhase = 'hello' | 'work' | 'planned'
+/** Goes ahead to tonight before the plan, and back to now after it. */
+export function TodayHello({ r, phase, onWork, onClose }: { r: ReviewState; phase: TodayPhase; onWork: () => void; onClose: () => void }) {
+  const total = planned(r.today)
+  if (phase === 'hello') return <Hello key="hello" text={`${dur(total)} planned today`} note={`${money(total)} for ${CLIENT}`} turn="tonight" onDone={onWork} />
+  return phase === 'planned' ? <Hello key="planned" text="Today is planned" note={`${dur(total)} · ${money(total)} for ${CLIENT}`} turn="from-tonight" done onDone={onClose} /> : null
+}
+
+export function TodayWork({ r, still, notice, onPreview, onDone }: { still: boolean; r: ReviewState; notice: React.ReactNode; onPreview: () => void; onDone: () => void }) {
   const t = useToday(r, true)
   const root = useRef<HTMLDivElement>(null), first = useRef(true)
   useEffect(() => { if (first.current) { first.current = false; return } focusQuestion(root.current) }, [t.block?.id])
   return (
-    <div className="work">
+    <div className="work" inert={still}>
       <Calendar t={t} />
       <div className="panel" ref={root}>
         {notice}
@@ -168,16 +177,18 @@ export function TodayPage({ r, offline, notice, onClose }: { r: ReviewState; off
   const t = useToday(r, false)
   const sheet = useRef<HTMLDivElement>(null), first = useRef(true)
   const up = !!t.block
+  const [phase, setPhase] = useState<TodayPhase>(r.todaySeen ? 'work' : 'hello'), still = phase !== 'work'
   useEffect(() => { if (first.current) { first.current = false; return } focusQuestion(sheet.current) }, [t.block?.id])
   return (
     <section className={up ? 'day-page zoomed' : 'day-page'} role="dialog" aria-label="Check today" onKeyDown={(e) => { if (e.key === 'Escape') { if (up) t.pick(null); else onClose() } }}>
-      <header className="day-top">
+      <TodayHello r={r} phase={phase} onWork={() => { setPhase('work'); setTimeout(() => focusQuestion(sheet.current)) }} onClose={onClose} />
+      <header className="day-top" inert={still}>
         <button className="round" aria-label="Close" onClick={onClose}><IconChevronLeft size={22} /></button>
         <div><h2>Check today</h2><p>{dur(planned(r.today))} planned · {money(planned(r.today))} for {CLIENT}</p></div>
       </header>
       {offline}
-      <div className="day-map">{!up && notice}<Calendar t={t} zoom /></div>
-      <div className={up ? 'day-sheet up' : 'day-sheet idle'} ref={sheet}>
+      <div className="day-map" inert={still}>{!up && notice}<Calendar t={t} zoom /></div>
+      <div className={up ? 'day-sheet up' : 'day-sheet idle'} ref={sheet} inert={still}>
         {up ? (
           <>
             <button className="fold alone" aria-label="Back to the calendar" onClick={() => t.pick(null)}><IconChevronDown size={22} /></button>
@@ -188,7 +199,7 @@ export function TodayPage({ r, offline, notice, onClose }: { r: ReviewState; off
             <Undo t={t} />
             {t.hint && !t.proposal && <button className="peek tip" data-question onClick={() => t.pick(t.hint!.id)}><IconSparkles size={22} aria-hidden="true" /><span><b>2 tasks planned in one block</b><small>{t.hint.label}, {dur(t.hint.end - t.hint.start)}</small></span><IconChevronUp size={20} aria-hidden="true" /></button>}
             <Speak t={t} />
-            {!t.proposal && <><Reminder r={r} onPreview={() => {}} /><Button size="md" onClick={onClose}>Done</Button></>}
+            {!t.proposal && <><Reminder r={r} onPreview={() => {}} /><Button size="md" onClick={() => setPhase('planned')}>Done</Button></>}
           </>
         )}
       </div>

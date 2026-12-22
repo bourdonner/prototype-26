@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Accordion, Button, Switch } from '@mantine/core'
+import { Button, Switch } from '@mantine/core'
 import { IconArrowBackUp, IconArrowRight, IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
 import { Conflict, Question, type Answer } from './Question'
-import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, GAP, PLANNED, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
+import { conflictKeys, describe, dur, entries, KEYS, openKeys, GAP, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
 import { focusQuestion } from './focus'
 
 const toFix = (a: Answer, by: Device, at: number): Fix => {
@@ -88,7 +88,7 @@ export function calendar(r: ReviewState) {
 
 /** Every item on the calendar opens its own question. */
 export const waitingFor = (r: ReviewState) => KEYS.filter((k) => (r.open.includes(k) || r.disputed.includes(k)))
-export const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
+export const alerts = (n: number) => (n === 1 ? '1 alert' : `${n} alerts`)
 
 export function Reminder({ r, onPreview }: { r: ReviewState; onPreview: () => void }) {
   return (
@@ -111,18 +111,9 @@ export function Ask({ r, onSave, onLater }: { r: ReviewState; onSave?: (k: Key |
 }
 
 export function Review({ r, before, children }: { before?: React.ReactNode; r: ReviewState; children?: React.ReactNode }) {
-  const { state, device, asking, linked, saved } = r
-  const phoneOn = state.phone.online
-  const history = state.history.filter((e) => !e.plan)
+  const { device, asking, linked } = r
   return (
     <div className="review" ref={r.root}>
-      {asking === 'done' && (
-        <div className="receipt">
-          <h2 tabIndex={-1} data-question>Yesterday is checked</h2>
-          <div className="big">{dur(saved)}<span>Recorded yesterday, {dur(PLANNED)} planned</span><span>{money(saved)} for {CLIENT}</span></div>
-          <Sync on={phoneOn} here={linked} />
-        </div>
-      )}
       {before}
       {asking === 'conflict' && <Ask r={r} />}
       {asking === 'question' && (
@@ -143,11 +134,6 @@ export function Review({ r, before, children }: { before?: React.ReactNode; r: R
         <>
           {linked && <Button className="undo" variant="subtle" leftSection={<IconArrowBackUp size={16} />} onClick={() => r.act({ type: 'undo', by: device, at: r.at })}>Undo all changes</Button>}
         </>
-      )}
-      {history.length > 0 && linked && (
-        <Accordion variant="default" className="history"><Accordion.Item value="h"><Accordion.Control>Change history ({history.length})</Accordion.Control><Accordion.Panel>
-          <ol>{[...history].reverse().map((e, i) => <li key={i}><b>{e.text}</b><small>{clock(e.at)} on {e.by === device ? 'this' : 'another'} device{e.offline ? ', offline' : ''}</small></li>)}</ol>
-        </Accordion.Panel></Accordion.Item></Accordion>
       )}
     </div>
   )
