@@ -3,7 +3,7 @@ import { Button } from '@mantine/core'
 import { IconAntennaBars5, IconAntennaBarsOff, IconCalendar, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconClockFilled, IconCloudCheck, IconCloudOff, IconPlayerStopFilled, IconPlus, IconSettings, IconSparkles, IconX } from '@tabler/icons-react'
 import { NoticeCard } from './Notice'
 import { ENTRIES, Review, type ReviewState } from './Review'
-import { clock, dur, GAP, split, TIMER_START, when, type Entry } from './model'
+import { clock, dur, GAP, plannedIn, split, TIMER_START, when, type Entry } from './model'
 
 /** A bar for an entry that crossed midnight, cut where the day changes. */
 function Days({ entry }: { entry: Entry }) {
@@ -28,7 +28,7 @@ function DayList({ r, part }: { r: ReviewState; part?: 'now' | 'away' }) {
         const id = idOf(e)
         const cls = [focus && (focus.includes(id) ? 'now' : 'away'), e !== 'hole' && (e.running || e.disputed) && 'warn', e === 'hole' && !r.day.gap && 'warn'].filter(Boolean).join(' ')
         return e === 'hole'
-          ? <li key="hole" className={cls}><span><b>{hole}</b><small>{clock(GAP.from)} to {clock(GAP.to)}</small></span><span>{r.day.gap ? '0m' : '?'}</span></li>
+          ? <li key="hole" className={cls}><span><b>{hole}</b><small>{clock(GAP.from)} to {clock(GAP.to)}{part === 'now' && !r.day.gap && '. You had planned:'}</small></span><span>{r.day.gap ? '0m' : '?'}</span>{part === 'now' && !r.day.gap && <div className="ph-plan">{plannedIn(GAP.from, GAP.to).map((p) => <div key={p.id}><b>{p.label}</b><small>{clock(p.start)} to {clock(p.end)}</small></div>)}</div>}</li>
           : <li key={id} className={cls}><span><b>{e.label}</b><small>{e.disputed ? 'Not counted until you choose' : e.running ? '16:30, still running' : `${clock(e.start)} to ${when(e.end)}`}</small></span><span>{e.disputed ? '?' : dur(e.end - e.start)}</span>{!e.disputed && <Days entry={e} />}</li>
       })}
     </ul>

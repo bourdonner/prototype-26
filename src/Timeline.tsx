@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconDeviceLaptop, IconDeviceMobile, IconPencil } from '@tabler/icons-react'
-import { clock, dur, MIDNIGHT, PLAN, split, when, type Entry } from './model'
+import { clock, dur, MIDNIGHT, PLAN, plannedIn, split, when, type Entry } from './model'
 
 const START = 12 * 60 + 45
-/** Pixels per minute. Short entries need the close view, a timer that ran all night needs the far one. */
-const CLOSE = 2.1, CLOSEST = 2.6
+/** Pixels per minute. The stretch being asked about sets the zoom, so a long timer never shrinks a 20 minute problem. */
+const OVERVIEW = 2.6, CLOSEST = 8
 type Range = [from: number, to: number]
 type Props = {
   entries: Entry[]; preview: string[]; disputedText?: Record<string, string>; now: number
@@ -29,7 +29,9 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
   const night = !!dropped || entries.some((e) => e.running)
   const last = night ? now + 30 : Math.max(17 * 60 + 45, ...entries.map((e) => e.end + 20))
   const fit = room / (last - START)
-  const px = !center ? Math.min(CLOSEST, fit) : center[1] - center[0] > 300 ? (room * 0.9) / (center[1] - center[0]) : Math.max(CLOSE, Math.min(CLOSEST, fit))
+  const span = center ? center[1] - center[0] : 0
+  const px = center ? Math.min(CLOSEST, (room * (span > 300 ? 0.9 : 0.74)) / span) : Math.min(OVERVIEW, fit)
+  const tick = px > 5 ? 10 : px > 3 ? 30 : 60
   const y = (min: number) => (min - START) * px
   const scale = Math.round(px * 50), seen = useRef(false), key = center ? center[0] : 0
   useEffect(() => {
@@ -39,16 +41,17 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
     seen.current = true
     // The clock ticks every second. Only a new question or a new zoom may move the page under the reader.
   }, [key, scale, room])
-  const hours = Array.from({ length: Math.floor(last / 60) - 12 }, (_, i) => (13 + i) * 60).filter((t) => !night || Math.abs(t - now) * px > 18)
+  const hours = Array.from({ length: Math.floor((last - 780) / tick) + 1 }, (_, i) => 780 + i * tick).filter((t) => !night || Math.abs(t - now) * px > 18)
   const [a, b] = [entries.find((e) => e.id === 'a')!, entries.find((e) => e.id === 'b')!]
   const tone = (id: string) => (!active ? '' : active.includes(id) ? ' now' : ' away')
   const lanes = a.end > b.start
+  const forgotten = active?.includes('gap') && focus?.text === 'Nothing recorded'
   return (
     <div className="tl">
       <div className="tl-head" aria-hidden="true"><span /><span>Planned</span><span>Recorded</span></div>
       <div className="tl-scroll" ref={box} tabIndex={0} role="group" aria-label="Timeline">
         {room > 0 && <div className="tl-body" style={{ height: y(last) }}>
-          <div className="tl-hours" aria-hidden="true">{hours.map((t) => <span key={t} style={{ top: y(t) }}>{clock(t)}</span>)}{night && <span className="tl-now" style={{ top: y(now) }}>{clock(now)}</span>}</div>
+          <div className="tl-hours" aria-hidden="true">{hours.map((t) => <span key={t} className={t % 60 ? 'minor' : ''} style={{ top: y(t) }}>{clock(t)}</span>)}{night && <span className="tl-now" style={{ top: y(now) }}>{clock(now)}</span>}</div>
           <ul className="tl-col" aria-label="Planned">
             {PLAN.map((p) => (
               <li key={p.id} className={`block plan${tone(p.id)}${(p.end - p.start) * px < 58 ? ' short' : ''}`} style={{ top: y(p.start) + 1, height: (p.end - p.start) * px - 2 }}>
@@ -57,7 +60,9 @@ export function Timeline({ entries, preview, disputedText, focus, active, center
             ))}
           </ul>
           <ul className="tl-col" aria-label="Recorded">
-            {focus && <li className={`hole${focus.text === 'Nothing recorded' ? '' : ' answered'}${tone('gap')}`} style={{ top: y(focus.from) + 1, height: (focus.to - focus.from) * px - 2 }}>{focus.text}</li>}
+            {focus && <li className={`hole${focus.text === 'Nothing recorded' ? '' : ' answered'}${tone('gap')}`} style={{ top: y(focus.from) + 1, height: (focus.to - focus.from) * px - 2 }}>{!forgotten ? focus.text : plannedIn(focus.from, focus.to).map((p) => (
+              <div key={p.id} className="ghost-plan" style={{ top: (p.start - focus.from) * px + 5, height: (p.end - p.start) * px - 11 }}><strong>{p.label}</strong><span>Planned {clock(p.start)} to {clock(p.end)}</span><span>Not recorded</span></div>
+            ))}</li>}
             {entries.map((e) => {
               const lane = lanes && (e.id === 'a' || e.id === 'b') ? e.id : ''
               const Icon = e.source === 'phone' ? IconDeviceMobile : e.source === 'added' ? IconPencil : IconDeviceLaptop

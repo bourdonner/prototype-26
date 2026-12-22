@@ -35,6 +35,8 @@ async function flow(name, width, fn) {
 const main = async (h) => { await h.pick(h.L, '17:00', 'End timer at 17:00'); await h.pick(h.L, 'Yes, the whole time', 'Add 2h'); await h.pick(h.L, '14:10', 'Switch at 14:10') }
 /** The part being asked about has to be fully inside the visible part of the timeline. */
 const seen = async (h, sel) => { const [a, b] = [await h.L.locator(`.tl ${sel}`).boundingBox(), await h.L.locator('.tl-scroll').boundingBox()]; assert.ok(a.y >= b.y - 1 && a.y + a.height <= b.y + b.height + 1, `${sel} is out of view`) }
+/** However long the timer is, the 20 minutes in question have to be easy to see. */
+const large = async (h, sel, px) => { const { height } = await h.L.locator(`.tl ${sel}`).boundingBox(); assert.ok(height >= px, `${sel} is only ${Math.round(height)}px tall`) }
 const W = 1920
 await Promise.all([
   flow('main', W, async (h) => {
@@ -42,7 +44,7 @@ await Promise.all([
     await h.L.getByRole('button', { name: 'Save' }).click(); assert.ok(await h.L.getByText('Choose an option').isVisible())
     await h.pick(h.L, '17:00'); await h.shot('2-preview'); await h.L.getByRole('button', { name: 'End timer at 17:00' }).click()
     assert.equal(await h.sum(), '2h 20m'); assert.equal(await h.phone(), '2h 20m'); assert.equal(await h.P.locator('.ph-timer').count(), 0)
-    await h.shot('3-gap'); await h.pick(h.L, 'Yes, the whole time', 'Add 2h'); assert.equal(await h.sum(), '4h 20m'); await h.shot('4-overlap')
+    await h.shot('3-gap'); await seen(h, '.hole'); await large(h, '.hole', 350); assert.equal(await h.L.locator('.ghost-plan').count(), 2); assert.equal(await h.P.locator('.ph-plan > div').count(), 2); await h.pick(h.L, 'Yes, the whole time', 'Add 2h'); assert.equal(await h.sum(), '4h 20m'); await h.shot('4-overlap'); await seen(h, '.twice'); await large(h, '.twice', 90)
     assert.ok(await h.p.evaluate(() => document.activeElement?.matches('[data-question]')), 'focus follows the step')
     await h.pick(h.L, '14:10', 'Switch at 14:10'); assert.equal(await h.sum(), '4h'); assert.equal(await h.phone(), '4h'); assert.equal(await h.L.locator('.tl .away').count(), 0)
     await h.P.getByRole('button', { name: 'See changes' }).click(); await h.shot('5-done')
@@ -55,7 +57,7 @@ await Promise.all([
   }),
   flow('keep', W, async (h) => {
     await h.pick(h.L, 'Keep it as it is', 'Keep it running'); assert.match(await h.sum(), /^9h/); assert.equal(await h.P.locator('.ph-timer').count(), 1)
-    await h.pick(h.L, 'No, I wasn’t', 'Keep it empty'); await h.shot('0-overlap'); await seen(h, '.twice'); await h.pick(h.L, '13:50', 'Switch at 13:50'); assert.equal(await h.sum(), '9h'); assert.ok(await h.L.getByText('Yesterday is checked').isVisible()); await h.shot('1')
+    await h.pick(h.L, 'No, I wasn’t', 'Keep it empty'); await h.shot('0-overlap'); await seen(h, '.twice'); await large(h, '.twice', 90); await h.pick(h.L, '13:50', 'Switch at 13:50'); assert.equal(await h.sum(), '9h'); assert.ok(await h.L.getByText('Yesterday is checked').isVisible()); await h.shot('1')
     await h.P.locator('.ph-bar button').last().click(); await h.P.getByRole('button', { name: 'End timer' }).click(); await h.pick(h.P, '17:00', 'End timer at 17:00'); assert.equal(await h.sum(), '2h')
   }),
   flow('past-midnight', W, async (h) => {

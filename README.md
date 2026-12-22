@@ -20,6 +20,8 @@ Use the dark bar at the top. It is not part of the product.
 - A long timer can be right, so keeping it as it is, still running, is one of the answers.
 - An entry that crosses midnight stays one entry, but each day only counts its own hours.
 - Questions go from the newest entry to the oldest, because the freshest memory helps with the older ones.
+- The timeline zooms to what is being asked, so a 16 hour timer never hides a 20 minute problem.
+- Planned work with nothing recorded is drawn as a dashed block, as a reminder. It never counts by itself.
 - Times are picked on a wheel that only holds hours that can be true, so there is no wrong value to type.
 - The app never fills time on its own. The plan is shown as a hint, and nothing is preselected.
 - Every answer shows the new total before it is saved.

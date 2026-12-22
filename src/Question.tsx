@@ -28,7 +28,7 @@ const COPY: Record<Key, { title: string; body: string; options: Option[] }> = {
   },
   gap: {
     title: 'Were you working from 14:30 to 16:30?',
-    body: 'You planned client work here, but nothing was recorded. Only you know what happened.',
+    body: 'You planned work here, but nothing was recorded. Maybe you forgot to track it, maybe the plan changed.',
     options: [
       { value: 'all', title: 'Yes, the whole time', side: '2h' },
       { value: 'part', title: 'Yes, part of it' },

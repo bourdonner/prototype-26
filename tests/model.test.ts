@@ -20,6 +20,9 @@ test('each answer moves the total to the right place', () => {
   assert.equal(sum(run(s, gap({ kind: 'unsure' }))), 120)
   s = run(s, gap(worked)); assert.equal(sum(s), 240); assert.ok(m.settled(s)); assert.equal(phoneSum(s), 240)
 })
+test('the plan shows what may be missing, but adds nothing', () => {
+  assert.deepEqual(m.plannedIn(870, 990).map((p) => [p.id, p.start, p.end]), [['p1', 870, 900], ['p2', 900, 990]]); assert.equal(sum(run(m.initial(), timer(1020))), 140)
+})
 test('any switch time gives the same total', () => { for (const t of [830, 840, 850]) assert.equal(sum(run(m.initial(), timer(1020), overlap(t))), 120) })
 test('one phone notice collects the whole correction', () => {
   const s = run(m.initial(), timer(1020), overlap(850), gap(worked))

@@ -39,6 +39,8 @@ export const PLAN = [
   { id: 'p1', start: h(13), end: h(15), label: 'Homepage design' },
   { id: 'p2', start: h(15), end: h(17), label: 'Homepage design and call' },
 ]
+/** What was planned during a stretch. It is a reminder of what may be missing, never an answer. */
+export const plannedIn = (from: number, to: number) => PLAN.map((p) => ({ ...p, start: Math.max(p.start, from), end: Math.min(p.end, to) })).filter((p) => p.end > p.start)
 export const TIMER_START = h(16, 30)
 export const PLANNED_END = h(17)
 export const OVERLAP = { from: h(13, 50), to: h(14, 10) }

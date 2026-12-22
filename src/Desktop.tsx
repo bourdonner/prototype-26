@@ -13,7 +13,7 @@ const NAV = [
 ] as const
 const FOCUS: Record<Key, string[]> = { timer: ['timer', 'p2'], overlap: ['a', 'b'], gap: ['gap', 'p1', 'p2'] }
 /** Where the timeline looks for each question */
-const CENTER: Record<Key, [number, number]> = { timer: [TIMER_START, TIMER_START + 30], gap: [GAP.from, GAP.to], overlap: [13 * 60, GAP.from] }
+const CENTER: Record<Key, [number, number]> = { timer: [TIMER_START - 30, TIMER_START + 60], gap: [GAP.from, GAP.to], overlap: [13 * 60, GAP.from] }
 const hms = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 
 /** The time tracker behind the review, rebuilt from a real account. Only what the task needs is interactive. */
