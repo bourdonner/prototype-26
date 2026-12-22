@@ -2,7 +2,7 @@
 
 A working prototype: a freelancer repairs yesterday's time record on a laptop, and the phone agrees.
 
-**[Open the prototype](https://bourdonner.github.io/toggl-assignment/)**
+**[Open the prototype](https://bourdonner.github.io/prototype-26/)**
 
 Everything is fake data and frontend only. The laptop is a 1920 × 1080 screen that scales to fit your window, next to a phone. Reloading starts over.
 
