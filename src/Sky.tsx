@@ -1,7 +1,7 @@
 import { IconCheck } from '@tabler/icons-react'
 
-/** Degrees the sky turns, from and to. A full turn is 24 hours, and 0 is this morning. */
-const TURNS = { yesterday: [0, -360], 'from-yesterday': [-360, 0], tonight: [0, 180], 'from-tonight': [180, 0] } as const
+/** Where each turn ends, in degrees. A full turn is 24 hours, and 0 is this morning. The start is in app.css. */
+const TURNS = { yesterday: -360, 'from-yesterday': 0, tonight: 180, 'from-tonight': 0 } as const
 const STARS = [[6, 30, 2], [14, 12, 3], [25, 38, 2], [34, 16, 2], [46, 30, 3], [55, 10, 2], [66, 36, 2], [75, 18, 3], [86, 40, 2], [94, 14, 2]]
 /** The land repeats every 480 units, so a full day of travel ends where it began. */
 const LAPS = [-960, -480, 0, 480]
@@ -13,10 +13,9 @@ const CLOUD = 'a9 9 0 0 1 9-9 13 13 0 0 1 24-3 10 10 0 0 1 13 12Z'
 /** The sun and the moon cross the whole scene while the land runs by: back in time for yesterday, ahead for today, then to now again, with a check.
  *  One number, --sky, moves everything and also sets how dark it is, so the light always matches the height of the sun. */
 export function Sky({ turn, done }: { turn: keyof typeof TURNS; done?: boolean }) {
-  const [from, to] = TURNS[turn]
   return (
     <div className="sky-row" aria-hidden="true">
-      <div className="sky" style={{ '--from': from, '--to': to } as React.CSSProperties}>
+      <div className="sky" style={{ '--sky': TURNS[turn], animation: `${turn} 4.4s cubic-bezier(.3, .15, .45, 1) both` } as React.CSSProperties}>
         <div className="dusk" />
         <div className="night">{STARS.map(([x, y, s]) => <i key={x} style={{ left: `${x}%`, top: `${y}%`, width: s, height: s, animationDelay: `${x * -37}ms` }} />)}</div>
         <svg className="sun" viewBox="0 0 48 48"><circle className="glow" cx="24" cy="24" r="23" /><circle cx="24" cy="24" r="15" /></svg>

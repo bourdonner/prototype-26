@@ -270,7 +270,9 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 /* The sky: one full turn is 24 hours. --high is the height of the sun, from 1 at noon to -1 at midnight. */
 @property --sky { syntax: '<number>'; inherits: true; initial-value: 0 }
 .sky-row { position: relative; width: 100%; flex: none }
-.sky { --sky: var(--to); --a: calc((var(--sky) - 42) * 1deg); --high: cos(var(--a)); position: relative; height: 100%; overflow: hidden; background: linear-gradient(#bfe0f7, #fdf1dd); animation: turn 4.4s cubic-bezier(.3, .15, .45, 1) both } @keyframes turn { from { --sky: var(--from) } to { --sky: var(--to) } }
+.sky { --a: calc((var(--sky) - 42) * 1deg); --high: cos(var(--a)); position: relative; height: 100%; overflow: hidden; background: linear-gradient(#bfe0f7, #fdf1dd); }
+/* Plain numbers on purpose: Firefox does not interpolate a custom property when its keyframes use var(). */
+@keyframes yesterday { from { --sky: 0 } to { --sky: -360 } } @keyframes from-yesterday { from { --sky: -360 } to { --sky: 0 } } @keyframes tonight { from { --sky: 0 } to { --sky: 180 } } @keyframes from-tonight { from { --sky: 180 } to { --sky: 0 } }
 .dusk, .night { position: absolute; inset: 0 } .dusk { background: linear-gradient(#9d80c4, #f9ae80); opacity: clamp(0, 1.15 - max(var(--high), 0 - var(--high)) * 2.2, 1) } .night { background: linear-gradient(#1f1233, #59407c); opacity: clamp(0, .35 - var(--high) * 1.8, 1) } .night i { position: absolute; border-radius: 50%; background: #fff; animation: twinkle 1.4s ease-in-out infinite alternate } @keyframes twinkle { from { opacity: .25 } }
 .sun, .moon { position: absolute; translate: -50% -50% } .sun { width: 84px; left: calc(50% + sin(var(--a)) * 46%); top: calc(84% - var(--high) * 56%); fill: #f2a531 } .moon { width: 54px; left: calc(50% - sin(var(--a)) * 46%); top: calc(84% + var(--high) * 56%); fill: #fff3d6 }
 .sun .glow { opacity: .25; transform-origin: 50% 50%; animation: glow 2.4s ease-in-out infinite alternate } @keyframes glow { from { scale: .8 } to { scale: 1 } }
