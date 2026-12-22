@@ -7,7 +7,7 @@ import { problem } from './YesterdayPage'
 import { calendar, waitingFor, Review, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
 import { Week } from './Week'
-import { CLIENT, clock, dur, GAP, money, planned, RATE, settled, MIDNIGHT, TIMER_START, when, type Key } from './model'
+import { CLIENT, clock, dur, GAP, money, nameOf, planned, RATE, settled, MIDNIGHT, TIMER_START, when, type Key } from './model'
 
 const NAV = [
   ['Analyze', [[IconChartBar, 'Reports']]],
@@ -23,6 +23,12 @@ const hms = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) 
 /** The time tracker behind the review, rebuilt from a real account. Only what the task needs is interactive. */
 function Tracker({ r, now, onReview, onToday, onStop, covered }: { onToday: () => void; onStop: () => void; r: ReviewState; now: number; onReview: () => void; covered: boolean }) {
   const running = r.running
+  const goals = (
+    <aside className="goals" aria-label="Goals and tasks">
+      <h2>Goals</h2><div className="ghost">Work 5 hours every day<small>Example</small></div>
+      <h2>Tasks</h2><div className="task"><b>Homepage design</b><em><IconFolder size={14} />{CLIENT}</em></div><div className="ghost">Add a task</div>
+    </aside>
+  )
   const [view, setView] = useState<'calendar' | 'list'>('calendar')
   const time = hms(Math.floor((now - TIMER_START) * 60))
   return (
@@ -38,7 +44,7 @@ function Tracker({ r, now, onReview, onToday, onStop, covered }: { onToday: () =
       </aside>
       <div className="main">
         <div className="bar1">
-          <span className={running ? 'what' : 'what idle'}>{running ? 'Client call' : 'What are you working on?'}</span>
+          <span className={running ? 'what' : 'what idle'}>{running ? nameOf(r.record, 'timer') : 'What are you working on?'}</span>
           <span className="chip"><IconPlus size={14} />Project or task</span><span className="chip"><IconTag size={14} />Tags</span>
           <span className="clock">{running ? time : '0:00:00'}</span>
           {running ? <button className="go stop" aria-label="Stop timer" onClick={onStop}><IconPlayerStopFilled size={16} /></button> : <span className="go"><IconPlayerPlayFilled size={16} /></span>}
@@ -57,10 +63,7 @@ function Tracker({ r, now, onReview, onToday, onStop, covered }: { onToday: () =
               <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><strong>{e.label}</strong><em><IconFolder size={14} />{CLIENT}</em><span>{clock(e.start)} – {e.disputed ? '?' : e.running ? 'still running' : when(e.end)}</span><b>{e.disputed ? '?' : dur(e.end - e.start)}</b></li>
             ))}</ul>
           </div>}
-          <aside className="goals" aria-label="Goals and tasks">
-            <h2>Goals</h2><div className="ghost">Work 5 hours every day<small>Example</small></div>
-            <h2>Tasks</h2><div className="task"><b>Homepage design</b><em><IconFolder size={14} />{CLIENT}</em></div><div className="ghost">Add a task</div>
-          </aside>
+          {goals}
         </div>
       </div>
     </div>

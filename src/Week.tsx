@@ -4,13 +4,15 @@ import { IconCheck, IconLayersIntersect, IconSparkles } from '@tabler/icons-reac
 import { Adjust, Grip, withLive, type Live } from './Adjust'
 import { Ask, calendar, waitingFor, type ReviewState } from './Review'
 import { Form, useToday } from './Today'
+import { Details } from './Details'
 import { problem } from './YesterdayPage'
 import type { Answer } from './Question'
-import { clock, dur, GAP, MIDNIGHT as DAY, PLAN, PLANNED, planned, TIMER_START, when, type Key } from './model'
+import { clock, describe, dur, GAP, MIDNIGHT as DAY, nameOf, OVERLAP, PLAN, PLANNED, PLANNED_END, planned, TIMER_START, same, when, type Fix, type Key } from './model'
+import { focusQuestion } from './focus'
 
-const NAME: Record<Key, string> = { timer: 'Client call', overlap: 'Homepage layout and Homepage copy', gap: '14:30 to 16:30' }
 const OTHERS = [['21', 'Mon'], ['24', 'Thu'], ['25', 'Fri'], ['26', 'Sat'], ['27', 'Sun']]
 const HOURS = Array.from({ length: 23 }, (_, i) => (i + 1) * 60)
+const KEY: Record<string, Key> = { a: 'overlap', b: 'overlap', timer: 'timer', gap: 'gap' }
 /** The working part of the day fits the screen. Earlier hours are a scroll away. */
 const FIRST = 7.5 * 60
 
@@ -18,7 +20,9 @@ const FIRST = 7.5 * 60
 export function Week({ r, now, covered, onReview, onToday }: { r: ReviewState; now: number; covered: boolean; onReview: () => void; onToday: () => void }) {
   const t = useToday(r, false)
   const [key, setKey] = useState<Key | null>(null)
-  const [saved, setSaved] = useState<{ key: Key; before: Answer | null } | null>(null)
+  /** The block whose settings are open, with its problem. Without one, `key` is a question opened from its icon. */
+  const [entry, setEntry] = useState<string | null>(null)
+  const [undo, setUndo] = useState<{ run: () => void } | null>(null)
   const [live, setLive] = useState<Live>(null)
   const [room, setRoom] = useState(0)
   const box = useRef<HTMLDivElement>(null), pop = useRef<HTMLDivElement>(null)
@@ -40,18 +44,52 @@ export function Week({ r, now, covered, onReview, onToday }: { r: ReviewState; n
   const flags = waitingFor(r)
   const { block } = t
   const today = t.draft(key ? null : live).map((x) => ({ ...x, start: x.start - DAY, end: x.end - DAY })).sort((p, q) => p.start - q.start)
-  const same = (x: { id: string; start: number; end: number }) => r.today.some((p) => p.id === x.id && p.start - DAY === x.start && p.end - DAY === x.end)
+  const kept = (x: { id: string; start: number; end: number }) => r.today.some((p) => p.id === x.id && p.start - DAY === x.start && p.end - DAY === x.end)
 
-  const close = () => { if (key) r.reset(); setKey(null); setLive(null); t.pick(null) }
-  const open = (k: Key) => { t.pick(null); setSaved(null); setKey(k); if (flags.includes(k)) r.pick(k); else r.go(k) }
-  const openToday = (id: string) => { if (key) r.reset(); setKey(null); setSaved(null); t.forget(); t.pick(id) }
+  const close = () => { if (key) r.reset(); setKey(null); setEntry(null); setLive(null); t.pick(null) }
+  const start = () => { t.pick(null); t.forget(); setUndo(null); setLive(null); setEntry(null) }
+  /** An icon opens the question about what is wrong. */
+  const check = (k: Key) => { start(); setKey(k); if (flags.includes(k)) r.pick(k); else r.go(k) }
+  /** A block opens its settings and its problem together. */
+  const details = (id: string) => {
+    start(); setEntry(id)
+    const k = KEY[id]
+    if (!k) { if (key) r.reset(); setKey(null); return }
+    setKey(k); r.go(k)
+    if (k === 'gap' && r.record.gap?.kind !== 'worked') r.setDraft({ key: 'gap', kind: 'worked', ...GAP, note: '' })
+  }
+  const openToday = (id: string, asIs: boolean) => { if (key) r.reset(); setKey(null); start(); if (asIs) setEntry(id); t.pick(id, asIs) }
   // A check on top, or the same item answered on another device, closes what was open here.
-  useEffect(() => { if (covered) { setKey(null); setSaved(null); t.pick(null); t.forget() } }, [covered])
-  useEffect(() => { if (key && r.active !== key) setKey(null) }, [key, r.active])
-  const undo = () => { if (!saved) return; if (saved.before) r.answer(saved.before); else r.clear(saved.key); setSaved(null) }
+  useEffect(() => { if (covered) { setKey(null); setEntry(null); setUndo(null); t.pick(null); t.forget() } }, [covered])
+  useEffect(() => { if (key && r.active !== key) { setKey(null); setEntry(null) } }, [key, r.active])
+  // The block of today was saved or removed, so its settings close.
+  useEffect(() => { if (entry && !KEY[entry] && !PLAN.some((p) => p.id === entry) && !block) setEntry(null) }, [entry, block])
+  /** Remembers the record as it was, so that one Undo brings back the answer and the name. */
+  const remember = (k: Key) => {
+    const old = r.record[k], names = r.record.names
+    setUndo({ run: () => {
+      if (old) { const { by: _by, at: _at, ...rest } = old; r.answer({ key: k, ...rest } as Answer) } else r.clear(k)
+      if (entry && entry !== 'gap' && nameOf({ ...r.record, names }, entry)) r.dispatch({ type: 'rename', id: entry, name: nameOf({ ...r.record, names }, entry), by: 'laptop', at: r.at })
+      setUndo(null)
+    } })
+  }
+  const saveEntry = (name: string) => {
+    if (!key || !entry) return
+    remember(key)
+    if (r.current?.key === 'gap' && r.current.kind !== 'worked') r.answer(r.current)
+    else if (key === 'gap') { const g = [r.current, r.record.gap].find((x) => x && 'kind' in x && x.kind === 'worked') as { from: number; to: number }; r.answer({ key: 'gap', kind: 'worked', from: g.from, to: g.to, note: name === 'Client work' ? '' : name }) }
+    else {
+      if (name !== nameOf(r.record, entry)) r.dispatch({ type: 'rename', id: entry, name, by: 'laptop', at: r.at })
+      if (r.current) r.answer(r.current); else r.reset()
+    }
+    setKey(null); setEntry(null)
+  }
 
-  const chosen = key ?? block?.id
-  const range = key === 'timer' ? [TIMER_START, DAY] : key === 'gap' ? [GAP.from, GAP.to] : key ? [a.start, b.end] : block ? [block.start - DAY, block.end - DAY] : null
+  const chosen = entry ?? key ?? block?.id
+  const kindOf = !entry ? (key ? 'Adjust yesterday' : 'Adjust today') : PLAN.some((p) => p.id === entry) || block ? 'Planned block' : key === 'gap' && r.record.gap?.kind !== 'worked' ? 'New time entry' : 'Time entry'
+  const spot = `${entry ? 'block' : 'icon'}-${chosen}`
+  const past = PLAN.find((p) => p.id === entry)
+  const range = past ? [past.start, past.end] : key === 'timer' ? [TIMER_START, DAY] : key === 'gap' ? [GAP.from, GAP.to] : key ? [a.start, b.end] : block ? [block.start - DAY, block.end - DAY] : null
   useLayoutEffect(() => {
     const el = pop.current, scroll = box.current!
     if (!el || !range) return
@@ -59,7 +97,7 @@ export function Week({ r, now, covered, onReview, onToday }: { r: ReviewState; n
     if (top < scroll.scrollTop || bottom > scroll.scrollTop + scroll.clientHeight) scroll.scrollTop = top - 60
     // The panel sits beside the day and slides up when it would not fit.
     const place = () => {
-      const day = scroll.querySelector<HTMLElement>(key ? '[data-day=yesterday]' : '[data-day=today]')!, frame = el.offsetParent
+      const day = scroll.querySelector<HTMLElement>(key || past ? '[data-day=yesterday]' : '[data-day=today]')!, frame = el.offsetParent
       // On a narrow screen the panel is fixed to the bottom instead.
       if (!frame) return
       el.style.left = `${Math.min(day.offsetLeft + day.offsetWidth + 10, frame.clientWidth - el.offsetWidth - 12)}px`
@@ -68,17 +106,51 @@ export function Week({ r, now, covered, onReview, onToday }: { r: ReviewState; n
     place()
     const o = new ResizeObserver(place); o.observe(el); scroll.addEventListener('scroll', place)
     return () => { o.disconnect(); scroll.removeEventListener('scroll', place) }
-  }, [chosen, room])
-  useEffect(() => { if (chosen) pop.current?.querySelector<HTMLElement>('[data-question]')?.focus({ preventScroll: true }) }, [chosen])
+  }, [spot, room])
+  useEffect(() => { if (chosen) focusQuestion(pop.current) }, [spot])
   const leave = () => { close(); box.current?.focus({ preventScroll: true }) }
 
   const height = (from: number, to: number) => Math.max(14, (to - from) * px - 2)
   const place = (from: number, to: number) => ({ top: y(from) + 1, height: height(from, to) })
+  /** Where the icon of each problem sits */
   const span = (k: Key) => (k === 'timer' ? [TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? DAY] : k === 'gap' ? [GAP.from, GAP.to] : [a.start, b.end])
+  const hit = (id: string, label: string, from: number, to: number, onClick: () => void, lane = '') => entry !== id && <li key={`${id}-hit`} className={`hit${lane}`} style={{ top: y(from), height: (to - from) * px }}><button aria-label={`Open: ${label}`} onClick={onClick} /></li>
   const tone = (on: boolean) => (on ? ' now' : '')
-  const isKey = (id: string) => key === id || (key === 'overlap' && (id === 'a' || id === 'b'))
+  const isKey = (id: string) => (entry ? entry === id : key === id) || (!entry && key === 'overlap' && (id === 'a' || id === 'b'))
   const empty = (d: string[]) => <div className="wk-day" key={d[0]} aria-hidden="true"><i /><i /></div>
   const head = (d: string[]) => <div className="wk-head other" key={d[0]}><b>{d[0]}</b><span>{d[1]}<small>– / –</small></span></div>
+  /** The likely answers to a problem. With two different answers saved, those are the ones offered. */
+  const quick = (k: Key): { label: string; answer: Answer }[] => {
+    const both = r.conflicts[k]
+    if (both) return [both.laptop, both.phone].map((fix) => { const { by: _by, at: _at, offline: _off, ...rest } = fix; return { label: describe(k, { ...r.record, [k]: fix }).after, answer: { key: k, ...rest } as Answer } })
+    return k === 'timer' ? [{ label: 'Ended at 17:00', answer: { key: k, end: PLANNED_END } }, { label: 'Still running', answer: { key: k, end: 'running' } }]
+      : k === 'overlap' ? [{ label: 'Switched at 13:50', answer: { key: k, switchAt: OVERLAP.from } }, { label: 'Switched at 14:10', answer: { key: k, switchAt: OVERLAP.to } }]
+        : [{ label: 'Worked 14:30 to 16:30', answer: { key: k, kind: 'worked', ...GAP, note: '' } }, { label: 'Not worked', answer: { key: k, kind: 'off' } }, { label: 'Not sure', answer: { key: k, kind: 'unsure' } }]
+  }
+  const alike = (x: Answer, z: Answer | null) => !!z && x.key === z.key && same(x as unknown as Fix, z as unknown as Fix)
+  /** Real settings for each kind of block. Only times that can be true are offered. */
+  const panel = () => {
+    const shut = leave, p = past
+    if (p) return <Details key={p.id} kind="Planned block" readOnly name={p.label} from={{ value: p.start }} to={{ value: p.end }} length={p.end - p.start} onClose={shut} />
+    if (entry && block) {
+      const mixed = t.hint?.id === block.id
+      return <Details key={block.id} kind="Planned block" day={DAY} name={block.label} dirty={t.changed} length={t.to - t.from} onClose={shut} problem={mixed ? { title: '2 tasks planned in one block', ai: true, choices: [{ label: 'Split into 2 tasks', pick: () => openToday(block.id, false) }, { label: 'Keep as one', pick: () => r.keep(block.label) }] } : undefined}
+        from={{ value: t.from, min: DAY, max: DAY * 2 - 2, onChange: (v) => t.setTimes({ from: v, to: Math.max(t.to, v + 1) }) }} to={{ value: t.to, min: t.from + 1, max: DAY * 2 - 1, onChange: (v) => t.setTimes({ from: t.from, to: v }) }}
+        onSave={(name) => { t.save(r.today.map((x) => (x.id === block.id ? { ...x, label: name, start: t.from, end: t.to } : x)), `${name} changed`); setEntry(null) }} onDelete={() => { t.save(r.today.filter((x) => x.id !== block.id), `${block.label} removed`); setEntry(null) }} />
+    }
+    const gone = r.current?.key === 'gap' && r.current.kind !== 'worked'
+    const e = r.list.find((x) => x.id === entry) ?? (entry === 'gap' ? { id: 'gap', start: GAP.from, end: GAP.to, label: 'Client work', source: 'added' as const, running: false } : undefined)
+    if (!e || !key || r.active !== key) return null
+    const set = (a: Answer) => r.setDraft(a)
+    const worked = (from: number, to: number) => set({ key: 'gap', kind: 'worked', from, to, note: '' })
+    const isNew = e.id === 'gap' && r.record.gap?.kind !== 'worked'
+    const from = e.id === 'gap' ? { value: e.start, min: GAP.from, max: GAP.to - 1, onChange: (v: number) => worked(v, Math.max(e.end, v + 1)) } : e.id === 'b' ? { value: e.start, min: OVERLAP.from, max: OVERLAP.to, onChange: (v: number) => set({ key: 'overlap', switchAt: v }) } : { value: e.start }
+    const to = e.id === 'gap' ? { value: e.end, min: e.start + 1, max: GAP.to, onChange: (v: number) => worked(e.start, v) } : e.id === 'a' ? { value: e.end, min: OVERLAP.from, max: OVERLAP.to, onChange: (v: number) => set({ key: 'overlap', switchAt: v }) }
+      : e.id === 'timer' ? { value: e.end, min: TIMER_START + 1, max: r.at, base: TIMER_START, running: e.running, onChange: (v: number) => set({ key: 'timer', end: v }), onEnd: () => set({ key: 'timer', end: PLANNED_END }) } : { value: e.end }
+    return <Details key={e.id} kind={isNew ? 'New time entry' : 'Time entry'} name={e.label} dirty={!!r.current} from={from} to={to} empty={gone} length={gone ? 0 : e.end - e.start} onClose={shut} onSave={saveEntry}
+      problem={flags.includes(key) ? { title: problem(key, r.disputed.includes(key), now).title, choices: quick(key).map((c) => ({ label: c.label, on: alike(c.answer, r.current), pick: () => set(c.answer) })) } : undefined}
+      onDelete={isNew || e.id === 'a' || e.id === 'b' ? undefined : () => { remember(key); if (e.id === 'gap') r.clear('gap'); else r.answer({ key: 'timer', end: null }); setKey(null); setEntry(null) }} />
+  }
   return (
     <div className={live ? 'wk dragging' : 'wk'} onKeyDown={(e) => { if (e.key === 'Escape' && chosen) { e.stopPropagation(); leave() } }}>
       <div className="wk-row wk-heads">
@@ -94,7 +166,7 @@ export function Week({ r, now, covered, onReview, onToday }: { r: ReviewState; n
           <div className="wk-hours" aria-hidden="true">{HOURS.map((h) => <span key={h} style={{ top: y(h) }}>{clock(h)}</span>)}</div>
           {empty(OTHERS[0])}
           <div className="wk-day" data-day="yesterday">
-            <ul aria-label="Planned yesterday">{PLAN.map((p) => <li key={p.id} className="block plan" style={place(p.start, p.end)}><strong>{p.label}</strong><span>{clock(p.start)} – {clock(p.end)}</span></li>)}</ul>
+            <ul aria-label="Planned yesterday">{PLAN.map((p) => <li key={p.id} className={`block plan${tone(entry === p.id)}`} style={place(p.start, p.end)}><strong>{p.label}</strong><span>{clock(p.start)} – {clock(p.end)}</span></li>)}{!covered && PLAN.map((p) => hit(p.id, `${p.label}, planned`, p.start, p.end, () => details(p.id)))}</ul>
             <ul aria-label="Recorded yesterday">
               {cal.focus && !entries.some((e) => e.id === 'gap') && <li className={`hole${cal.focus.text === 'Nothing recorded' ? '' : ' answered'}${tone(key === 'gap')}`} style={place(cal.focus.from, cal.focus.to)}>{cal.focus.text}</li>}
               {entries.map((e) => {
@@ -107,22 +179,22 @@ export function Week({ r, now, covered, onReview, onToday }: { r: ReviewState; n
               })}
               {key === 'timer' && cal.dropped && !live && <li className="dropped" style={place(cal.dropped[0], DAY)}>{dur(cal.dropped[1] - cal.dropped[0])} not counted</li>}
               <li className={twice ? 'twice' : 'twice gone'} aria-hidden={!twice} style={{ top: y(b.start), height: Math.max(0, a.end - b.start) * px }}><span>{twice && `${dur(a.end - b.start)} counted twice`}</span></li>
-              {!covered && (['overlap', 'gap', 'timer'] as Key[]).filter((k) => k !== key && (k !== 'timer' || entries.some((e) => e.id === 'timer') || flags.includes(k))).map((k) => {
-                const [from, to] = span(k), flag = flags.includes(k)
-                return <li key={k} className={`pin ${k}${flag ? '' : ' settled'}`} style={{ top: y(from), height: (to - from) * px }}><button aria-label={flag ? `Check: ${problem(k, r.disputed.includes(k), now).title}` : `Adjust: ${NAME[k]}`} onClick={() => open(k)}>{flag && <i aria-hidden="true">!</i>}</button></li>
-              })}
-              {key && r.adjusting === key && <Adjust key={key} k={key} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={r.adjust} />}
+              {!covered && entries.map((e) => hit(e.id, e.id === 'gap' ? `${e.label}, ${clock(e.start)} to ${clock(e.end)}` : e.label, e.start, e.end, () => details(e.id), twice && (e.id === 'a' || e.id === 'b') ? ` lane-${e.id}` : ''))}
+              {!covered && !entries.some((e) => e.id === 'gap') && hit('gap', '14:30 to 16:30, not recorded', GAP.from, GAP.to, () => details('gap'))}
+              {!covered && flags.filter((k) => k !== key).map((k) => { const [from, to] = span(k); return <li key={k} className={`pin ${k}`} style={{ top: y(from), height: (to - from) * px }}><button aria-label={`Check: ${problem(k, r.disputed.includes(k), now).title}`} onClick={() => check(k)}><i aria-hidden="true">!</i></button></li> })}
+              {key && r.adjusting === key && <Adjust key={key} k={key} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={entry ? r.setDraft : r.adjust} />}
             </ul>
           </div>
           <div className="wk-day is-today" data-day="today">
             <ul aria-label="Planned today">
-              {today.map((x) => <li key={x.id} className={`block plan${tone(!!block && (x.id === block.id || x.id === `${block.id}-2`))}${same(x) ? '' : ' preview'}`} style={place(x.start, x.end)}><strong>{x.label}</strong><span>{clock(x.start)} – {clock(x.end)}</span></li>)}
-              {!covered && r.today.filter((x) => x.id !== block?.id).map((x) => <li key={x.id} className={x === t.hint ? 'pin tip' : 'pin settled'} style={{ top: y(x.start - DAY), height: (x.end - x.start) * px }}><button aria-label={`${x === t.hint ? 'Split' : 'Adjust'}: ${x.label}`} onClick={() => openToday(x.id)}>{x === t.hint && <i aria-hidden="true"><IconSparkles size={14} /></i>}</button></li>)}
+              {today.map((x) => <li key={x.id} className={`block plan${tone(!!block && (x.id === block.id || x.id === `${block.id}-2`))}${kept(x) ? '' : ' preview'}`} style={place(x.start, x.end)}><strong>{x.label}</strong><span>{clock(x.start)} – {clock(x.end)}</span></li>)}
+              {!covered && r.today.map((x) => x.id !== block?.id && hit(x.id, x.label, x.start - DAY, x.end - DAY, () => openToday(x.id, true)))}
+              {!covered && t.hint && t.hint.id !== block?.id && <li className="pin tip" style={{ top: y(t.hint.start - DAY), height: (t.hint.end - t.hint.start) * px }}><button aria-label={`Split: ${t.hint.label}`} onClick={() => openToday(t.hint!.id, false)}><i aria-hidden="true"><IconSparkles size={14} /></i></button></li>}
               {block && t.grips(live, DAY, DAY * 2 - 1).map((g) => <Grip key={g.edge} {...g} set y={(m) => y(m - DAY)} px={px} step={15} snap={15} say={clock} live={live} setLive={setLive} commit={t.move} length={t.mode === 'edit' ? t.to - t.from : 0} />)}
             </ul>
             <ul aria-label="Recorded today">
               {rest && <li className={`block rec rest${rest.running ? ' running' : ''}${cal.preview.includes(rest.id) ? ' preview' : ''}${tone(key === 'timer')}`} style={{ top: 0, height: height(0, rest.until - DAY) }}><strong>{rest.label}</strong><span>{rest.running ? 'Still running' : `Ended at ${clock(rest.until)}`}</span><span>Counted on Tue</span></li>}
-              {rest && !covered && key !== 'timer' && <li className={`pin${flags.includes('timer') ? '' : ' settled'}`} style={{ top: 0, height: height(0, rest.until - DAY) }}><button aria-label="Continued from Tue: Client call" onClick={() => open('timer')} /></li>}
+              {rest && !covered && key !== 'timer' && hit('rest', `${rest.label}, continued from Tue`, 0, rest.until - DAY, () => details('timer'))}
             </ul>
             <div className="wk-now" role="img" aria-label={`Now, ${clock(now)}`} style={{ top: y(now - DAY) }} />
           </div>
@@ -130,13 +202,13 @@ export function Week({ r, now, covered, onReview, onToday }: { r: ReviewState; n
         </div>}
       </div>
       {chosen && !covered && (
-        <div className="wk-pop" ref={pop} role="dialog" aria-label={key ? 'Adjust yesterday' : 'Adjust today'}>
+        <div className="wk-pop" ref={pop} role="dialog" aria-label={kindOf}>
           <CloseButton className="wk-x" aria-label="Close" onClick={leave} />
-          {key ? r.active === key && <Ask r={r} onSave={() => { const { by: _by, at: _at, ...rest } = r.record[key] ?? ({} as never); setSaved({ key, before: r.record[key] ? ({ key, ...(rest as object) } as Answer) : null }); setKey(null) }} /> : <Form key={block!.id} t={t} />}
+          {entry ? panel() : key ? r.active === key && <Ask r={r} onSave={(k) => { if (k) remember(k); setKey(null) }} /> : <Form key={block!.id} t={t} />}
         </div>
       )}
-      {!covered && !chosen && (saved
-        ? <div className="wk-saved"><p role="status">Yesterday updated. {dur(r.saved)} recorded.</p><Button size="xs" variant="default" onClick={undo}>Undo</Button><CloseButton aria-label="Dismiss" onClick={() => setSaved(null)} /></div>
+      {!covered && !chosen && (undo
+        ? <div className="wk-saved"><p role="status">Yesterday updated. {dur(r.saved)} recorded.</p><Button size="xs" variant="default" onClick={undo.run}>Undo</Button><CloseButton aria-label="Dismiss" onClick={() => setUndo(null)} /></div>
         : t.undo && <div className="wk-saved"><p role="status">Plan updated. {dur(planned(r.today))} planned.</p><Button size="xs" variant="default" onClick={t.undo}>Undo</Button><CloseButton aria-label="Dismiss" onClick={t.forget} /></div>)}
     </div>
   )

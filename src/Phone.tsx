@@ -6,7 +6,7 @@ import { TodayPage } from './Today'
 import { Lock } from './Lock'
 import { YesterdayPage } from './YesterdayPage'
 import { Sync, type ReviewState } from './Review'
-import { clock, dur, GAP, planned, TIMER_START, when, type Entry } from './model'
+import { clock, dur, GAP, nameOf, planned, TIMER_START, when, type Entry } from './model'
 
 /** Yesterday on the home screen, as a list */
 function DayList({ r }: { r: ReviewState }) {
@@ -22,7 +22,7 @@ function DayList({ r }: { r: ReviewState }) {
   )
 }
 
-export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: boolean }) {
+export function Phone({ r, now, greet, sync }: { sync: React.ReactNode; r: ReviewState; now: number; greet: boolean }) {
   const [open, setOpen] = useState<'yesterday' | 'today' | null>(null)
   const [details, setDetails] = useState(false)
   const [locked, setLocked] = useState(greet)
@@ -57,7 +57,7 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
           {!open && notice}
           {running && (
             <div className="ph-card">
-              <p>Client call, since 16:30 yesterday</p>
+              <p>{nameOf(r.record, 'timer')}, since 16:30 yesterday</p>
               <div className="ph-timer" role="timer">{clockText}</div>
               <Button fullWidth size="md" variant="default" leftSection={<IconPlayerStopFilled size={16} />} onClick={() => { show('yesterday', !!r.record.timer); if (r.record.timer) r.go('timer') }}>End timer</Button>
             </div>
@@ -79,6 +79,7 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
       </div>
       {open === 'yesterday' && <YesterdayPage key={details ? 'details' : 'check'} r={r} now={now} online={online} offline={offline} notice={state.notice.phone && !aboutToday(state.notice.phone) && notice} details={details} setDetails={setDetails} onClose={close} />}
       {open === 'today' && <TodayPage r={r} offline={offline} notice={state.notice.phone && aboutToday(state.notice.phone) && notice} onClose={close} />}
+      {sync}
       {greet && <Lock gone={!locked} left={r.left} running={r.open.includes('timer')} first={r.today[0]} ahead={planned(r.today)} showToday={!r.todaySeen} online={online} reminder={state.notice.phone?.kind === 'reminder'} onOpen={() => setLocked(false)} />}
     </section>
   )

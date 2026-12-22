@@ -5,6 +5,7 @@ import { Ask, calendar, items, Review, Sync, waitingFor, type ReviewState } from
 import { CONFLICT, TITLE } from './Question'
 import { Timeline } from './Timeline'
 import { CLIENT, describe, dur, GAP, KEYS, MIDNIGHT, money, PLANNED, TIMER_START, type Key } from './model'
+import { focusQuestion } from './focus'
 
 /** Wide enough to hold every flagged item at once, the way a map opens on all its pins. */
 const ALL: [number, number] = [12 * 60 + 50, 17 * 60 + 50]
@@ -37,7 +38,7 @@ export function YesterdayPage({ r, now, online, offline, notice, details, setDet
   const first = useRef(true)
   useEffect(() => {
     if (first.current) { first.current = false; return }
-    sheet.current?.querySelector<HTMLElement>('[data-question]')?.focus({ preventScroll: true })
+    focusQuestion(sheet.current)
   }, [up, details, active])
 
   return (

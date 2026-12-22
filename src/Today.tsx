@@ -7,6 +7,7 @@ import { TimeWheel } from './Wheel'
 import { Voice } from './Voice'
 import { CLIENT, clock, dur, MIDNIGHT as DAY, money, planned, type Block } from './model'
 import { overlapIn, splitBlock, twoTasks } from './plan'
+import { focusQuestion } from './focus'
 
 const STEP = 15
 
@@ -18,13 +19,15 @@ export function useToday(r: ReviewState, auto: boolean) {
   const [picked, setPicked] = useState<string | null>(null)
   const [times, setTimes] = useState<{ from: number; to: number } | null>(null)
   const [cut, setCut] = useState<number | null>(null)
+  // Opens a block as it is, without the suggestion to split it.
+  const [whole, setWhole] = useState(false)
   const [proposal, setProposal] = useState<Block[] | null>(null)
   const [last, setLast] = useState<{ before: Block[]; after: Block[] } | null>(null)
   const clear = () => { setTimes(null); setCut(null) }
   // A draft belongs to the plan it was made from.
   useEffect(clear, [plan])
   const block = proposal ? undefined : plan.find((b) => b.id === picked) ?? (auto ? hint : undefined)
-  const mode = block ? (mixed(block) ? 'split' : 'edit') : null
+  const mode = block ? (mixed(block) && !whole ? 'split' : 'edit') : null
   const at = cut ?? (block ? Math.round((block.start + block.end) / 2 / STEP) * STEP : 0)
   const from = times?.from ?? block?.start ?? 0, to = times?.to ?? block?.end ?? 0
   /** The plan as it would be, with one edge somewhere else if it is being dragged. */
@@ -43,7 +46,7 @@ export function useToday(r: ReviewState, auto: boolean) {
   return {
     grips, forget: () => setLast(null),
     r, plan, hint, block, mode, at, from, to, draft, send, save, proposal, setProposal, changed: !!times,
-    pick: (id: string | null) => { clear(); setPicked(id) },
+    pick: (id: string | null, asIs = false) => { clear(); setPicked(id); setWhole(asIs) },
     move: (edge: Edge, v: number) => (edge === 'switch' ? setCut(v) : setTimes({ from: edge === 'from' ? v : from, to: edge === 'to' ? v : to })),
     setTimes, undo: last && last.after === plan ? () => { send(last.before, 'Plan change undone'); setLast(null) } : null,
   }
@@ -144,7 +147,7 @@ const Speak = ({ t }: { t: Today }) => <Voice plan={t.plan} online={t.r.linked} 
 export function TodayWork({ r, notice, onPreview, onDone }: { r: ReviewState; notice: React.ReactNode; onPreview: () => void; onDone: () => void }) {
   const t = useToday(r, true)
   const root = useRef<HTMLDivElement>(null), first = useRef(true)
-  useEffect(() => { if (first.current) { first.current = false; return } root.current?.querySelector<HTMLElement>('[data-question]')?.focus({ preventScroll: true }) }, [t.block?.id])
+  useEffect(() => { if (first.current) { first.current = false; return } focusQuestion(root.current) }, [t.block?.id])
   return (
     <div className="work">
       <Calendar t={t} />
@@ -165,7 +168,7 @@ export function TodayPage({ r, offline, notice, onClose }: { r: ReviewState; off
   const t = useToday(r, false)
   const sheet = useRef<HTMLDivElement>(null), first = useRef(true)
   const up = !!t.block
-  useEffect(() => { if (first.current) { first.current = false; return } sheet.current?.querySelector<HTMLElement>('[data-question]')?.focus({ preventScroll: true }) }, [t.block?.id])
+  useEffect(() => { if (first.current) { first.current = false; return } focusQuestion(sheet.current) }, [t.block?.id])
   return (
     <section className={up ? 'day-page zoomed' : 'day-page'} role="dialog" aria-label="Check today" onKeyDown={(e) => { if (e.key === 'Escape') { if (up) t.pick(null); else onClose() } }}>
       <header className="day-top">

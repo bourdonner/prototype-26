@@ -121,6 +121,10 @@ test('a timer can end after midnight, and all its hours stay on the day it start
   const list = m.entries(run(m.initial(), timer(1500)).cloud, at); assert.equal(m.total(list), 620); assert.equal(m.when(1500), '01:00 next day')
 })
 
+test('a new name reaches the phone, also one that was offline', () => {
+  const s = m.reduce(run(m.initial(), online(false)), { type: 'rename', id: 'b', name: 'Text', by: 'laptop', at: 1 })
+  assert.equal(m.nameOf(s.phone.view, 'b'), 'Homepage copy'); assert.equal(m.nameOf(run(s, online(true)).phone.view, 'b'), 'Text'); assert.equal(m.total(m.entries(s.cloud, at)), m.total(m.entries(m.initial().cloud, at)))
+})
 test('check today is seen once, and a phone that saw it offline tells the others', () => {
   assert.equal(m.reduce(m.initial(), { type: 'seen', by: 'laptop' }).phone.todaySeen, true)
   const off = m.reduce(m.reduce(m.initial(), { type: 'online', online: false, at: 1 }), { type: 'seen', by: 'phone' }); assert.equal(off.todaySeen, false); assert.equal(off.phone.todaySeen, true)

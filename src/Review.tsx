@@ -3,6 +3,7 @@ import { Accordion, Button, Switch } from '@mantine/core'
 import { IconArrowBackUp, IconArrowRight, IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
 import { Conflict, Question, type Answer } from './Question'
 import { CLIENT, clock, conflictKeys, describe, dur, entries, KEYS, money, openKeys, GAP, PLANNED, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
+import { focusQuestion } from './focus'
 
 const toFix = (a: Answer, by: Device, at: number): Fix => {
   const { key: _key, ...rest } = a
@@ -47,7 +48,7 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
   useEffect(() => {
     if (!moved.current) return
     moved.current = false
-    root.current?.querySelector<HTMLElement>('[data-question]')?.focus()
+    focusQuestion(root.current)
   }, [stepId])
   const go = (key: Key | null) => { moved.current = true; setDraft(null); setPulled(null); setEditing(key) }
   const act = (a: Action) => { go(null); setChosen(null); dispatch(a) }

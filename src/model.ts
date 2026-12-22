@@ -6,7 +6,7 @@ type Stamp = { by: Device; at: number; offline?: boolean }
 export type TimerFix = Stamp & { end: number | null | 'running' }
 export type OverlapFix = Stamp & { switchAt: number }
 export type GapFix = Stamp & ({ kind: 'worked'; from: number; to: number; note: string } | { kind: 'off' } | { kind: 'unsure' })
-export type Day = { timer: TimerFix | null; overlap: OverlapFix | null; gap: GapFix | null }
+export type Day = { timer: TimerFix | null; overlap: OverlapFix | null; gap: GapFix | null; /** Entries that were renamed */ names?: Record<string, string> }
 export type Fix = TimerFix | OverlapFix | GapFix
 export type Conflicts = { [K in Key]?: { laptop: NonNullable<Day[K]>; phone: NonNullable<Day[K]> } }
 export type Notice =
@@ -71,16 +71,18 @@ export const initial = (): State => ({
   notice: { laptop: null, phone: null }, undone: null, history: [], reminder: false,
 })
 
+const NAMES: Record<string, string> = { a: 'Homepage layout', b: 'Homepage copy', timer: 'Client call' }
+export const nameOf = (day: Day, id: string) => day.names?.[id] ?? NAMES[id]
 export function entries(day: Day, now: number, disputed: Key[] = []): Entry[] {
   const list: Entry[] = [
-    { id: 'a', start: h(13), end: day.overlap ? day.overlap.switchAt : h(14, 10), label: 'Homepage layout', source: 'laptop' },
-    { id: 'b', start: day.overlap ? day.overlap.switchAt : h(13, 50), end: h(14, 30), label: 'Homepage copy', source: 'laptop' },
+    { id: 'a', start: h(13), end: day.overlap ? day.overlap.switchAt : h(14, 10), label: nameOf(day, 'a'), source: 'laptop' },
+    { id: 'b', start: day.overlap ? day.overlap.switchAt : h(13, 50), end: h(14, 30), label: nameOf(day, 'b'), source: 'laptop' },
   ]
   if (disputed.includes('gap')) list.push({ id: 'gap', start: GAP.from, end: GAP.to, label: 'Empty time', source: 'added', disputed: true })
   else if (day.gap?.kind === 'worked') list.push({ id: 'gap', start: day.gap.from, end: day.gap.to, label: day.gap.note || 'Client work', source: day.gap.at < MIDNIGHT ? 'laptop' : 'added' })
-  if (disputed.includes('timer')) list.push({ id: 'timer', start: TIMER_START, end: PLANNED_END, label: 'Client call', source: 'phone', disputed: true })
-  else if (!day.timer || day.timer.end === 'running') list.push({ id: 'timer', start: TIMER_START, end: now, label: 'Client call', source: 'phone', running: true })
-  else if (day.timer.end !== null) list.push({ id: 'timer', start: TIMER_START, end: day.timer.end, label: 'Client call', source: 'phone' })
+  if (disputed.includes('timer')) list.push({ id: 'timer', start: TIMER_START, end: PLANNED_END, label: nameOf(day, 'timer'), source: 'phone', disputed: true })
+  else if (!day.timer || day.timer.end === 'running') list.push({ id: 'timer', start: TIMER_START, end: now, label: nameOf(day, 'timer'), source: 'phone', running: true })
+  else if (day.timer.end !== null) list.push({ id: 'timer', start: TIMER_START, end: day.timer.end, label: nameOf(day, 'timer'), source: 'phone' })
   return list
 }
 /** Adds yesterday up. An entry belongs to the day it started, with all its hours, even past midnight. A disputed entry never counts. */
@@ -145,6 +147,7 @@ export type Action =
   | { type: 'online'; online: boolean; at: number }
   | { type: 'seen'; by: Device }
   | { type: 'plan'; today: Block[]; text: string; by: Device; at: number }
+  | { type: 'rename'; id: string; name: string; by: Device; at: number }
   | { type: 'clear'; key: Key; by: Device; at: number }
   | { type: 'undo' | 'redo'; by: Device; at: number }
   | { type: 'dismiss'; device: Device }
@@ -206,6 +209,7 @@ export function reduce(s: State, a: Action): State {
     }
     case 'seen': return a.by === 'phone' && !s.phone.online ? { ...s, phone: { ...s.phone, todaySeen: true } } : mirror({ ...s, todaySeen: true })
     case 'plan': return mirror({ ...s, today: a.today, notice: tell(a.by, { kind: 'plan', from: a.by }), history: [...s.history, { by: a.by, at: a.at, text: a.text, plan: true }] })
+    case 'rename': return mirror({ ...s, cloud: { ...s.cloud, names: { ...s.cloud.names, [a.id]: a.name } }, history: [...s.history, { by: a.by, at: a.at, text: `${nameOf(s.cloud, a.id)} renamed to ${a.name}` }] })
     case 'clear': {
       const { key, by } = a
       if (by === 'phone' && !s.phone.online) return { ...s, phone: { ...s.phone, pending: s.phone.pending.filter((k) => k !== key), view: { ...s.phone.view, [key]: s.phone.base[key] } } }
