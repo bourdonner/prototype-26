@@ -80,8 +80,8 @@ await Promise.all([
     await chosen('Recorded'); await tab('Planned').click(); await chosen('Planned'); await h.shot('1-planned'); await tab('Recorded').click(); await chosen('Recorded')
     // A finger, then a mouse
     const b = await page.boundingBox(), m = await h.P.locator('.day-map .tl-scroll').boundingBox(), y = m.y + m.height / 2, cdp = await h.p.context().newCDPSession(h.p), swipe = async (d) => { const x = b.x + b.width / 2 - d / 2, send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }); await send('touchStart', [{ x, y }]); for (let i = 1; i <= 10; i++) { await send('touchMove', [{ x: x + d * i / 10, y }]); await h.p.waitForTimeout(16) } await send('touchEnd', []) }
-    await swipe(-180); await chosen('Planned'); await swipe(180); await chosen('Recorded')
-    await h.p.mouse.move(b.x + 240, y); await h.p.mouse.down(); await h.p.mouse.move(b.x + 60, y, { steps: 6 }); await h.p.mouse.up(); await chosen('Planned'); assert.equal(await h.P.locator('.peek').count(), 1, 'a swipe is not a tap')
+    assert.deepEqual(await h.P.getByRole('tab').allInnerTexts(), ['Planned', 'Recorded']); await swipe(180); await chosen('Planned'); await swipe(-180); await chosen('Recorded')
+    await h.p.mouse.move(b.x + 60, y); await h.p.mouse.down(); await h.p.mouse.move(b.x + 240, y, { steps: 6 }); await h.p.mouse.up(); await chosen('Planned'); assert.equal(await h.P.locator('.peek').count(), 1, 'a swipe is not a tap')
     await h.P.locator('.peek').click(); await chosen('Recorded'); await h.shot('2-phone'); await h.P.getByRole('slider', { name: 'End of Client call' }).press('Home'); await h.P.getByRole('button', { name: 'End timer at 16:31' }).waitFor(); await h.shot('3-phone-set')
     const a = await h.P.locator('.area').boundingBox(), v = await h.P.locator('.day-map .tl-scroll').boundingBox(); await h.p.mouse.click(a.x + 40, v.y + v.height * .8); await h.P.getByRole('button', { name: /^End timer at (16:[45]|17:|18:)/ }).click(); assert.notEqual(await h.sum(), '18h 32m')
   }),

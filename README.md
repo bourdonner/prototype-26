@@ -11,7 +11,7 @@ The laptop page and the phone app behind the check are modelled on the time trac
 ## What to try
 Use the dark bar at the top. It is not part of the product.
 
-1. **Phone online.** The phone opens yesterday as a calendar, with the flagged items marked on it. Tap an item on the calendar, or the sheet below it, to answer. Recorded and Planned are two pages, and a swipe goes from one to the other. The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
+1. **Phone online.** The phone opens yesterday as a calendar, with the flagged items marked on it. Tap an item on the calendar, or the sheet below it, to answer. Planned and Recorded are two pages. It opens on Recorded, and a swipe goes from one to the other. The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
 2. **No problems yesterday.** Check yesterday does not open. Check today does.
 3. **Phone ended the timer offline: same time.** Check yesterday with 17:00, then turn the phone's signal on. The two edits join.
 4. **Phone ended the timer offline: other time.** Do the same. Now both devices ask which time is right.

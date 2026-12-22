@@ -1,7 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
 export type Tab = 'recorded' | 'planned'
-const TABS: Tab[] = ['recorded', 'planned']
+const TABS: Tab[] = ['planned', 'recorded']
 const LABEL: Record<Tab, string> = { recorded: 'Recorded', planned: 'Planned' }
 
 export function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
@@ -22,7 +22,8 @@ export function Pages({ tab, setTab, recorded, planned }: { tab: Tab; setTab: (t
   const drag = useRef<{ x: number; y: number; left: number; on: boolean } | null>(null)
   const dragged = useRef(false), first = useRef(true), settle = useRef(0)
   const go = (t: Tab, behavior: ScrollBehavior) => { const el = box.current!; el.scrollTo({ left: TABS.indexOf(t) * el.clientWidth, behavior }) }
-  useEffect(() => {
+  // Before the first paint, so the calendar opens on Recorded without sliding there.
+  useLayoutEffect(() => {
     go(tab, first.current || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth')
     first.current = false
   }, [tab])
@@ -33,7 +34,7 @@ export function Pages({ tab, setTab, recorded, planned }: { tab: Tab; setTab: (t
     if (!d?.on) return
     dragged.current = true; setTimeout(() => { dragged.current = false })
     const by = el.scrollLeft - d.left
-    const next = Math.abs(by) > 40 ? (by > 0 ? 'planned' : 'recorded') : tab
+    const next = Math.abs(by) > 40 ? (by > 0 ? 'recorded' : 'planned') : tab
     go(next, 'smooth'); setTab(next)
     setTimeout(() => { el.style.scrollSnapType = '' }, 400)
   }
@@ -50,8 +51,8 @@ export function Pages({ tab, setTab, recorded, planned }: { tab: Tab; setTab: (t
       }}
       onPointerUp={end} onPointerCancel={end}
       onClickCapture={(e) => { if (dragged.current) { e.stopPropagation(); e.preventDefault() } }}>
-      <div className="day-half" role="tabpanel" aria-label="Recorded" inert={tab !== 'recorded'}>{recorded}</div>
       <div className="day-half" role="tabpanel" aria-label="Planned" tabIndex={tab === 'planned' ? 0 : undefined} inert={tab !== 'planned'}>{planned}</div>
+      <div className="day-half" role="tabpanel" aria-label="Recorded" inert={tab !== 'recorded'}>{recorded}</div>
     </div>
   )
 }
