@@ -29,7 +29,7 @@ Click an entry to open its question. Drag the edge, or click a time, to set the 
 When a planned block names two tasks, such as "Blog images and newsletter", Check today proposes a split. It also does this for a block added by voice. The proposal starts at half and half because nothing says how long each task takes. It reads the name with a rule, not with an AI model.
 
 ## The week behind the checks
-The tracker shows the week as planned next to recorded, and always draws what is saved. An answer saved on any device moves the blocks here. Nothing depends on the checks: a skipped item stays marked on its block, and any block can be clicked, dragged and undone. A block opens its settings and its problem together, next to it. The icon on a block opens only the problem. The page is never dimmed for that.
+The tracker shows the week as planned next to recorded, and always draws what is saved. An answer saved on any device moves the blocks here. Nothing depends on the checks: a skipped item stays marked on its block, and any block can be clicked, dragged and undone. A block opens its settings and its problem together, next to it. The icon on a block opens only the problem. The page is never dimmed for that. "Hide previously planned" leaves only what was recorded on past days.
 
 ## Sync
 The device that saves shows its change at once. The other one keeps what it had until the change arrives, and both show a small "Syncing devices" panel, then "All devices synced". Offline, the panel says that it is not synced. The delay is simulated: there is no server.

@@ -27,7 +27,7 @@ async function flow(name, width, fn, locked = width !== 1920) {
       if (!n.startsWith('sync')) await settle()
       await p.waitForTimeout(450)
       if (shots) await p.screenshot({ path: `${shots}/${name}-${n}.png`, fullPage: true })
-      const cut = await p.evaluate(() => [...document.querySelectorAll('.modal .block:not(.short), .modal .choice, .phone .choice, .ph-list li, .mantine-Button-label')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 40)))
+      const cut = await p.evaluate(() => [...document.querySelectorAll('.modal .block:not(.short), .modal .choice, .phone .choice, .ph-list li, .mantine-Button-label')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 40)))
       if (cut.length) results.push(`CUT ${name}-${n}: ${cut.join(' | ')}`)
       const slid = await p.evaluate(() => [...document.querySelectorAll('.laptop, .screen, .app')].filter((e) => e.scrollTop).length); assert.equal(slid, 0, 'the laptop page moved')
       const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(over <= 0, `${name} ${n} overflows ${over}px`)
@@ -141,6 +141,10 @@ await Promise.all([
     await w.getByRole('button', { name: 'Open: Homepage design, planned' }).click(); assert.equal(await h.L.getByRole('dialog', { name: 'Planned block' }).getByRole('button', { name: 'Save' }).count(), 0)
     await w.getByRole('button', { name: 'Open: Homepage revisions' }).click(); await h.shot('6-edit'); await h.L.getByRole('dialog', { name: 'Planned block' }).getByRole('button', { name: 'Delete' }).click(); assert.match(await w.locator('[data-head=today]').innerText(), /3h/)
     await w.getByRole('button', { name: 'Undo' }).click(); assert.match(await w.locator('[data-head=today]').innerText(), /5h/); await w.getByRole('button', { name: 'Open: Newsletter' }).click(); await h.p.keyboard.press('Escape'); assert.equal(await h.L.getByRole('dialog', { name: 'Planned block' }).count(), 0)
+    // Past plans can be hidden. The plan for today stays, and the check follows the same choice.
+    { const rec = w.locator('[data-day=yesterday] .block.rec').first(), before = (await rec.boundingBox()).width; await h.L.getByRole('button', { name: 'Hide previously planned' }).click(); await h.shot('8-no-plan')
+      assert.ok((await rec.boundingBox()).width > before * 1.3, 'recorded takes the room'); assert.equal(await w.getByRole('button', { name: /planned$/ }).count(), 0); assert.ok(await w.locator('[data-day=today] .plan').first().isVisible())
+      await w.getByRole('button', { name: /yesterday, 1 left/ }).click(); await h.shot('9-check'); assert.ok(!(await h.L.locator('.tl .plan').first().isVisible())); await h.L.locator('.modal').getByRole('button', { name: 'Show previously planned' }).click(); await h.p.waitForTimeout(500); assert.ok(await h.L.locator('.tl .plan').first().isVisible()); await h.L.getByRole('button', { name: 'Close and finish later' }).click() }
     await h.L.getByRole('button', { name: 'List' }).click(); assert.match(await h.L.locator('.log').innerText(), /Client call/); await h.shot('7-list')
   }),
   ...[900, 480].map((w) => flow(`week-${w}`, w, async (h) => {

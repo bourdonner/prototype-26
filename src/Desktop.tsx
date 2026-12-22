@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, CloseButton } from '@mantine/core'
-import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClock, IconDots, IconFileInvoice, IconFolder, IconLayoutSidebar, IconList, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconReceipt, IconSettings, IconSparkles, IconTag, IconTimeline, IconUmbrella, IconUser, IconUsers } from '@tabler/icons-react'
+import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClock, IconDots, IconEye, IconEyeOff, IconFileInvoice, IconFolder, IconLayoutSidebar, IconList, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconReceipt, IconSettings, IconSparkles, IconTag, IconTimeline, IconUmbrella, IconUser, IconUsers } from '@tabler/icons-react'
 import { aboutToday, NoticeCard } from './Notice'
 import { TodayWork } from './Today'
 import { problem } from './YesterdayPage'
@@ -20,8 +20,13 @@ const FOCUS: Record<Key, string[]> = { timer: ['timer', 'p2'], overlap: ['a', 'b
 const CENTER: Record<Key, [number, number]> = { timer: [TIMER_START - 30, TIMER_START + 60], gap: [GAP.from, GAP.to], overlap: [13 * 60, GAP.from] }
 const hms = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 
+/** Leaves only what was recorded on past days. The plan for today stays. */
+const PlanSwitch = ({ hidden, onChange }: { hidden: boolean; onChange: (v: boolean) => void }) => (
+  <Button className="plan-switch" size="xs" variant="default" leftSection={hidden ? <IconEye size={16} aria-hidden="true" /> : <IconEyeOff size={16} aria-hidden="true" />} onClick={() => onChange(!hidden)}>{hidden ? 'Show' : 'Hide'} previously planned</Button>
+)
+
 /** The time tracker behind the review, rebuilt from a real account. Only what the task needs is interactive. */
-function Tracker({ r, now, onReview, onToday, onStop, covered }: { onToday: () => void; onStop: () => void; r: ReviewState; now: number; onReview: () => void; covered: boolean }) {
+function Tracker({ r, now, onReview, onToday, onStop, covered, noPlan, setNoPlan }: { noPlan: boolean; setNoPlan: (v: boolean) => void; onToday: () => void; onStop: () => void; r: ReviewState; now: number; onReview: () => void; covered: boolean }) {
   const running = r.running
   const goals = (
     <aside className="goals" aria-label="Goals and tasks">
@@ -50,10 +55,10 @@ function Tracker({ r, now, onReview, onToday, onStop, covered }: { onToday: () =
           {running ? <button className="go stop" aria-label="Stop timer" onClick={onStop}><IconPlayerStopFilled size={16} /></button> : <span className="go"><IconPlayerPlayFilled size={16} /></span>}
           <IconDots size={18} />
         </div>
-        <div className="bar2"><span className="week"><IconChevronLeft size={16} /><IconCalendar size={18} />This week · W52<IconChevronRight size={16} /></span><span className="views" role="group" aria-label="View"><button aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}><IconCalendar size={18} aria-hidden="true" />Calendar</button><button aria-pressed={view === 'list'} onClick={() => setView('list')}><IconList size={18} aria-hidden="true" />List</button></span></div>
+        <div className="bar2"><span className="week"><IconChevronLeft size={16} /><IconCalendar size={18} />This week · W52<IconChevronRight size={16} /></span><div className="bar2-end">{view === 'calendar' && <PlanSwitch hidden={noPlan} onChange={setNoPlan} />}<span className="views" role="group" aria-label="View"><button aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}><IconCalendar size={18} aria-hidden="true" />Calendar</button><button aria-pressed={view === 'list'} onClick={() => setView('list')}><IconList size={18} aria-hidden="true" />List</button></span></div></div>
         <div className="bar3">Tracked<i><b style={{ width: `${Math.min(100, (r.saved / 1440) * 100)}%` }} /></i><span>{dur(r.saved)}</span></div>
         <div className="cols">
-          {view === 'calendar' ? <Week r={r} now={now} covered={covered} onReview={onReview} onToday={onToday} /> : <div className="log">
+          {view === 'calendar' ? <Week r={r} now={now} covered={covered} onReview={onReview} onToday={onToday} noPlan={noPlan} /> : <div className="log">
             <div className="day"><h2>Today</h2><span>Wed, Dec 23</span><Button size="xs" variant="subtle" onClick={onToday}>Check today, {dur(planned(r.today))} planned</Button><b>0m</b></div>
             <p className="none">No time recorded.</p>
             <div className="day"><h2>Yesterday</h2><span>Tue, Dec 22</span>
@@ -74,6 +79,7 @@ export type Check = 'yesterday' | 'today'
 
 export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; now: number; open: Check | null; setOpen: (v: Check | null, wait?: number) => void; onPreview: () => void }) {
   const { state, dispatch, at } = r
+  const [noPlan, setNoPlan] = useState(false)
   const n = state.notice.laptop
   const notice = n && <NoticeCard key={n.kind} notice={n} device="laptop" state={state} onUndo={() => r.act({ type: 'undo', by: 'laptop', at })} onRedo={() => r.act({ type: 'redo', by: 'laptop', at })} onDismiss={() => dispatch({ type: 'dismiss', device: 'laptop' })} />
   /** Check yesterday comes first, because it is about a problem. Check today follows, unless it was already seen. */
@@ -86,7 +92,7 @@ export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; 
   const asksTimer = r.active === 'timer' && r.asking === 'question'
   return (
     <>
-      <Tracker r={r} now={now} covered={!!open} onToday={() => setOpen('today')} onReview={() => { r.reset(); setOpen('yesterday') }} onStop={() => { r.reset(); setOpen('yesterday'); if (r.record.timer) r.go('timer') }} />
+      <Tracker noPlan={noPlan} setNoPlan={setNoPlan} r={r} now={now} covered={!!open} onToday={() => setOpen('today')} onReview={() => { r.reset(); setOpen('yesterday') }} onStop={() => { r.reset(); setOpen('yesterday'); if (r.record.timer) r.go('timer') }} />
       {!open && notice && <div className="toast">{notice}</div>}
       {open === 'today' && (
         <div className="veil">
@@ -105,13 +111,14 @@ export function Desktop({ r, now, open, setOpen, onPreview }: { r: ReviewState; 
             <div className="top">
               <div><h2>{fixed ? 'Yesterday' : 'Check yesterday'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>
               <div className="sum">
+                <PlanSwitch hidden={noPlan} onChange={setNoPlan} />
                 {fixed ? <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span> : <span className="pill">{r.left} to check</span>}
                 <div><strong className={fixed ? '' : 'off'}>{dur(r.saved)}</strong><small>{money(r.saved)}</small></div>
                 <CloseButton size="lg" aria-label={fixed ? 'Close' : 'Close and finish later'} onClick={close} />
               </div>
             </div>
             <div className="work">
-              <Timeline {...calendar(r)} center={asksTimer ? [TIMER_START, MIDNIGHT] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null}
+              <Timeline noPlan={noPlan} {...calendar(r)} center={asksTimer ? [TIMER_START, MIDNIGHT] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null}
                 flags={waitingFor(r).filter((k) => k !== r.active)} picked={null} onPick={r.pick} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} settled={r.settled} onChange={r.go} adjust={r.adjusting} onAdjust={r.adjust} />
               <div className="panel">{n && !aboutToday(n) && notice}<Review r={r} />{fixed && !r.editing && <Button size="md" className="finish" onClick={close}>Done</Button>}</div>
             </div>

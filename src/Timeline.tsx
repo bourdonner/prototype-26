@@ -28,11 +28,13 @@ type Props = {
   adjust?: Key | null; onAdjust?: (a: Answer) => void
   /** One column at a time, for a narrow screen */
   tabs?: boolean
+  /** Only what was recorded */
+  noPlan?: boolean
 }
 const NAME: Record<Key, string> = { timer: 'Client call', overlap: 'Homepage layout and Homepage copy', gap: '14:30 to 16:30' }
 
 /** One day only. An entry that goes past midnight is cut there, and what comes after belongs to the next day. */
-export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel, settled = [], onChange, adjust, onAdjust, tabs }: Props) {
+export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel, settled = [], onChange, adjust, onAdjust, tabs, noPlan }: Props) {
   const [tab, setTab] = useState<Tab>('recorded')
   // Questions are about what was recorded.
   useEffect(() => setTab('recorded'), [adjust, picked])
@@ -74,7 +76,7 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
   const own = (k: Key) => (k === 'overlap' ? { top: y(a.start), height: (b.end - a.start) * px } : pin(k))
   const forgotten = active?.includes('gap') && focus?.text === 'Nothing recorded'
   const planned = (
-    <ul className="tl-col" aria-label="Planned">
+    <ul className="tl-col tl-plan" aria-label="Planned" aria-hidden={noPlan || undefined}>
       {PLAN.map((p) => (
         <li key={p.id} className={`block plan${tone(p.id)}${(p.end - p.start) * px < 58 ? ' short' : ''}`} style={{ top: y(p.start) + 1, height: (p.end - p.start) * px - 2 }}>
           <strong>{p.label}</strong><span>{clock(p.start)} to {clock(p.end)}</span>
@@ -107,7 +109,7 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
     </ul>
   )
   return (
-    <div className={live ? 'tl dragging' : 'tl'}>
+    <div className={`tl${live ? ' dragging' : ''}${noPlan ? ' no-plan' : ''}`}>
       {tabs ? <TabBar tab={tab} setTab={setTab} /> : <div className="tl-head" aria-hidden="true"><span /><span>Planned</span><span>Recorded{adjust && <em>{HINT[adjust]}</em>}</span></div>}
       <div className="tl-scroll" ref={box} tabIndex={0} role="group" aria-label="Timeline">
         {room > 0 && <div className="tl-body" style={{ height: y(last) }}>

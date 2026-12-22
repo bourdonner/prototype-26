@@ -17,7 +17,7 @@ const KEY: Record<string, Key> = { a: 'overlap', b: 'overlap', timer: 'timer', g
 const FIRST = 7.5 * 60
 
 /** The week behind the checks. It draws what is saved, from any device, and everything on it can be changed here too. */
-export function Week({ r, now, covered, onReview, onToday }: { r: ReviewState; now: number; covered: boolean; onReview: () => void; onToday: () => void }) {
+export function Week({ r, now, covered, onReview, onToday, noPlan }: { noPlan: boolean; r: ReviewState; now: number; covered: boolean; onReview: () => void; onToday: () => void }) {
   const t = useToday(r, false)
   const [key, setKey] = useState<Key | null>(null)
   /** The block whose settings are open, with its problem. Without one, `key` is a question opened from its icon. */
@@ -89,6 +89,7 @@ export function Week({ r, now, covered, onReview, onToday }: { r: ReviewState; n
   const kindOf = !entry ? (key ? 'Adjust yesterday' : 'Adjust today') : PLAN.some((p) => p.id === entry) || block ? 'Planned block' : key === 'gap' && r.record.gap?.kind !== 'worked' ? 'New time entry' : 'Time entry'
   const spot = `${entry ? 'block' : 'icon'}-${chosen}`
   const past = PLAN.find((p) => p.id === entry)
+  useEffect(() => { if (noPlan && past) setEntry(null) }, [noPlan])
   const range = past ? [past.start, past.end] : key === 'timer' ? [TIMER_START, DAY] : key === 'gap' ? [GAP.from, GAP.to] : key ? [a.start, b.end] : block ? [block.start - DAY, block.end - DAY] : null
   useLayoutEffect(() => {
     const el = pop.current, scroll = box.current!
@@ -152,7 +153,7 @@ export function Week({ r, now, covered, onReview, onToday }: { r: ReviewState; n
       onDelete={isNew || e.id === 'a' || e.id === 'b' ? undefined : () => { remember(key); if (e.id === 'gap') r.clear('gap'); else r.answer({ key: 'timer', end: null }); setKey(null); setEntry(null) }} />
   }
   return (
-    <div className={live ? 'wk dragging' : 'wk'} onKeyDown={(e) => { if (e.key === 'Escape' && chosen) { e.stopPropagation(); leave() } }}>
+    <div className={`wk${live ? ' dragging' : ''}${noPlan ? ' no-plan' : ''}`} onKeyDown={(e) => { if (e.key === 'Escape' && chosen) { e.stopPropagation(); leave() } }}>
       <div className="wk-row wk-heads">
         <span />
         {head(OTHERS[0])}
@@ -166,7 +167,7 @@ export function Week({ r, now, covered, onReview, onToday }: { r: ReviewState; n
           <div className="wk-hours" aria-hidden="true">{HOURS.map((h) => <span key={h} style={{ top: y(h) }}>{clock(h)}</span>)}</div>
           {empty(OTHERS[0])}
           <div className="wk-day" data-day="yesterday">
-            <ul aria-label="Planned yesterday">{PLAN.map((p) => <li key={p.id} className={`block plan${tone(entry === p.id)}`} style={place(p.start, p.end)}><strong>{p.label}</strong><span>{clock(p.start)} – {clock(p.end)}</span></li>)}{!covered && PLAN.map((p) => hit(p.id, `${p.label}, planned`, p.start, p.end, () => details(p.id)))}</ul>
+            <ul aria-label="Planned yesterday" aria-hidden={noPlan || undefined}>{PLAN.map((p) => <li key={p.id} className={`block plan${tone(entry === p.id)}`} style={place(p.start, p.end)}><strong>{p.label}</strong><span>{clock(p.start)} – {clock(p.end)}</span></li>)}{!covered && !noPlan && PLAN.map((p) => hit(p.id, `${p.label}, planned`, p.start, p.end, () => details(p.id)))}</ul>
             <ul aria-label="Recorded yesterday">
               {cal.focus && !entries.some((e) => e.id === 'gap') && <li className={`hole${cal.focus.text === 'Nothing recorded' ? '' : ' answered'}${tone(key === 'gap')}`} style={place(cal.focus.from, cal.focus.to)}>{cal.focus.text}</li>}
               {entries.map((e) => {
