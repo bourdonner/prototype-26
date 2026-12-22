@@ -79,7 +79,7 @@ export function Adjust({ k, entries, y, px, live, setLive, onAdjust, tips }: { t
   return (
     <>
       <li className="area" data-adjust={k} style={{ top: y(area.from), height: (area.to - area.from) * px }} onClick={(e) => click(timeAt(e))}
-        onPointerMove={(e) => e.pointerType === 'mouse' && setHover(round(timeAt(e), area.from, area.to))} onPointerLeave={() => setHover(null)} />
+        onPointerMove={(e) => e.pointerType === 'mouse' && !e.currentTarget.closest('.phone') && setHover(round(timeAt(e), area.from, area.to))} onPointerLeave={() => setHover(null)} />
       {guide && <li className="guide" aria-hidden="true" style={{ top: y(hover) }}><b>{clock(hover)}</b></li>}
       {list.map((h) => {
         const length = k === 'timer' ? h.at - TIMER_START : k === 'gap' ? list[1].at - list[0].at : 0

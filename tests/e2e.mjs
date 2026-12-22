@@ -1,4 +1,4 @@
-// Usage: npx vite preview --port 5210, then node tests/e2e.mjs [url] [screenshot folder]
+// Usage: npx vite preview --port 5210, then node tests/e2e.mjs [url] [screenshot folder] [only flows starting with]
 import { chromium } from 'playwright-core'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -7,6 +7,7 @@ const axe = readFileSync('node_modules/axe-core/axe.min.js', 'utf8')
 const b = await chromium.launch({ channel: 'msedge' })
 const results = []
 async function flow(name, width, fn, locked = width !== 1920) {
+  if (process.argv[4] && !name.startsWith(process.argv[4])) return
   const p = await b.newPage({ viewport: { width, height: width === 1920 ? 1080 : 900 }, hasTouch: name === 'open-from-timeline' }), errors = []; p.setDefaultTimeout(6000)
   p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   const L = p.locator('.laptop'), P = p.locator('.phone')
@@ -18,7 +19,7 @@ async function flow(name, width, fn, locked = width !== 1920) {
     sum: async () => { await settle(); return L.locator('.sum strong').innerText() }, phone: async () => { await settle(); return (await P.locator('.day-page').count() ? P.locator('.hours') : P.locator('.ph-day strong').last()).innerText() },
     fixOnPhone: async () => { if (!(await P.locator('.day-page').count())) await P.getByRole('button', { name: /^Check yesterday, / }).click() },
     /** Types into the wheel: two digits for the hour, then two for the minute. */
-    time: async (scope, label, digits) => { await scope.getByRole('spinbutton', { name: `${label}, hour` }).focus(); await p.keyboard.type(digits, { delay: 40 }); await p.waitForTimeout(80) },
+    time: async (scope, label, digits) => { const c = scope.getByRole('button', { name: new RegExp(`^${label}, .*Change time`) }); if (await c.count()) await c.click(); await scope.getByRole('spinbutton', { name: `${label}, hour` }).focus(); await p.keyboard.type(digits, { delay: 40 }); await p.waitForTimeout(80) },
     /** Check today comes after Check yesterday, once. */
     today: async (scope) => { const d = scope.getByRole('dialog', { name: 'Check today' }); await d.waitFor(); assert.ok(!/yesterday/i.test(await d.innerText()), 'nothing about yesterday'); await d.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(700); assert.equal(await scope.getByRole('dialog').count(), 0) },
     signal: async () => { await p.getByRole('switch', { name: 'Phone has signal' }).click({ force: true }); await settle() },
@@ -105,6 +106,12 @@ await Promise.all([
     assert.equal(await h.sum(), '5h planned', 'dragging does not save'); await h.L.getByRole('button', { name: 'Save 10:00 to 11:00' }).click(); assert.equal(await h.sum(), '4h planned'); await h.L.getByRole('button', { name: 'Undo' }).click(); assert.equal(await h.sum(), '5h planned')
     await h.L.getByRole('button', { name: 'Done' }).click(); await h.L.getByRole('button', { name: /^Check today/ }).click(); assert.equal(await card.count(), 0, 'it does not ask again')
   }),
+  flow('no-hover', W, async (h) => {
+    const open = await h.p.evaluate(() => { const bad = [], walk = (rules) => { for (const r of rules) { if (r.selectorText?.includes(':hover') && !r.selectorText.includes('.phone')) bad.push(r.selectorText); if (r.cssRules) walk(r.cssRules) } }; for (const s of document.styleSheets) walk(s.cssRules); return bad }); assert.deepEqual(open, [])
+    const look = (n) => n.evaluate((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.borderColor, c.color, c.boxShadow, c.cursor].join() }), same = async (n) => { await h.p.mouse.move(5, 5); await h.p.waitForTimeout(250); const a = await look(n); await n.hover(); await h.p.waitForTimeout(250); assert.equal(await look(n), a, 'it reacts to hover') }
+    await same(h.P.locator('.peek')); await same(h.P.locator('.pin button').first()); await h.P.locator('.peek').click(); await h.p.waitForTimeout(500); await same(h.P.locator('.choice').first()); await same(h.P.locator('.actions button').last())
+    await h.p.mouse.move(5, 5); const save = h.L.getByRole('button', { name: 'Save' }), before = await look(save); await save.hover(); await h.p.waitForTimeout(250); assert.notEqual(await look(save), before, 'the laptop keeps its hover')
+  }),
   flow('today-phone', W, async (h) => {
     await h.situation('No problems yesterday'); await h.p.waitForTimeout(1200); await h.P.locator('.lock-card').click(); await h.P.getByRole('dialog', { name: 'Check today' }).waitFor(); await h.p.waitForTimeout(500); await h.shot('1-page')
     await h.P.locator('.peek').click(); await h.shot('2-split'); { const [x, y] = [await h.P.locator('.handle.switch').boundingBox(), await h.P.locator('.day-map').boundingBox()]; assert.ok(x.y > y.y && x.y < y.y + y.height, 'the edge is in view') }
@@ -169,7 +176,7 @@ await Promise.all([
     await h.P.getByRole('button', { name: 'Close', exact: true }).click(); await h.today(h.P); await h.P.getByRole('button', { name: 'End timer' }).click(); await h.pick(h.P, '17:00', 'End timer at 17:00'); assert.equal(await h.sum(), '2h')
   }),
   flow('past-midnight', W, async (h) => {
-    await h.pick(h.L, 'Another time'); await h.time(h.L, 'Ended at', '0100'); await h.L.getByText('01:00 next day · 8h 30m').first().waitFor(); assert.ok(await h.L.locator('.tl').getByText('Continues after midnight').isVisible()); await h.shot('1'); await h.L.getByRole('button', { name: 'End timer at 01:00 next day' }).click()
+    await h.pick(h.L, 'Another time'); await h.time(h.L, 'Ended at', '0100'); await h.L.getByText('8h 30m').first().waitFor(); assert.ok(await h.L.locator('.tl').getByText('Continues after midnight').isVisible()); await h.shot('1'); await h.L.getByRole('button', { name: 'End timer at 01:00 next day' }).click()
     await h.pick(h.L, 'Not sure', 'Leave out of total'); await h.pick(h.L, '13:50', 'Switch at 13:50'); assert.equal(await h.sum(), '10h'); await h.shot('2'); await h.L.getByRole('button', { name: 'Done' }).click(); await h.today(h.L); assert.equal(await h.L.locator('[data-head=today] strong').innerText(), '0m'); assert.match(await h.L.locator('[data-day=today]').innerText(), /Client call\s+Ended at 01:00\s+Counted on Tue/, 'drawn on both days, counted on the first'); await h.shot('3-page')
   }),
   flow('lock', W, async (h) => {
@@ -233,15 +240,30 @@ await Promise.all([
     await h.shot('2-conflicts'); await h.pick(h.P, 'Worked 14:30', 'Save this answer'); await h.pick(h.L, '13:50', 'Save this answer'); assert.equal(await h.sum(), '4h'); assert.equal(await h.phone(), '4h')
   }),
   flow('wheel', W, async (h) => {
-    await h.pick(h.L, 'Another time'); const hour = h.L.getByRole('spinbutton', { name: 'Ended at, hour' }), minute = h.L.getByRole('spinbutton', { name: 'Ended at, minute' }), reads = async (t) => { await h.p.waitForTimeout(500); assert.equal(await h.L.locator('.wheel p b').innerText(), t) }
+    await h.pick(h.L, 'Another time')
+    // Closed, only the time is there. A click opens the wheel around it: same digits, no jump, no second copy of the time.
+    { const w = h.L.locator('.wheel'), tall = async () => (await w.boundingBox()).height; assert.ok(await tall() < 95, 'only the time shows'); await h.shot('0-closed')
+      // The animation is stepped by hand, so the result does not depend on how busy the computer is.
+      const log = await h.p.evaluate(async () => { const box = document.querySelector('.laptop .wheel'), on = box.querySelector('.on'), at = () => [box.offsetHeight, on.getBoundingClientRect().top, on.isConnected], out = [at()]
+        box.querySelector('.wheel-open').click(); await new Promise((f) => requestAnimationFrame(f)); const moves = box.getAnimations({ subtree: true }); moves.forEach((a) => a.pause()); for (let t = 0; t <= 400; t += 16) { moves.forEach((a) => (a.currentTime = t)); out.push(at()) } moves.forEach((a) => a.finish()); return out })
+      const hs = log.map((x) => x[0]); assert.ok(log.every((x) => x[2]), 'the digits are never replaced'); assert.ok(new Set(hs).size > 12 && hs.at(-1) > 200, `it opens gradually: ${hs}`)
+      assert.ok(Math.max(...log.map((x, i) => (i ? Math.abs(x[1] - log[i - 1][1]) : 0))) < 15, 'the digits do not jump'); assert.ok(!/\d\d:\d\d/.test(await w.locator('p').innerText()), 'the time shows once'); await h.shot('0-open')
+      await h.L.locator('.question h2').click(); await h.p.waitForTimeout(600); assert.ok(await tall() < 95, 'a click outside closes it'); await w.getByRole('button', { name: /Change time/ }).click(); await h.p.waitForTimeout(500) }
+    const hour = h.L.getByRole('spinbutton', { name: 'Ended at, hour' }), minute = h.L.getByRole('spinbutton', { name: 'Ended at, minute' }), reads = async (t) => { await h.p.waitForTimeout(500); assert.equal(`${(await h.L.locator('.wheel-rows .on').allTextContents()).join(':').replace(/(.*)\+1 day(.*)/, '$1$2 next day')} · ${await h.L.locator('.wheel p b').innerText()}`, t) }
     await reads('17:00 · 30m'); assert.ok(!/12|15/.test(await hour.innerText()), 'impossible hours are not offered')
     await hour.hover(); await h.p.mouse.wheel(0, 100); await reads('18:00 · 1h 30m'); await minute.hover(); await h.p.mouse.wheel(0, 100); await reads('18:05 · 1h 35m')
     const b = await hour.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2, row = b.height / 5
     await h.p.mouse.move(x, y); await h.p.mouse.down(); await h.p.mouse.move(x, y - row * 2, { steps: 8 }); await h.p.mouse.up(); await reads('20:05 · 3h 35m'); await h.shot('1')
     await h.p.mouse.click(x, y - row); await reads('19:05 · 2h 35m'); await hour.focus(); await h.p.keyboard.press('Home'); await reads('16:31 · 1m'); await h.p.keyboard.press('End'); await reads('09:12 next day · 16h 42m')
     for (const [t, r] of [['2347', '23:47 · 7h 17m'], ['0305', '03:05 next day · 10h 35m'], ['1733', '17:33 · 1h 3m']]) { await hour.focus(); await h.p.keyboard.type(t); await reads(r) }
+    // Typing: the closed time takes digits too, one digit is enough when nothing can follow it, and a wrong time says what is allowed.
+    await h.L.locator('.question h2').click(); const shut = h.L.locator('.wheel-open'); await shut.waitFor(); await shut.focus(); await h.p.keyboard.type('1'); assert.equal(await h.L.locator('.wheel-rows .on').first().textContent(), '1_'); await h.p.keyboard.type('745', { delay: 40 }); await reads('17:45 · 1h 15m')
+    await h.p.keyboard.press('Backspace'); await h.p.keyboard.type('12'); await h.L.locator('.wheel').getByText('16:31 to 09:12 next day only.').waitFor(); await h.shot('1b-bad'); await reads('17:45 · 1h 15m')
+    await h.p.keyboard.type('3', { delay: 40 }); await reads('03:45 next day · 11h 15m'); assert.equal(await h.L.locator('.wheel-bad').count(), 0); assert.ok(await minute.evaluate((e) => e === document.activeElement), 'one digit was enough')
+    // The middle row holds a real number field, so a phone shows its keypad.
+    await h.L.locator('.wheel-list').first().click(); assert.equal(await h.p.evaluate(() => document.activeElement.inputMode), 'numeric'); await h.p.keyboard.type('1820', { delay: 40 }); await reads('18:20 · 1h 50m'); await h.shot('1c-typed')
     await h.time(h.L, 'Ended at', '1650'); await reads('16:50 · 20m'); await h.p.keyboard.press('Enter'); assert.equal(await h.sum(), '2h 10m')
-    await h.pick(h.P, 'Worked part of it'); await h.p.waitForTimeout(700); { const [x, y] = [await h.P.locator('.wheel').last().boundingBox(), await h.P.locator('.actions').boundingBox()]; assert.ok(x.y + x.height <= y.y + 1, 'the wheel opens in view') } await h.shot('2-phone')
+    await h.pick(h.P, 'Worked part of it'); await h.P.getByRole('button', { name: /^To, .*Change time/ }).click(); await h.p.waitForTimeout(1000); { const [x, y] = [await h.P.locator('.wheel').last().boundingBox(), await h.P.locator('.actions').boundingBox()]; assert.ok(x.y + x.height <= y.y + 1, 'the wheel opens in view') } await h.shot('2-phone')
   }),
   flow('same', W, async (h) => {
     await h.situation('same time'); assert.equal(await h.phone(), '2h 20m'); assert.match(await h.sum(), /^18h/); await main(h)
