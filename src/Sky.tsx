@@ -12,12 +12,13 @@ export function Sky({ turn, done }: { turn: keyof typeof TURNS; done?: boolean }
     <div className="sky-row" aria-hidden="true">
       <div className="sky" style={{ '--from': from, '--to': to } as React.CSSProperties}>
         <div className="dusk" />
-        <div className="night">{STARS.map(([x, y, s]) => <i key={x} style={{ left: `${x}%`, top: `${y}%`, width: s, height: s }} />)}</div>
+        <div className="night">{STARS.map(([x, y, s]) => <i key={x} style={{ left: `${x}%`, top: `${y}%`, width: s, height: s, animationDelay: `${x * -37}ms` }} />)}</div>
         <div className="sky-turn">
           <svg className="sun" viewBox="0 0 48 48"><circle className="glow" cx="24" cy="24" r="23" /><circle cx="24" cy="24" r="14" /></svg>
           <svg className="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.6 8.6 0 0 1 9.5 4 8.6 8.6 0 1 0 20 14.5Z" /></svg>
         </div>
-        <svg className="hills" viewBox="0 0 240 40" preserveAspectRatio="none"><path className="far" d="M0 22C40 2 84 4 128 18S208 24 240 8V40H0Z" /><path d="M0 30C52 16 96 34 142 28S212 16 240 24V40H0Z" /></svg>
+        <svg className="clouds" viewBox="0 0 240 60"><path d="M22 30a9 9 0 0 1 9-9 13 13 0 0 1 24-3 10 10 0 0 1 13 12Z" /><path d="M168 46a7 7 0 0 1 7-7 10 10 0 0 1 19-2 8 8 0 0 1 10 9Z" /></svg>
+        <svg className="hills" viewBox="0 0 240 40" preserveAspectRatio="none"><path className="far" d="M-120 18C-80 4 -40 30 0 22C40 14 84 4 128 18S208 24 240 8S320 24 360 12V40H-120Z" /><path className="near" d="M-120 26C-80 36 -44 40 0 30C44 20 96 34 142 28S212 16 240 24S320 34 360 22V40H-120Z" /></svg>
       </div>
       {done && <i className="sky-check"><IconCheck size={20} stroke={3} /></i>}
     </div>
