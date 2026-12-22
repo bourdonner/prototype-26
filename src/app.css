@@ -269,27 +269,27 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 
 /* The sky: one full turn is 24 hours. --high is the height of the sun, from 1 at noon to -1 at midnight. */
 @property --sky { syntax: '<number>'; inherits: true; initial-value: 0 }
-.modal.opening { clip-path: inset(calc(50% - 190px) calc(50% - 290px) round 16px) }
-.sky-row { display: flex; align-items: center; gap: 16px; width: fit-content } .hello .sky-row { margin-bottom: 14px }
-.sky { --r: 74px; --disc: 48px; --sky: var(--to); --high: cos((var(--sky) - 42) * 1deg); position: relative; width: 264px; height: 128px; overflow: hidden; border-radius: 16px; background: linear-gradient(#cfe6f7, #fdf3e3); animation: turn 4.2s cubic-bezier(.22, .2, .5, 1) both } @keyframes turn { from { --sky: var(--from) } to { --sky: var(--to) } }
-.dusk, .night { position: absolute; inset: 0 } .dusk { background: linear-gradient(#a98bc9, #f6b48a); opacity: clamp(0, 1.15 - max(var(--high), 0 - var(--high)) * 2.2, 1) } .night { background: linear-gradient(#24163a, #59407c); opacity: clamp(0, .35 - var(--high) * 1.8, 1) } .night i { position: absolute; border-radius: 50%; background: #fff }
-.sky-turn { position: absolute; left: 50%; top: 86%; width: 0; height: 0; rotate: calc(var(--sky) * 1deg) } .sky-turn svg { position: absolute; width: var(--disc); height: var(--disc); margin: calc(var(--disc) / -2) } .sky-turn .moon { width: calc(var(--disc) * .72); height: calc(var(--disc) * .72); margin: calc(var(--disc) * -.36) }
-.sun { transform: rotate(-42deg) translateY(calc(var(--r) * -1)); fill: #f2a531 } .sun .glow { opacity: .25 } .moon { transform: rotate(138deg) translateY(calc(var(--r) * -1)) rotate(180deg); fill: #fff3d6 }
-.hills { position: absolute; left: 0; bottom: -1px; width: 100%; height: 34% } .hills path { fill: #7c4a86 } .hills .far { fill: #b58abf }
-.sky-check { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: #1c7a43; color: #fff }
-.hello .pill { display: inline-block; font-style: normal; font-size: 15px; padding: 5px 12px }
-.day-page .hello .sky { width: 240px } .hello .sky-row:has(.sky-check) { margin-inline: 0 }
-@media (prefers-reduced-motion: reduce) { .sky, .sky * { animation: none !important } }
+.sky-row { position: relative; width: 100%; flex: none }
+.sky { --sky: var(--to); --a: calc((var(--sky) - 42) * 1deg); --high: cos(var(--a)); position: relative; height: 100%; overflow: hidden; background: linear-gradient(#bfe0f7, #fdf1dd); animation: turn 4.4s cubic-bezier(.3, .15, .45, 1) both } @keyframes turn { from { --sky: var(--from) } to { --sky: var(--to) } }
+.dusk, .night { position: absolute; inset: 0 } .dusk { background: linear-gradient(#9d80c4, #f9ae80); opacity: clamp(0, 1.15 - max(var(--high), 0 - var(--high)) * 2.2, 1) } .night { background: linear-gradient(#1f1233, #59407c); opacity: clamp(0, .35 - var(--high) * 1.8, 1) } .night i { position: absolute; border-radius: 50%; background: #fff; animation: twinkle 1.4s ease-in-out infinite alternate } @keyframes twinkle { from { opacity: .25 } }
+.sun, .moon { position: absolute; translate: -50% -50% } .sun { width: 84px; left: calc(50% + sin(var(--a)) * 46%); top: calc(84% - var(--high) * 56%); fill: #f2a531 } .moon { width: 54px; left: calc(50% - sin(var(--a)) * 46%); top: calc(84% + var(--high) * 56%); fill: #fff3d6 }
+.sun .glow { opacity: .25; transform-origin: 50% 50%; animation: glow 2.4s ease-in-out infinite alternate } @keyframes glow { from { scale: .8 } to { scale: 1 } }
+.land { position: absolute; inset: auto 0 -1px; width: 100%; height: 100% } .land path { fill: #7c4a86 } .land .far { fill: #b58abf; transform: translateX(calc(var(--sky) * -1.3333px)) } .land .near { transform: translateX(calc(var(--sky) * -2.6667px)) } .land .pines { fill: #63386d }
+.land .clouds { transform: translateX(calc(var(--sky) * -.6px)); opacity: clamp(.14, .5 + var(--high), .9) } .land .clouds path { fill: #fff; animation: drift 7s ease-in-out infinite alternate } @keyframes drift { from { translate: -8px } to { translate: 8px } }
+.sky-check { position: absolute; left: calc(50% - 24px); bottom: -24px; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #1c7a43; color: #fff; box-shadow: 0 0 0 5px #fff }
+
+/* A scene: the sky fills the top and the sides, and only the words below it have room around them. */
+.scene { position: relative; display: flex; flex-direction: column; text-align: center; background: #fff; overflow: hidden } .say { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px 32px 28px }
+.hello { padding: 0 } .hello .scene { width: 580px; height: 400px } .hello .sky-row { height: 236px } .hello:has(.sky-check) .say { padding-top: 40px } .hello .pill { display: inline-block; font-style: normal; font-size: 15px; padding: 5px 12px }
+.modal.opening { clip-path: inset(calc(50% - 200px) calc(50% - 290px) round 20px) }
 
 /* The end of the check: a small card, no calendar */
-.checked { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 28px; background: #fff; text-align: center; animation: settle .5s both } @keyframes settle { from { opacity: 0 } }
-.checked .sky-row { position: relative; margin-bottom: 18px } .checked .sky-check { position: absolute; left: 100%; margin-left: 14px } .checked h2 { font-size: 22px; outline: none } .checked .big { font-size: 44px; font-weight: 650; letter-spacing: -.03em; line-height: 1.2 } .checked .big span { font-size: 16px; text-wrap: balance } .checked .sync { margin-top: 10px } .checked > .mantine-Button-root { margin-top: 18px; min-width: 200px }
-.modal.finished { clip-path: inset(calc(50% - 236px) calc(50% - 250px) round 24px) } .narrow .modal.finished { clip-path: none } .narrow .modal.finished > .top, .narrow .modal.finished > .work { display: none } .narrow .modal.finished > .checked { position: static }
-.day-page > .checked { z-index: 15; border-radius: 0 0 34px 34px } .day-page > .checked .sky { width: 224px } .day-page > .checked .sky-check { left: auto; right: -12px; top: -12px; box-shadow: 0 0 0 4px #fff } .day-page > .checked > .mantine-Button-root { width: 100%; margin-top: 28px } .day-page > .checked:has(> .notice) { justify-content: flex-start; padding: 12px 12px 28px; overflow-y: auto } .day-page > .checked > .notice { width: 100%; flex: none; margin-bottom: 14px; text-align: left } .day-page > .checked:has(> .notice) > .mantine-Button-root { margin-top: 12px } .day-page > .checked:has(> .notice) .sky-row { margin-bottom: 8px }
-@media (prefers-reduced-motion: reduce) { .checked { animation: none } }
-.checked > * { flex: none }
-/* The land and the clouds move with the hours, and the sky stays alive after it arrives */
-.hills { overflow: visible } .hills .far { transform: translateX(calc(var(--sky) * -.12px)) } .hills .near { transform: translateX(calc(var(--sky) * -.28px)) }
-.clouds { position: absolute; inset: 0; width: 100%; fill: #fff; opacity: clamp(.12, .5 + var(--high), .85); transform: translateX(calc(var(--sky) * -.2px)); } .clouds path { animation: drift 7s ease-in-out infinite alternate } .clouds path + path { animation-duration: 9s; animation-direction: alternate-reverse } @keyframes drift { from { translate: -9px } to { translate: 9px } }
-.sun .glow { transform-origin: 50% 50%; animation: glow 2.4s ease-in-out infinite alternate } @keyframes glow { from { scale: .82 } to { scale: 1 } } .night i { animation: twinkle 1.4s ease-in-out infinite alternate } @keyframes twinkle { from { opacity: .25 } }
+.checked { position: absolute; inset: 0; z-index: 9; display: grid; place-content: center; background: #fff; animation: settle .5s both } @keyframes settle { from { opacity: 0 } }
+.checked .scene { width: 500px; height: 520px } .checked .sky-row { height: 220px } .checked .say { gap: 6px; padding-top: 40px } .checked h2 { font-size: 22px; outline: none } .checked .big { font-size: 44px; font-weight: 650; letter-spacing: -.03em; line-height: 1.2 } .checked .big span { font-size: 16px; text-wrap: balance } .checked .sync { margin-top: 6px } .checked .say > .mantine-Button-root { margin-top: 14px; min-width: 200px }
+.modal.finished { clip-path: inset(calc(50% - 260px) calc(50% - 250px) round 24px) } .narrow .modal.finished { clip-path: none } .narrow .modal.finished > .top, .narrow .modal.finished > .work { display: none } .narrow .modal.finished > .checked { position: static; place-content: stretch } .narrow .modal.finished .scene { width: 100% }
+
+/* The phone gives the scene the whole page */
+.day-page > .hello, .day-page > .checked { display: block; z-index: 20; border-radius: 0 0 34px 34px; overflow: hidden } .day-page .scene { width: 100%; height: 100% } .day-page .sky-row { height: 52% } .day-page > .checked .sky-row { height: 44% } .day-page .say { justify-content: flex-start; padding: 40px 20px 24px } .day-page .hello b { max-width: 280px }
+.day-page > .checked .say > .mantine-Button-root { width: 100%; margin-top: auto } .day-page .scene > .notice { position: absolute; inset: 8px 8px auto; z-index: 2; text-align: left }
+@media (prefers-reduced-motion: reduce) { .sky, .sky *, .checked { animation: none !important } }
 .question.bad .choice { border-color: #b3261e }

@@ -16,9 +16,12 @@ export function Hello({ text, note, turn, done: checked, onDone }: { text: strin
   }, [])
   return (
     <button className="hello" ref={root} onClick={onDone}>
+      <div className="scene">
       <Sky turn={turn} done={checked} />
+      <div className="say">
       <b>{words.map((w, i) => <span key={i} style={{ animationDelay: `${500 + i * 110}ms` }}>{w} </span>)}</b>
       <small style={{ animationDelay: `${800 + words.length * 110}ms` }}>{note}</small>
+      </div></div>
     </button>
   )
 }
