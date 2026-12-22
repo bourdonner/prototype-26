@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Button, CloseButton } from '@mantine/core'
-import { IconAntennaBars5, IconAntennaBarsOff, IconCloudCheck, IconCloudOff, IconPlayerStopFilled } from '@tabler/icons-react'
+import { Button } from '@mantine/core'
+import { IconAntennaBars5, IconAntennaBarsOff, IconCalendar, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconClockFilled, IconCloudCheck, IconCloudOff, IconPlayerStopFilled, IconPlus, IconSettings, IconSparkles, IconX } from '@tabler/icons-react'
 import { NoticeCard } from './Notice'
 import { ENTRIES, Review, type ReviewState } from './Review'
 import { clock, dur, GAP, split, TIMER_START, when, type Entry } from './model'
@@ -47,37 +47,50 @@ export function Phone({ r, now, greet }: { r: ReviewState; now: number; greet: b
   const notice = state.notice.phone && <NoticeCard key={state.notice.phone.kind} notice={state.notice.phone} device="phone" state={state}
     onUndo={() => r.act({ type: 'undo', by: 'phone', at })} onRedo={() => r.act({ type: 'redo', by: 'phone', at })} onDismiss={() => dispatch({ type: 'dismiss', device: 'phone' })} />
   const offline = !online && <p className="ph-offline"><IconCloudOff size={16} aria-hidden="true" />{pending.length ? 'You’re offline. Your changes are saved here and will sync later.' : 'You’re offline. This may be out of date.'}</p>
+  const clockText = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+  const ready = !r.left && !r.editing
   return (
     <section className="phone" aria-label="Phone">
-      <div className="ph-status"><span>{clock(now)}</span>{online ? <IconAntennaBars5 size={18} aria-label="Signal" /> : <IconAntennaBarsOff size={18} aria-label="No signal" />}</div>
-      <div className="ph-scroll" tabIndex={0} inert={open} aria-hidden={open}>
-        {offline}
-        {!open && notice}
-            {running && (
-              <div className="ph-card">
-                <p>Client call, since 16:30 yesterday</p>
-                <div className="ph-timer" role="timer">{Math.floor(s / 3600)}:{String(Math.floor(s / 60) % 60).padStart(2, '0')}:{String(s % 60).padStart(2, '0')}</div>
-                <Button fullWidth size="md" variant="default" leftSection={<IconPlayerStopFilled size={16} />} onClick={() => { show(true); if (r.record.timer) r.go('timer') }}>End timer</Button>
-              </div>
-            )}
+      <div className="ph-status"><span>{clock(now)}</span><i aria-hidden="true" />{online ? <IconAntennaBars5 size={18} aria-label="Signal" /> : <IconAntennaBarsOff size={18} aria-label="No signal" />}</div>
+      <div className="ph-app" inert={open} aria-hidden={open}>
+        <div className="ph-head">
+          <div><small>Freelancer</small><b>My workspace <IconChevronDown size={16} /></b></div><IconPlus size={24} /><IconSettings size={22} />
+          <div className="ph-seg"><b>List</b><span>Pomodoro</span></div>
+        </div>
+        <div className="ph-scroll" tabIndex={0}>
+          {offline}
+          {!open && notice}
+          {running && (
+            <div className="ph-card">
+              <p>Client call, since 16:30 yesterday</p>
+              <div className="ph-timer" role="timer">{clockText}</div>
+              <Button fullWidth size="md" variant="default" leftSection={<IconPlayerStopFilled size={16} />} onClick={() => { show(true); if (r.record.timer) r.go('timer') }}>End timer</Button>
+            </div>
+          )}
+          <div className="ph-card">
             <div className="ph-day"><h2>Yesterday</h2><strong>{dur(r.saved)}</strong></div>
-            {r.left > 0 ? <Button size="md" onClick={() => show(true)}>Fix yesterday, {r.left} to check</Button> : <Button size="md" variant="default" onClick={() => show(true)}>See what changed</Button>}
+            {r.left > 0 ? <Button fullWidth size="md" onClick={() => show(true)}>Fix yesterday, {r.left} to check</Button> : <Button fullWidth size="md" variant="default" onClick={() => show(true)}>See what changed</Button>}
             <DayList r={{ ...r, active: null }} />
             {online && !r.left && <p className="ph-foot ok"><IconCloudCheck size={16} aria-hidden="true" />Same as your laptop</p>}
+          </div>
+        </div>
+        <div className="ph-tabs">
+          <b><IconClockFilled size={22} />{running ? dur(now - TIMER_START) : 'Timer'}</b><span><IconCalendar size={22} />Calendar</span><span><IconChecklist size={22} />Tasks</span><span><IconChartBar size={22} />Reports</span><span><IconSparkles size={22} />Ask</span>
+        </div>
       </div>
       {open && (
         <div className="ph-veil">
           <div className="ph-sheet" role="dialog" aria-label="Fix yesterday" onKeyDown={(e) => e.key === 'Escape' && show(false)}>
             <div className="ph-bar">
-              <div><h2>{r.left ? 'Welcome back' : 'Yesterday'}</h2><p>{r.left ? `${r.left} to check from yesterday` : 'Tue, Dec 22'}</p></div>
-              <strong className={r.left ? 'off' : ''}>{dur(r.saved)}</strong>
-              <CloseButton size={44} aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={() => show(false)} />
+              <button className="round" aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={() => show(false)}><IconX size={20} /></button>
+              <h2>{r.left ? 'Fix yesterday' : 'Yesterday'}</h2>
+              <button className="round go-on" aria-label="Done" disabled={!ready} onClick={() => show(false)}><IconCheck size={24} /></button>
             </div>
             <div className="ph-scroll" tabIndex={0}>
               {offline}
               {notice}
+              {r.left > 0 && <div className="ph-sum"><strong>{dur(r.saved)}</strong><p>Welcome back. {r.left} to check from yesterday.</p></div>}
               <Review r={r} onPreview={() => {}} before={<DayList r={r} part="now" />}><DayList r={r} part="away" /></Review>
-              {!r.left && !r.editing && <Button size="md" className="finish" onClick={() => show(false)}>Done</Button>}
             </div>
           </div>
         </div>

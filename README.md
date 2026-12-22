@@ -6,7 +6,7 @@ A working prototype: a freelancer repairs yesterday's time record on a laptop, a
 
 Everything is fake data and frontend only. The laptop is a 1920 × 1080 screen that scales to fit your window, next to a phone. Reloading starts over.
 
-The page behind the check is modelled on the time tracker I used while researching. It is rebuilt with Mantine: no code, logo or assets were copied. Only what the task needs is interactive.
+The laptop page and the phone app behind the check are modelled on the time tracker I used while researching. They are rebuilt with Mantine: no code, logo or assets were copied. Only what the task needs is interactive.
 
 ## What to try
 Use the dark bar at the top. It is not part of the product.
