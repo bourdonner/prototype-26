@@ -98,7 +98,7 @@ export function calendar(r: ReviewState) {
   const k = r.active, both = k && r.asking === 'conflict' ? r.conflicts[k] : null, other: Device = r.device === 'laptop' ? 'phone' : 'laptop'
   const version = (from: Device): Version => {
     const fix = both![from], day = { ...r.record, [k!]: fix } as Day
-    const text = 'kind' in fix ? (fix.kind === 'off' ? 'Not worked' : fix.kind === 'unsure' ? 'Not sure, not counted' : '') : 'end' in fix && fix.end === null ? 'Entry removed' : ''
+    const text = 'kind' in fix ? (fix.kind === 'off' ? 'Not worked' : '') : 'end' in fix && fix.end === null ? 'Entry removed' : ''
     return { from, name: from === r.device ? 'This device' : 'Another device', entries: entries(day, r.at, r.disputed.filter((d) => d !== k)).sort((a, b) => a.start - b.start), empty: text ? { ...(k === 'timer' ? { from: timerStart(day), to: timerStart(day) + 30 } : emptyIn(day) ?? GAP), text } : null }
   }
   return {
@@ -106,7 +106,7 @@ export function calendar(r: ReviewState) {
     entries: r.list, preview: r.current ? ENTRIES[r.current.key] : [], disputedText: { timer: `Ends ${ends}, not counted`, gap: 'Two answers, not counted' },
     dropped: r.active === 'timer' && r.asking === 'question' && !call?.running ? [call?.end ?? timerStart(r.day), r.at] as [number, number] : null,
     /** Not worked leaves the time blank: there is nothing there to draw. */
-    focus: gap === 'worked' || gap === 'off' || r.disputed.includes('gap') || !emptyIn(r.day) ? null : { ...emptyIn(r.day)!, text: gap === 'unsure' ? 'Not sure, not counted' : 'Nothing recorded' },
+    focus: gap === 'worked' || gap === 'off' || r.disputed.includes('gap') || !emptyIn(r.day) ? null : { ...emptyIn(r.day)!, text: 'Nothing recorded' },
   }
 }
 

@@ -17,11 +17,10 @@ function DayList({ r }: { r: ReviewState }) {
   // Not worked is nothing at all, so it has no row.
   const empty = emptyIn(r.day)
   if (empty && r.day.gap?.kind !== 'off' && !r.list.some((e) => e.id === 'gap')) rows.splice(2, 0, 'hole')
-  const hole = r.day.gap?.kind === 'unsure' ? 'Not sure, not counted' : 'Nothing recorded'
   return (
     <ul className="ph-list" aria-label="Entries">
       {rows.map((e) => e === 'hole'
-        ? <li key="hole" className={r.day.gap ? '' : 'warn'}><span><b>{hole}</b><small>{clock(empty!.from)} to {clock(empty!.to)}</small></span><span>{r.day.gap ? '0m' : '?'}</span></li>
+        ? <li key="hole" className={r.day.gap ? '' : 'warn'}><span><b>Nothing recorded</b><small>{clock(empty!.from)} to {clock(empty!.to)}</small></span><span>{r.day.gap ? '0m' : '?'}</span></li>
         : <li key={e.id} className={e.running || e.disputed ? 'warn' : ''}><span><b>{e.label}</b><small>{e.disputed ? 'Not counted until you select one' : e.running ? `${clock(e.start)}, still running` : `${clock(e.start)} to ${when(e.end)}`}</small></span><span>{e.disputed ? '?' : dur(e.end - e.start)}</span></li>)}
     </ul>
   )

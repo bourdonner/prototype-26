@@ -6,7 +6,7 @@ type Stamp = { by: Device; at: number; offline?: boolean }
 export type TimerFix = Stamp & { end: number | null | 'running' }
 /** next is when the second task started, if that was not the moment the first one ended. */
 export type OverlapFix = Stamp & { switchAt: number; next?: number }
-export type GapFix = Stamp & ({ kind: 'worked'; from: number; to: number; note: string } | { kind: 'off' } | { kind: 'unsure' })
+export type GapFix = Stamp & ({ kind: 'worked'; from: number; to: number; note: string } | { kind: 'off' })
 export type Day = { timer: TimerFix | null; overlap: OverlapFix | null; gap: GapFix | null; /** Entries that were renamed */ names?: Record<string, string>; /** Outer times that were moved: the start of a, the end of b, the start of the timer. They answer no question. */ edges?: Edges; /** Deleted entries. The timer has its own answer for that. */ removed?: string[] }
 export type Edges = { a?: number; b?: number; timer?: number }
 export type Fix = TimerFix | OverlapFix | GapFix
@@ -166,7 +166,7 @@ export function describe(key: Key, day: Day): { before: string; after: string } 
   const before = '14:30 to 16:30, nothing recorded'
   if (!day.gap) return { before, after: 'Not checked' }
   if (day.gap.kind === 'worked') return { before, after: `Added ${clock(day.gap.from)} to ${clock(day.gap.to)}, ${dur(day.gap.to - day.gap.from)}` }
-  return { before, after: day.gap.kind === 'off' ? 'Not worked, 0m added' : 'Not sure, not added to the total' }
+  return { before, after: 'Not worked, 0m added' }
 }
 
 const eventText = (key: Key, fix: Fix) => {

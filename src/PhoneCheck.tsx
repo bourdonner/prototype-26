@@ -55,7 +55,7 @@ function Strip({ r, k }: { r: ReviewState; k: Key }) {
     <div className={`strip${grip ? ' touch' : ''}${live ? ' live' : ''}`} {...touch}>
       <div className="strip-in" aria-hidden="true">
       {ids.map((id) => {
-        const e = of(id), none = k === 'gap' ? r.day.gap?.kind === 'off' ? 'Not worked' : r.day.gap?.kind === 'unsure' ? 'Not sure' : 'Nothing recorded' : 'Removed'
+        const e = of(id), none = k === 'gap' ? r.day.gap?.kind === 'off' ? 'Not worked' : 'Nothing recorded' : 'Removed'
         return <div key={id} className="strip-row"><p><b>{e ? e.label : none}</b><span>{open && k !== 'overlap' ? both : e ? e.running ? `${clock(e.start)}, still running` : `${clock(e.start)} to ${when(e.end)}` : k === 'gap' ? `${clock(GAP.from)} to ${clock(GAP.to)}` : ''}</span></p>
           <div>{k === 'gap' && r.day.gap?.kind !== 'off' && <i className="hollow" style={bar(GAP.from, GAP.to)} />}{open && e && <i className="hollow" style={bar(e.start, e.end)} />}{e && !e.disputed && <i className={`${e.running ? 'open' : ''}${r.current || live ? ' draft' : ''}`} style={bar(e.start, e.end)} />}{twice && <i className="twice" style={bar(twice[0], twice[1])} />}{cut}</div></div>
       })}

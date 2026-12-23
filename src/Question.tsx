@@ -5,7 +5,7 @@ import { useSuggestion } from './suggest'
 import { clock, dur, when, GAP, LONG_TIMER, OVERLAP, PLANNED_END, emptyIn, timerStart, TIMER_START, type Conflicts, type Day, type Device, type Fix, type Key } from './model'
 
 type Option = { value: string; title: string; hint?: string; side?: string; /** Where the answer comes from, above it */ tag?: string; bar?: React.ReactNode }
-export type Answer = { key: 'timer'; end: number | null | 'running' } | { key: 'overlap'; switchAt: number; next?: number } | { key: 'gap'; kind: 'worked'; from: number; to: number; note: string } | { key: 'gap'; kind: 'off' | 'unsure' }
+export type Answer = { key: 'timer'; end: number | null | 'running' } | { key: 'overlap'; switchAt: number; next?: number } | { key: 'gap'; kind: 'worked'; from: number; to: number; note: string } | { key: 'gap'; kind: 'off' }
 
 /** What was found, in one line. The answers say the rest. */
 export const TITLE: Record<Key, string> = { timer: `Timer running for over ${dur(LONG_TIMER)}`, overlap: 'Overlapping entries', gap: 'Planned time not recorded' }
@@ -30,7 +30,6 @@ const COPY: Record<Key, { options: Option[] }> = {
       { value: 'all', title: 'Worked 14:30 to 16:30', side: '2h' },
       { value: 'part', title: 'Worked part of it' },
       { value: 'off', title: 'Not worked' },
-      { value: 'unsure', title: 'Not sure', hint: 'Will not be added to the total' },
     ],
   },
 }
@@ -84,7 +83,7 @@ export function Question({ k, bounds, onMoved, onDraft, onAnswer, effect, onCanc
       const at = value === 'start' ? OVERLAP.from : value === 'end' ? OVERLAP.to : value === 'other' ? time : null
       return at === null ? null : { key: 'overlap', switchAt: at }
     }
-    if (value === 'off' || value === 'unsure') return { key: 'gap', kind: value }
+    if (value === 'off') return { key: 'gap', kind: value }
     if (value === 'all') return { key: 'gap', kind: 'worked', ...hole, note: note.trim() }
     if (value !== 'part') return null
     return { key: 'gap', kind: 'worked', from: time, to, note: note.trim() }
@@ -147,7 +146,7 @@ export function Conflict({ k, start, conflicts, device, value, onPick, onChoose,
   const title = CONFLICT[k]
   const row = (d: Device): Option => {
     const f = pair[d] as Fix
-    const time = 'end' in f ? (f.end === 'running' ? 'Still running' : f.end === null ? 'Remove this entry' : when(f.end)) : 'switchAt' in f ? clock(f.switchAt) : f.kind === 'worked' ? `Worked ${clock(f.from)} to ${clock(f.to)}` : f.kind === 'off' ? 'Not worked' : 'Not sure'
+    const time = 'end' in f ? (f.end === 'running' ? 'Still running' : f.end === null ? 'Remove this entry' : when(f.end)) : 'switchAt' in f ? clock(f.switchAt) : f.kind === 'worked' ? `Worked ${clock(f.from)} to ${clock(f.to)}` : 'Not worked'
     const side = 'end' in f ? (f.end === 'running' ? undefined : dur((f.end ?? start) - start)) : 'kind' in f && f.kind === 'worked' ? dur(f.to - f.from) : undefined
     return { value: d, title: time, tag: `${d === device ? 'This' : 'Another'} device · ${clock(f.at)}${f.offline ? ' · Offline' : ''}`, side, bar: device === 'phone' && <AnswerBar start={start} fix={f} other={pair[d === 'laptop' ? 'phone' : 'laptop'] as Fix} /> }
   }

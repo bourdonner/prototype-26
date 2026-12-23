@@ -148,7 +148,7 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
     if (both) return [both.laptop, both.phone].map((fix) => { const { by: _by, at: _at, offline: _off, ...rest } = fix; return { label: describe(k, { ...r.record, [k]: fix }).after, answer: { key: k, ...rest } as Answer } })
     return k === 'timer' ? [...(timerStart(r.day) < PLANNED_END ? [{ label: 'Ended at 17:00', answer: { key: k, end: PLANNED_END } as Answer }] : []), { label: 'Still running', answer: { key: k, end: 'running' } }]
       : k === 'overlap' ? [{ label: 'Switched at 13:50', answer: { key: k, switchAt: OVERLAP.from } }, { label: 'Switched at 14:10', answer: { key: k, switchAt: OVERLAP.to } }]
-        : [{ label: `Worked ${clock(empty0.from)} to ${clock(empty0.to)}`, answer: { key: k, kind: 'worked', ...empty0, note: '' } }, { label: 'Not worked', answer: { key: k, kind: 'off' } }, { label: 'Not sure', answer: { key: k, kind: 'unsure' } }]
+        : [{ label: `Worked ${clock(empty0.from)} to ${clock(empty0.to)}`, answer: { key: k, kind: 'worked', ...empty0, note: '' } }, { label: 'Not worked', answer: { key: k, kind: 'off' } }]
   }
   const alike = (x: Answer, z: Answer | null) => !!z && x.key === z.key && same(x as unknown as Fix, z as unknown as Fix)
   /** Real settings for each kind of block. Only times that can be true are offered. */

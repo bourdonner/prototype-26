@@ -19,7 +19,6 @@ test('each answer moves the total to the right place', () => {
   let s = run(m.initial(), timer(1020)); assert.equal(sum(s), 140)
   s = run(s, overlap(850)); assert.equal(sum(s), 120)
   assert.equal(sum(run(s, gap({ kind: 'off' }))), 120)
-  assert.equal(sum(run(s, gap({ kind: 'unsure' }))), 120)
   s = run(s, gap(worked)); assert.equal(sum(s), 240); assert.ok(m.settled(s)); assert.equal(phoneSum(s), 240)
 })
 test('the plan shows what may be missing, but adds nothing', () => {
