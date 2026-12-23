@@ -128,11 +128,11 @@ const Closed = ({ p, onOpen }: { p: Shared; onOpen: () => void }) => (
   <div className="pile-closed"><h2>Yesterday</h2><b>{dur(sum(p.list))}</b><Button size="md" onClick={onOpen}>{p.open.length ? `Check yesterday, ${p.open.length} left` : 'See the result'}</Button></div>
 )
 
-export function PileLaptop({ p }: { p: Shared }) {
+export function PileLaptop({ p, behind }: { p: Shared; /** The page the check opens over */ behind: React.ReactNode }) {
   const a = useAnswer(p), [open, setOpen] = useState(true), total = sum(a.shown), done = !p.open.length
   if (!open) return <Closed p={p} onOpen={() => setOpen(true)} />
   return (
-    <div className="veil">
+    <><div inert aria-hidden="true">{behind}</div><div className="veil">
       <div className={done ? 'modal opening finished' : 'modal'} role="dialog" aria-label="Check yesterday" ref={a.root} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
         {done && <Checked r={{ saved: total }} onDone={() => setOpen(false)} />}
         <div className="top" inert={done}>
@@ -144,7 +144,7 @@ export function PileLaptop({ p }: { p: Shared }) {
           <div className="panel"><p className="step">{alerts(p.open.length)}</p><PileForm key={a.group?.map((g) => g.id + g.start).join()} a={a} device="laptop" />{!p.first && <Button variant="subtle" className="undo" onClick={a.undo}>Undo last answer</Button>}</div>
         </div>
       </div>
-    </div>
+    </div></>
   )
 }
 

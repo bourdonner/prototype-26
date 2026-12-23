@@ -188,7 +188,7 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
         <span />
         {head(OTHERS[0])}
         <div className="wk-head" data-head="yesterday"><b>22</b><span>Tue<small>{twice && !live && <Tooltip classNames={{ tooltip: "why" }} label="Overlapping entries, 20m counted twice" withArrow><IconLayersIntersect size={14} role="img" aria-label="Overlapping entries" /></Tooltip>}{!r.left && <CheckMark size={14} label="Checked" />}<Total value={dur(r.saved)} /> / {dur(PLANNED)}</small></span>
-          {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <PlanSwitch hidden={noPlan} onChange={setNoPlan} />}</div>
+          {r.left ? <Button size="xs" aria-label={`Check yesterday, ${r.left} left`} onClick={onReview}>Check yesterday<span className="more-words">, {r.left} left</span></Button> : <PlanSwitch hidden={noPlan} onChange={setNoPlan} />}</div>
         <div className="wk-head is-today" data-head="today"><b>23</b><span>Wed<small><strong>{task ? dur(task.until - task.start) : '0m'}</strong> / {dur(planned(r.today))}</small></span><Button size="xs" variant="default" onClick={onToday}>Check today</Button></div>
         {OTHERS.slice(1).map(head)}
       </div>

@@ -77,7 +77,7 @@ export default function App() {
         notes={<NotesMenu state={notes} onOpen={(n) => { notes.show(true); setWaiting(false); start(n.at); setView(n.on[0]) }} />} />
       <main className={`stage${narrow ? ' narrow' : ''}${waiting ? ' waiting' : ''}`} data-view={shown} data-notes={noted ? '' : undefined} data-syncing={sync.busy || undefined}>
         <section className="laptop" aria-label="Laptop" inert={waiting} ref={screen.ref} style={screen.box}>
-          <div className="screen" style={screen.inner}>{apart ? <PileLaptop key={run} p={pile} /> : <><Desktop hello={hello} endHello={() => setHello(false)} r={laptop} now={now} open={open} setOpen={setOpen} late={late} />{seen && <BrowserNudge nudge={seen} at={late} device="laptop" dispatch={dispatch} />}{sync.card('laptop')}</>}</div>
+          <div className="screen" style={screen.inner}>{apart ? <PileLaptop key={run} p={pile} behind={<Desktop hello={false} endHello={() => {}} r={laptop} now={now} open={null} setOpen={() => {}} late={late} />} /> : <><Desktop hello={hello} endHello={() => setHello(false)} r={laptop} now={now} open={open} setOpen={setOpen} late={late} />{seen && <BrowserNudge nudge={seen} at={late} device="laptop" dispatch={dispatch} />}{sync.card('laptop')}</>}</div>
         </section>
         {apart ? <PilePhone key={run} p={pile} /> : <SyncPhase.Provider value={sync.phase}><Phone key={run} idle={waiting} late={late} greet={kind === 'online' || kind === 'clean' || kind === 'over'} r={phone} now={now} sync={sync.card('phone')} /></SyncPhase.Provider>}
         {noted && <Notes key={`${noted}${run}`} device={noted} state={notes} flat={narrow} />}
