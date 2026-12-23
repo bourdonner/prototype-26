@@ -148,6 +148,13 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 export const hoursIn = (min: number, max: number) => range(Math.floor(min / 60), Math.floor(max / 60))
 export const minutesIn = (hour: number, min: number, max: number) => range(Math.max(min, hour * 60) % 60, Math.min(max, hour * 60 + 59) % 60)
 
+/** The same change in short, for a list that shows before and after side by side. */
+export function change(key: Key, day: Day): { name: string; before: string; after: string } {
+  const { after } = describe(key, day)
+  if (key === 'timer') return { name: nameOf(day, 'timer'), before: `Running since ${clock(timerStart(day))}`, after }
+  if (key === 'overlap') return { name: 'Overlapping entries', before: '20m counted twice', after: day.overlap && !day.overlap.next && bothTasks(day) ? `Switched at ${clock(day.overlap.switchAt)}` : after }
+  return { name: '14:30 to 16:30', before: 'Nothing recorded', after: day.gap?.kind === 'worked' && day.gap.from === GAP.from && day.gap.to === GAP.to ? `${dur(GAP.to - GAP.from)} added` : after }
+}
 export function describe(key: Key, day: Day): { before: string; after: string } {
   if (key === 'timer') {
     const before = 'Timer running since 16:30'

@@ -1,4 +1,5 @@
-// Usage: npx vite preview --port 5210, then node tests/e2e.mjs [url] [screenshot folder] [only flows starting with]
+// Usage: npx vite preview --port 5210, then node tests/e2e.mjs [url] [screenshot folder] [only flows starting with, or a part: 1/2, 2/2, then quiet]
+// Parts can run side by side with PAGES=4 each. Run quiet after them: it measures single frames.
 import { chromium } from 'playwright-core'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -6,13 +7,15 @@ const url = process.argv[2] ?? 'http://localhost:5210/', shots = process.argv[3]
 const axe = readFileSync('node_modules/axe-core/axe.min.js', 'utf8')
 const b = await chromium.launch({ channel: 'msedge' })
 const results = []
-let busy = 0, waiting = 0
+let busy = 0, waiting = 0, count = 0
+const only = process.argv[4], part = only?.match(/^(\d)\/(\d)$/), most = Number(process.env.PAGES ?? 8)
 async function flow(name, width, fn, locked = width !== 1920) {
-  if (process.argv[4] && !name.startsWith(process.argv[4])) return
   // A few at a time, or a busy computer makes the short messages come and go unseen.
   // Those that measure single frames go last, with the computer quiet.
-  const alone = /^(timeline|feedback|wheel|sky)$/.test(name); if (!alone) waiting++
-  while (alone ? waiting > 0 || busy >= 3 : busy >= 8) await new Promise((r) => setTimeout(r, 100))
+  const alone = /^(timeline|feedback|wheel|sky)$/.test(name)
+  if (part ? alone || count++ % part[2] !== part[1] - 1 : only === 'quiet' ? !alone : only && !name.startsWith(only)) return
+  if (!alone) waiting++
+  while (alone ? waiting > 0 || busy >= 3 : busy >= most) await new Promise((r) => setTimeout(r, 100))
   busy++
   const p = await b.newPage({ viewport: { width, height: width === 1920 ? 1080 : 900 } }), errors = []; p.setDefaultTimeout(6000)
   p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
@@ -379,7 +382,11 @@ await Promise.all([
   ...['overlap', 'gap', 'timer', 'all'].map((k) => flow('merged-' + k, W, async (h) => {
     // The same answer on two devices, one of them offline: one record, nothing to ask.
     await h.open(k, 'merged'); assert.ok(await h.L.locator('.offline-note').getByText('Another device is offline').isVisible()); await h.settle(); { const [x, y] = [await h.L.locator('.offline-note').boundingBox(), await h.L.locator('.checked .scene').boundingBox()]; assert.ok(x.y > y.y + y.height + 5 && Math.abs(x.width - y.width) < 2, 'a card of its own, below the result') } await h.shot('1-offline')
-    await h.L.locator('.toast').getByText('Same change saved on two devices').waitFor({ timeout: 9000 }); assert.equal(await h.L.locator('.offline-note').count(), 0); assert.equal(await h.L.getByText('Sync conflict').count(), 0); assert.equal(await h.phone(), '4h'); assert.match(await h.L.locator('.checked .big').innerText(), /^4h/); await h.shot('2-merged')
+    const count = k === 'all' ? 3 : 1, title = `${count} ${count === 1 ? 'change' : 'changes'} merged`; await h.L.locator('.toast').getByText(title).waitFor({ timeout: 9000 }); assert.equal(await h.L.locator('.offline-note').count(), 0); assert.equal(await h.L.getByText('Sync conflict').count(), 0); assert.equal(await h.phone(), '4h'); assert.match(await h.L.locator('.checked .big').innerText(), /^4h/); await h.shot('2-merged')
+    // A click on the message opens what changed, from before to after, on each screen.
+    for (const [s, name] of [[h.L.locator('.toast'), 'laptop'], [h.P, 'phone']]) { const b = s.getByRole('button', { name: new RegExp(title) }); assert.equal(await s.locator('.changes').count(), 0); await b.click(); await h.p.waitForTimeout(700); assert.equal(await s.locator('.changes li').count(), count, name); assert.ok(await s.locator('.changes').evaluate((e) => [...e.querySelectorAll('div > span, div > b')].every((x) => x.scrollWidth <= x.clientWidth)), name + ': nothing is cut') }
+    if (k !== 'gap') assert.match(await h.L.locator('.changes').innerText(), k === 'overlap' ? /20m counted twice[^]*Switched at 14:10/ : /Running since 16:30[^]*Ended at 17:00/)
+    await h.shot('3-summary')
   })),
   ...[['overlap', '13:50', '4h'], ['gap', 'Not worked', '2h'], ['timer', '16:50', '3h 50m'], ['all', null, null]].map(([k, theirs, sum]) => flow('conflict-' + k, W, async (h) => {
     // Different answers: named, in an alert colour, and out of the total until the person chooses.
