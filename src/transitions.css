@@ -5,8 +5,8 @@
 :root {
   --shake-distance: 6px;
   --shake-overshoot: 4px;
-  --shake-dur-a: 80ms;
-  --shake-dur-b: 60ms;
+  --shake-dur-a: 64ms;
+  --shake-dur-b: 48ms;
   --shake-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 .t-input.is-shaking {

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Sky } from './Sky'
 
-const STAY = 5000
+const STAY = 4000
 
 /** One sentence before a check opens in full, or after the plan is done. A click, a tap or Enter goes straight on. */
 export function Hello({ text, note, turn, done: checked, float, onDone }: { float?: boolean; text: string; note: React.ReactNode; turn: React.ComponentProps<typeof Sky>['turn']; done?: boolean; onDone: () => void }) {
@@ -19,8 +19,8 @@ export function Hello({ text, note, turn, done: checked, float, onDone }: { floa
       <div className="scene">
       <Sky turn={turn} done={checked} />
       <div className="say">
-      <b>{words.map((w, i) => <span key={i} style={{ animationDelay: `${500 + i * 110}ms` }}>{w} </span>)}</b>
-      <small style={{ animationDelay: `${800 + words.length * 110}ms` }}>{note}</small>
+      <b>{words.map((w, i) => <span key={i} style={{ animationDelay: `${400 + i * 88}ms` }}>{w} </span>)}</b>
+      <small style={{ animationDelay: `${640 + words.length * 88}ms` }}>{note}</small>
       </div></div>
     </button>
   )

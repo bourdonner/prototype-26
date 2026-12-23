@@ -6,7 +6,7 @@ import { offlineText, SAVED_OFFLINE, SYNC_CONFLICT } from './Review'
 
 type Phase = 'syncing' | 'done' | 'offline' | 'conflict'
 /** Long enough to be seen on both screens, short enough not to be waited for. */
-const TRIP = 1500, REST = 1800
+const TRIP = 1200, REST = 1800
 
 /** Who made a change that has to travel. Reading, closing and reminders stay on their own device. */
 function origin(a: Action): Device | 'phone back' | null {

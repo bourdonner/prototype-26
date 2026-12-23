@@ -8,7 +8,7 @@ const TURNS = { yesterday: -360, 'from-yesterday': 0, sunrise: 0 } as const
 export function Sky({ turn, done }: { turn: keyof typeof TURNS; done?: boolean }) {
   return (
     <div className="sky-row" aria-hidden="true">
-      <div className={done ? 'sky done' : 'sky'} style={{ '--sky': TURNS[turn], animation: `${turn} ${turn === 'sunrise' ? 2.6 : 4.4}s cubic-bezier(.3, .15, .45, 1) both` } as React.CSSProperties}>
+      <div className={done ? 'sky done' : 'sky'} style={{ '--sky': TURNS[turn], animation: `${turn} ${turn === 'sunrise' ? 2.08 : 3.52}s cubic-bezier(.3, .15, .45, 1) both` } as React.CSSProperties}>
         <svg className="sun" viewBox="0 0 48 48">{[0, 1, 2].map((i) => <circle key={i} className="wave" cx="24" cy="24" r="31.5" style={{ animationDelay: `${i * -1.4}s` }} />)}<circle cx="24" cy="24" r="15" /></svg>
         {turn !== 'sunrise' && <svg className="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.6 8.6 0 0 1 9.5 4 8.6 8.6 0 1 0 20 14.5Z" /></svg>}
       </div>
