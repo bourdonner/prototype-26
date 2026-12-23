@@ -4,7 +4,7 @@ A working prototype: a freelancer repairs yesterday's time record on a laptop, a
 
 **[Open the prototype](https://bourdonner.github.io/prototype-26/)**
 
-Everything is fake data and frontend only. The laptop is a 1920 × 1080 screen that scales to fit your window, next to a phone. Reloading starts over.
+Everything is fake data and frontend only. The laptop is a 1920 × 1080 screen that scales to fit your window, next to a phone. Nothing moves until you select Start prototype. Reloading, or Start over, goes back to it.
 
 The laptop page and the phone app behind the check are modelled on the time tracker I used while researching. They are rebuilt with Mantine: no code, logo or assets were copied. Only what the task needs is interactive.
 
@@ -20,7 +20,7 @@ Use the bar at the top. It is not part of the product. The menu lists the situat
 ## Notes
 With only the laptop or only the phone on the screen, notes next to it name what this prototype adds, as each part shows. Hover a note to see what it is about. They can be turned off in the bar.
 
-## Speaking to the AI
+## Telling the AI the plan
 A floating button in Check today opens a chat. Say or type a change, for example "Move blog images to 2 pm", "I can only work 3 hours today" or "Add invoice review at 4 pm for 1 hour". The proposal shows before and after, and only Apply changes the plan.
 
 The voice is real where the browser supports it (Chrome, Edge, Safari), in English. The browser may send the audio to its own speech service. The understanding is a stand-in: `src/plan.ts` handles a small set of requests with rules, with no AI model behind it. A real version would put a model there and keep the same proposal step.
@@ -92,7 +92,7 @@ A forgotten timer is cheaper to catch while it runs. Twenty minutes after the pl
 Both are simulated here. In a real product the notification would come from the browser extension, and the Live Activity from the iOS app. Choose "Timer past its planned end" in the prototype controls to see it.
 
 ## The phone
-The checks ask one thing at a time and only show the part of the day it is about. "Later" goes to the next question. Check today is a list, and a task opens on its own page. A first version kept the whole calendar behind every question and was too much for a small screen. The record and the rules are the same as on the laptop.
+The checks ask one thing at a time and only show the part of the day it is about. "Later" goes to the next question. Check today is a list, and a task opens on its own page. A first version kept the whole calendar behind every question and was too much for a small screen. The record and the rules are the same as on the laptop. The overlap can also be answered by dragging on its strip, as a first test of touch: the form follows, and Save still decides.
 
 ## More than two entries at once
 "Overlap, 3 and 4 entries at once" in the prototype controls is a day of its own, apart from the main flow. Entries that overlap, directly or through another one, become one alert, and the number of answers does not grow with them: the last started counts, one entry counts, or each interval is set. The rules are in `src/stack.ts` and hold for any number of entries. In this test the two screens share the record at once, without the simulated delay.

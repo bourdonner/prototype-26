@@ -76,9 +76,9 @@ export function Voice({ plan, online, open, at, onOpen, hidden, onApply, onPendi
   const level = () => { const t = (Date.now() - loud.current) / 900; return t < 1 ? 0.25 + 0.65 * (1 - t) : 0.18 }
 
   if (hidden) return null
-  if (!open) return <div className="ai-slot"><button className="ai-fab" ref={fab} disabled={!online} onClick={() => onOpen(true)}><IconMicrophone size={22} aria-hidden="true" /><span>Speak to the AI{!online && <small>Not available offline</small>}</span></button></div>
+  if (!open) return <div className="ai-slot"><button className="ai-fab" ref={fab} disabled={!online} onClick={() => onOpen(true)}><IconMicrophone size={22} aria-hidden="true" /><span>Tell me today’s plan{!online && <small>Not available offline</small>}</span></button></div>
   return (
-    <section className="chat" aria-label="Speak to the AI" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onOpen(false) } }}>
+    <section className="chat" aria-label="Tell me today’s plan" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onOpen(false) } }}>
       <header><IconSparkles size={20} aria-hidden="true" /><h2 tabIndex={-1} ref={title}>Change today’s plan</h2><CloseButton size="lg" aria-label="Close chat" onClick={() => onOpen(false)} /></header>
       <div className="chat-log" role="log" aria-label="Conversation" tabIndex={0}>
         {!log.length && !listening && <div className="ideas"><p className="msg">Say or type a change to today’s plan.</p>{IDEAS.map((i) => <button key={i} disabled={!online} onClick={() => ask(i)}>{i}</button>)}</div>}

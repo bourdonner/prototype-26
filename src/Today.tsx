@@ -163,7 +163,7 @@ export function Form({ t, onCancel }: { t: Today; onCancel?: () => void }) {
 }
 
 /** A day without a plan says so, and says what to do. */
-export const Nothing = ({ t }: { t: Today }) => !t.plan.length && !t.proposal && <div className="nothing"><IconCalendarOff size={28} aria-hidden="true" /><b>Nothing planned today</b><p>{t.r.linked ? 'Speak to the AI to add a task.' : 'Reconnect to add a task.'}</p></div>
+export const Nothing = ({ t }: { t: Today }) => !t.plan.length && !t.proposal && <div className="nothing"><IconCalendarOff size={28} aria-hidden="true" /><b>Nothing planned today</b><p>{t.r.linked ? 'Say or type a task to add it.' : 'Reconnect to add a task.'}</p></div>
 export const Undo = ({ t }: { t: Today }) => t.undo && <div className="saved"><p role="status">Plan updated. {dur(planned(t.plan))} planned.</p><Button variant="default" size="xs" onClick={t.undo}>Undo</Button></div>
 export const Speak = ({ t, hidden }: { t: Today; hidden?: boolean }) => <Voice at={t.r.at} open={t.chat} onOpen={t.setChat} hidden={hidden} plan={t.plan} online={t.r.linked} onPending={t.setProposal} onApply={t.send} />
 

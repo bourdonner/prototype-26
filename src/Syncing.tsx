@@ -4,7 +4,7 @@ import { IconAlertTriangleFilled, IconCloudCheck, IconCloudOff } from '@tabler/i
 import { conflictKeys, type Action, type Device, type State } from './model'
 import { offlineText, SAVED_OFFLINE, SYNC_CONFLICT } from './Review'
 
-type Phase = 'syncing' | 'done' | 'offline' | 'conflict'
+export type Phase = 'syncing' | 'done' | 'offline' | 'conflict'
 /** Long enough to be seen on both screens, short enough not to be waited for. */
 const TRIP = 1200, REST = 1800
 
@@ -44,7 +44,7 @@ export function useSync(state: State, send: (a: Action) => void) {
   }
   /** Offline, only the device that saved has something to say. */
   const card = (d: Device) => phase && (phase !== 'offline' || d === from) ? <SyncCard phase={phase === 'done' && conflictKeys(state.conflicts).length ? 'conflict' : phase} here={d === 'laptop' || state.phone.online} /> : null
-  return { see, dispatch, card, busy: phase === 'syncing' }
+  return { see, dispatch, card, phase, busy: phase === 'syncing' }
 }
 
 /** A small panel over the page. It blocks nothing and closes by itself. */

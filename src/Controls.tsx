@@ -17,10 +17,10 @@ const GROUPS: { name: string; icon: typeof IconBell; items: Item[] }[] = [
 ]
 const ALL = GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, group: g })))
 
-type Props = { kind: Situation; onStart: (k: Situation) => void; view: View; onView: (v: View) => void; narrow: boolean; signal: boolean; onSignal?: (v: boolean) => void; notes: React.ReactNode }
+type Props = { kind: Situation; onStart: (k: Situation) => void; /** From the beginning, waiting for Start prototype */ onAgain: () => void; view: View; onView: (v: View) => void; narrow: boolean; signal: boolean; onSignal?: (v: boolean) => void; notes: React.ReactNode }
 
 /** The controls of the prototype, outside the product. */
-export function Controls({ kind, onStart, view, onView, narrow, signal, onSignal, notes }: Props) {
+export function Controls({ kind, onStart, onAgain, view, onView, narrow, signal, onSignal, notes }: Props) {
   const at = ALL.findIndex((i) => i.value === kind), now = ALL[at], Icon = now.group.icon
   const step = (d: number) => onStart(ALL[(at + d + ALL.length) % ALL.length].value)
   const tab = (value: View, label: string, I: typeof IconBell) => ({ value, label: <span className="tab"><I size={17} aria-hidden="true" /><span>{label}</span></span> })
@@ -43,7 +43,7 @@ export function Controls({ kind, onStart, view, onView, narrow, signal, onSignal
       <div className="demo-end">
         <Switch size="sm" label="Phone has signal" disabled={!onSignal} checked={signal} onChange={(e) => onSignal?.(e.currentTarget.checked)} />
         {notes}
-        <button className="ctl" onClick={() => onStart(kind)}><IconRefresh size={18} aria-hidden="true" />Start over</button>
+        <button className="ctl" onClick={onAgain}><IconRefresh size={18} aria-hidden="true" />Start over</button>
       </div>
     </header>
   )

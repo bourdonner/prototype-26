@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, CloseButton, Group } from '@mantine/core'
-import { IconArrowBackUp, IconArrowRight, IconChevronDown, IconClockFilled, IconDevices } from '@tabler/icons-react'
+import { IconArrowBackUp, IconArrowRight, IconChevronDown, IconDevices } from '@tabler/icons-react'
 import { CheckMark } from './Check'
 import { change, conflictKeys, describe, dur, openKeys, planned, type Day, type Device, type Key, type Notice, type State } from './model'
 
@@ -12,7 +12,7 @@ export function Changes({ keys, day }: { keys: Key[]; day: Day }) {
 }
 
 /** Says what another device changed, and never reports what was done right here. On the laptop it stays in the corner until closed.
- *  On the phone it is a system notification: it leaves by itself, and a tap opens it with its actions. */
+ *  On the phone it is a toast like the others: it leaves by itself, and a tap opens it with its actions. */
 export function NoticeCard({ notice: n, device, state, onUndo, onRedo, onDismiss }: { notice: Notice; device: Device; state: State; onUndo: () => void; onRedo: () => void; onDismiss: () => void }) {
   // Merged answers need nothing from the person, so the summary waits for a click on both screens.
   const merged = n.kind === 'match', ios = device === 'phone', folds = ios || merged
@@ -51,7 +51,7 @@ export function NoticeCard({ notice: n, device, state, onUndo, onRedo, onDismiss
   const words = <><p className="n-title">{title}</p><p>{text}{merged && <IconChevronDown className="n-chev" size={16} aria-hidden="true" />}</p></>
   return (
     <section className={`notice ${n.kind}${ios ? ' ios' : ''}${merged ? ' folds' : ''}`} role="status">
-      {ios ? <i className="n-app" aria-hidden="true"><IconClockFilled size={22} /></i> : n.kind === 'match' ? <CheckMark size={22} /> : <Icon size={20} aria-hidden="true" />}
+      {n.kind === 'match' ? <CheckMark size={ios ? 24 : 22} /> : <Icon size={20} aria-hidden="true" />}
       <div>
         {folds ? <button className="n-main" aria-expanded={open} onClick={() => setOpen(!open)}>{words}</button> : words}
       </div>

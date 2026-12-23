@@ -42,7 +42,7 @@ function Alerts({ r, now, onOpen }: { r: ReviewState; now: number; onOpen: (k: K
   )
 }
 
-export function Phone({ r, now, greet, sync, late }: { late: number; sync: React.ReactNode; r: ReviewState; now: number; greet: boolean }) {
+export function Phone({ r, now, greet, sync, late, idle }: { idle?: boolean; late: number; sync: React.ReactNode; r: ReviewState; now: number; greet: boolean }) {
   const [open, setOpen] = useState<'yesterday' | 'today' | 'invite' | null>(null)
   const [details, setDetails] = useState(false)
   const [locked, setLocked] = useState(greet)
@@ -71,7 +71,7 @@ export function Phone({ r, now, greet, sync, late }: { late: number; sync: React
   const offline = !online && <p className="ph-offline"><IconCloudOff size={16} aria-hidden="true" />{unsent.length ? 'No connection. Changes are saved on this device and will sync when it reconnects.' : 'No connection. This data may be out of date.'}</p>
   const clockText = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
   return (
-    <section className="phone" aria-label="Phone">
+    <section className="phone" aria-label="Phone" inert={idle}>
       <StatusBar time={time} online={online} />
       <div className="ph-app" inert={page || locked} aria-hidden={page || locked}>
         <div className="ph-head">

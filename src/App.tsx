@@ -1,10 +1,12 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
+import { IconPlayerPlayFilled } from '@tabler/icons-react'
 import { Controls, type Situation, type View } from './Controls'
 import { Notes, NotesMenu, useNotes } from './Notes'
 import { Desktop, type Check } from './Desktop'
 import { Phone } from './Phone'
 import { useReview } from './Review'
 import { useSync } from './Syncing'
+import { SyncPhase } from './Toast'
 import { PileLaptop, PilePhone, usePile } from './Pile'
 import { BrowserNudge, useOverrun } from './Nudge'
 import { initial, meets, MORNING, reduce, scenario } from './model'
@@ -40,6 +42,8 @@ export default function App() {
   // Several entries at the same time: a test apart from the main flow
   const pile = usePile(), apart = kind === 'pile'
   const [run, setRun] = useState(0)
+  /** Nothing happens on the screens until Start prototype, so there is time to talk first. */
+  const [waiting, setWaiting] = useState(true)
   const [view, setView] = useState<View>('both')
   const [open, setNowOpen] = useState<Check | null>(null)
   const [hello, setHello] = useState(false)
@@ -50,15 +54,15 @@ export default function App() {
   const shown = narrow && view === 'both' ? 'laptop' : view
   const screen = useScreen(narrow)
   // Notes only fit next to a single device.
-  const noted = notes.on && notes.left.length > 0 && shown !== 'both' ? shown : null
+  const noted = notes.on && notes.left.length > 0 && shown !== 'both' && !waiting ? shown : null
   useEffect(() => { const t = setInterval(() => setNow(MORNING + (Date.now() - started) / 60000), 1000); return () => clearInterval(t) }, [started])
   // The page is seen first, then the check opens on top of it, as it would after signing in.
   // Check yesterday only opens when something was flagged. Check today is offered once a day.
-  useEffect(() => { if (kind === 'over' || kind === 'pile') return; setHello(kind !== 'clean' && !meets(kind)); setOpen(kind === 'clean' ? 'invite' : 'yesterday', 700); return () => clearTimeout(soon.current) }, [run])
+  useEffect(() => { if (waiting || kind === 'over' || kind === 'pile') return; setHello(kind !== 'clean' && !meets(kind)); setOpen(kind === 'clean' ? 'invite' : 'yesterday', 700); return () => clearTimeout(soon.current) }, [run])
   // The offline device comes back by itself, so the meeting of the two answers is seen.
   const latest = useRef(dispatch)
   useEffect(() => { latest.current = dispatch })
-  useEffect(() => { if (!meets(kind)) return; const t = setTimeout(() => latest.current({ type: 'online', online: true, at: MORNING }), 3500); return () => clearTimeout(t) }, [run])
+  useEffect(() => { if (waiting || !meets(kind)) return; const t = setTimeout(() => latest.current({ type: 'online', online: true, at: MORNING }), 3500); return () => clearTimeout(t) }, [run])
   const laptop = useReview(sync.see('laptop'), dispatch, now, 'laptop')
   const phone = useReview(sync.see('phone'), dispatch, now, 'phone')
   const start = (k: Situation) => { setKind(k); pile.reset(); dispatch({ type: 'load', state: scenario(k === 'pile' ? 'clean' : k) }); laptop.reset(); phone.reset(); setStarted(Date.now()); setNow(MORNING); setOpen(null); setRun(run + 1) }
@@ -67,16 +71,17 @@ export default function App() {
 
   return (
     <>
-      <Controls kind={kind} onStart={start} view={shown} onView={setView} narrow={narrow} signal={state.phone.online}
+      <Controls kind={kind} onStart={start} onAgain={() => { setWaiting(true); start(kind) }} view={shown} onView={setView} narrow={narrow} signal={state.phone.online}
         onSignal={apart ? undefined : (online) => dispatch({ type: 'online', online, at: Math.floor(now) })}
-        notes={<NotesMenu state={notes} onOpen={(n) => { notes.show(true); start(n.at); setView(n.on[0]) }} />} />
-      <main className={`stage${narrow ? ' narrow' : ''}`} data-view={shown} data-notes={noted ? '' : undefined} data-syncing={sync.busy || undefined}>
-        <section className="laptop" aria-label="Laptop" ref={screen.ref} style={screen.box}>
+        notes={<NotesMenu state={notes} onOpen={(n) => { notes.show(true); setWaiting(false); start(n.at); setView(n.on[0]) }} />} />
+      <main className={`stage${narrow ? ' narrow' : ''}${waiting ? ' waiting' : ''}`} data-view={shown} data-notes={noted ? '' : undefined} data-syncing={sync.busy || undefined}>
+        <section className="laptop" aria-label="Laptop" inert={waiting} ref={screen.ref} style={screen.box}>
           <div className="screen" style={screen.inner}>{apart ? <PileLaptop key={run} p={pile} /> : <><Desktop hello={hello} endHello={() => setHello(false)} r={laptop} now={now} open={open} setOpen={setOpen} late={late} />{seen && <BrowserNudge nudge={seen} at={late} device="laptop" dispatch={dispatch} />}{sync.card('laptop')}</>}</div>
         </section>
-        {apart ? <PilePhone key={run} p={pile} /> : <Phone key={run} late={late} greet={kind === 'online' || kind === 'clean' || kind === 'over'} r={phone} now={now} sync={sync.card('phone')} />}
+        {apart ? <PilePhone key={run} p={pile} /> : <SyncPhase.Provider value={sync.phase}><Phone key={run} idle={waiting} late={late} greet={kind === 'online' || kind === 'clean' || kind === 'over'} r={phone} now={now} sync={sync.card('phone')} /></SyncPhase.Provider>}
         {noted && <Notes key={`${noted}${run}`} device={noted} state={notes} flat={narrow} />}
       </main>
+      {waiting && <div className="gate"><button autoFocus onClick={() => { setWaiting(false); start(kind) }}><IconPlayerPlayFilled size={22} aria-hidden="true" />Start prototype</button></div>}
     </>
   )
 }

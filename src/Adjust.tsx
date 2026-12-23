@@ -31,7 +31,7 @@ export function blank(entries: Entry[]) {
 /** An edge only stops at another entry, at the end of the day, or at the other edge of its own entry. */
 const before = (lo: number) => (lo ? `Previous entry ends at ${clock(lo)}` : 'Start of the day'), after = (hi: number) => (hi < MIDNIGHT ? `Next entry starts at ${clock(hi)}` : 'End of the day'), LEAST = '1m minimum'
 
-function handles(k: Key, entries: Entry[]): Handle[] {
+export function handles(k: Key, entries: Entry[]): Handle[] {
   const of = (id: string) => entries.find((e) => e.id === id)
   if (k === 'timer') {
     const t = of('timer'); if (!t) return []
