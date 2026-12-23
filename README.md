@@ -9,7 +9,7 @@ Everything is fake data and frontend only. The laptop is a 1920 × 1080 screen t
 The laptop page and the phone app behind the check are modelled on the time tracker I used while researching. They are rebuilt with Mantine: no code, logo or assets were copied. Only what the task needs is interactive.
 
 ## What to try
-Use the bar at the top. It is not part of the product. The menu lists the situations by subject, and the arrows go through them.
+Use the bar at the top. It is not part of the product. The menu groups the situations in main flow, new features, sync conflicts and edge cases, and the arrows go through them.
 
 1. **3 alerts.** The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
 2. **No problems yesterday.** Check yesterday does not open. Check today is offered.

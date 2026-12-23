@@ -1,19 +1,21 @@
 import { Menu, SegmentedControl, Switch } from '@mantine/core'
-import { IconAlertTriangle, IconBell, IconCalendarOff, IconCheck, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClockFilled, IconClockPlay, IconDeviceLaptop, IconDeviceMobile, IconDevices, IconGitMerge, IconRefresh, IconStack2, IconSun } from '@tabler/icons-react'
+import { IconAlertTriangle, IconBell, IconCalendarOff, IconCheck, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClockFilled, IconClockPlay, IconDeviceLaptop, IconDeviceMobile, IconDevices, IconGitMerge, IconRefresh, IconSparkles, IconStack2, IconSun } from '@tabler/icons-react'
 import type { Scenario } from './model'
 
 export type View = 'both' | 'laptop' | 'phone'
 export type Situation = Scenario | 'pile'
 type Item = { value: Situation; /** Its full name, on its own */ label: string; title: string; hint: string; icon: typeof IconBell; tone?: 'conflict' }
 
-const merged = (value: Situation, subject: string): Item => ({ value, label: `${subject}, same answer: merged`, title: 'Same answer', hint: 'Merged', icon: IconGitMerge })
-const conflict = (value: Situation, subject: string): Item => ({ value, label: `${subject}, different answers: conflict`, title: 'Different answers', hint: 'Conflict', icon: IconAlertTriangle, tone: 'conflict' })
-/** Each subject has its plain case, and what happens when two devices answered it apart. */
-const GROUPS: { name: string; icon: typeof IconBell; items: Item[] }[] = [
-  { name: 'Whole day', icon: IconSun, items: [{ value: 'online', label: '3 alerts', title: '3 alerts', hint: 'Main flow', icon: IconBell }, { value: 'clean', label: 'No problems yesterday', title: 'No alerts', hint: 'Only today is offered', icon: IconCircleCheck }, merged('all-merged', '3 alerts'), conflict('all-conflict', '3 alerts')] },
-  { name: 'Overlapping entries', icon: IconStack2, items: [{ value: 'pile', label: 'Overlap, 3 and 4 entries at once', title: '3 and 4 entries', hint: 'At the same time', icon: IconBell }, merged('overlap-merged', 'Overlap'), conflict('overlap-conflict', 'Overlap')] },
-  { name: 'Empty time', icon: IconCalendarOff, items: [merged('gap-merged', 'Empty time'), conflict('gap-conflict', 'Empty time')] },
-  { name: 'Timer', icon: IconClockPlay, items: [{ value: 'over', label: 'Timer past its planned end', title: 'Past its planned end', hint: 'Notification', icon: IconBell }, merged('timer-merged', 'Timer'), conflict('timer-conflict', 'Timer')] },
+type Icon = typeof IconBell
+/** What two devices answered apart: the subject, then how it ends */
+const merged = (value: Situation, subject: string, title: string, icon: Icon): Item => ({ value, label: `${subject}, same answer: merged`, title, hint: 'Same answer, merged', icon })
+const conflict = (value: Situation, subject: string, title: string, icon: Icon): Item => ({ value, label: `${subject}, different answers: conflict`, title, hint: 'Different answers', icon, tone: 'conflict' })
+/** By what each situation shows, not by where it happens. */
+const GROUPS: { name: string; icon: Icon; items: Item[] }[] = [
+  { name: 'Main flow', icon: IconSun, items: [{ value: 'online', label: '3 alerts', title: '3 alerts', hint: 'Check yesterday', icon: IconBell }] },
+  { name: 'New features', icon: IconSparkles, items: [{ value: 'over', label: 'Timer past its planned end', title: 'Live Activity', hint: 'Past its planned end', icon: IconClockPlay }, { value: 'clean', label: 'No problems yesterday', title: 'Daily plan', hint: 'No alerts yesterday', icon: IconCircleCheck }] },
+  { name: 'Sync conflicts', icon: IconAlertTriangle, items: [conflict('all-conflict', '3 alerts', '3 alerts', IconBell), conflict('overlap-conflict', 'Overlap', 'Overlapping entries', IconStack2), conflict('gap-conflict', 'Empty time', 'Empty time', IconCalendarOff), conflict('timer-conflict', 'Timer', 'Forgotten timer', IconClockPlay)] },
+  { name: 'Edge cases', icon: IconGitMerge, items: [{ value: 'pile', label: 'Overlap, 3 and 4 entries at once', title: '3 and 4 entries', hint: 'At the same time', icon: IconStack2 }, merged('all-merged', '3 alerts', '3 alerts', IconBell), merged('overlap-merged', 'Overlap', 'Overlapping entries', IconStack2), merged('gap-merged', 'Empty time', 'Empty time', IconCalendarOff), merged('timer-merged', 'Timer', 'Forgotten timer', IconClockPlay)] },
 ]
 const ALL = GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, group: g })))
 
