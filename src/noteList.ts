@@ -1,7 +1,7 @@
 import type { Device, Scenario } from './model'
 
 /** While true, each note can be kept or deleted, and the list of decisions can be copied. */
-export const REVIEW = true
+export const REVIEW = false
 
 export type Note = {
   id: string; title: string; text: string; on: Device[]

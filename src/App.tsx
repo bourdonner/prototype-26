@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { IconPlayerPlayFilled } from '@tabler/icons-react'
 import { Controls, type Situation, type View } from './Controls'
 import { Notes, NotesMenu, useNotes } from './Notes'
+import { More } from './More'
 import { Desktop, type Check } from './Desktop'
 import { Phone } from './Phone'
 import { useReview } from './Review'
@@ -81,6 +82,7 @@ export default function App() {
         {apart ? <PilePhone key={run} p={pile} /> : <SyncPhase.Provider value={sync.phase}><Phone key={run} idle={waiting} late={late} greet={kind === 'online' || kind === 'clean' || kind === 'over'} r={phone} now={now} sync={sync.card('phone')} /></SyncPhase.Provider>}
         {noted && <Notes key={`${noted}${run}`} device={noted} state={notes} flat={narrow} />}
       </main>
+      {!waiting && <More kind={kind} onOpen={(k) => { setView('both'); start(k) }} />}
       {waiting && <div className="gate"><button autoFocus onClick={() => { setWaiting(false); start(kind) }}><IconPlayerPlayFilled size={22} aria-hidden="true" />Start prototype</button></div>}
     </>
   )

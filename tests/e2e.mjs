@@ -332,6 +332,16 @@ await Promise.all([
     await h.p.getByRole('button', { name: /^Situation/ }).click(); await h.p.getByRole('menuitem', { name: /^Timer, different answers/ }).click(); await h.p.waitForTimeout(4200); assert.equal(await h.P.locator('.sync-card').count(), 0, 'the phone does not reconnect yet')
     await h.go(); assert.equal(await h.p.locator('.gate').count(), 0); await h.L.getByRole('dialog', { name: 'Sync conflict' }).waitFor({ timeout: 9000 })
   }),
+  ...[W, 390].map((w) => flow('more' + w, w, async (h) => {
+    // Under the screens, one button lists the other features, and each one opens its own situation.
+    const b = h.p.getByRole('button', { name: 'Let’s see what other features Erick made' }), card = (t) => h.p.locator('.more li').filter({ hasText: t }).getByRole('button')
+    const low = async (s) => (await s.boundingBox()), [x, y] = [await low(b), await low(w === W ? h.P : h.L)]; assert.ok(x.y >= y.y + y.height, 'under the screens'); assert.equal(await h.p.locator('.more li').count(), 0)
+    await b.click(); assert.equal(await h.p.locator('.more li').count(), 3); await h.shot('1-list')
+    await card('Live Activity').click(); await h.P.locator('.la').getByText('Planned until 12:00').waitFor(w === W ? {} : { state: 'attached' }); await h.L.locator('.nd').getByText('Still working on Homepage revisions?').waitFor(); await h.p.waitForTimeout(700); assert.equal(await h.p.evaluate(() => scrollY), 0, 'back to the screens'); await h.shot('2-live')
+    await card('3 and 4 entries').click(); await h.L.locator('.pile-day').first().waitFor(); await h.shot('3-pile')
+    await card('Matching answers').click(); await h.L.locator('.notice.match').waitFor({ timeout: 9000 }); assert.equal(await card('Matching answers').getAttribute('aria-current'), 'true'); await h.shot('4-merged')
+    await h.p.getByRole('button', { name: 'Start over' }).click(); assert.equal(await h.p.locator('.more').count(), 0, 'nothing but the start')
+  })),
   flow('lock-quiet', W, async (h) => {
     // The lock screen says nothing about sync, before, during or after a change made on the laptop.
     await h.L.locator('.choice', { hasText: '14:10' }).first().click(); await h.L.getByRole('button', { name: 'Save' }).click(); await h.L.locator('.sync-card').waitFor()
@@ -443,16 +453,14 @@ await Promise.all([
     assert.ok(await h.L.locator('.app > .side, .side').first().evaluate((e) => e.getBoundingClientRect().height > 400), 'the sidebar is in its place')
   }),
   flow('notes', W, async (h) => {
-    // Notes only show next to a single device, level with what is on it, and each one can be kept or deleted.
+    // Notes only show next to a single device, level with what is on it. The bar turns them off.
     const n = h.p.locator('.note'), has = (t) => n.filter({ has: h.p.getByRole('heading', { name: t, exact: true }) }), tab = (t) => h.p.locator('.tabs').getByText(t, { exact: true }).click()
     const clear = async (d) => { const f = await h.p.locator(d).boundingBox(), l = []; await h.p.waitForTimeout(700); for (const x of await n.all()) l.push(await x.boundingBox()); for (const [i, a] of l.entries()) { assert.ok(a.x >= f.x + f.width || a.x + a.width <= f.x, 'outside the device'); assert.ok(a.x >= 0 && a.x + a.width <= W); for (const b of l.slice(i + 1)) assert.ok(a.x !== b.x || a.y + a.height <= b.y || b.y + b.height <= a.y, 'one over another') } }
     assert.equal(await n.count(), 0, 'none with both devices'); await tab('Laptop'); await has('Overlapping entries').waitFor(); await has('Timeline adjustment').waitFor(); await clear('.laptop'); await h.shot('1-laptop')
-    await has('Skip for now').getByRole('button', { name: /^Delete/ }).click(); await has('Skip for now').waitFor({ state: 'detached' }); await has('Overlapping entries').getByRole('button', { name: /^Keep/ }).click(); assert.equal(await has('Overlapping entries').getByRole('button').count(), 0)
+    assert.equal(await n.getByRole('button').count(), 0, 'nothing to review');
     await h.L.locator('.choice').nth(1).click(); await has('Total before saving').waitFor()
     await h.p.reload(); await tab('Phone'); await h.go(); await has('System notification').waitFor(); await h.P.locator('.lock-card').click(); await has('Daily reminder').waitFor(); await h.P.locator('.hello').click(); await has('One question at a time').waitFor(); await clear('.phone'); await h.shot('2-phone')
-    await h.p.getByRole('button', { name: /^Notes/ }).click(); const m = h.p.locator('.notes-menu'); await m.getByText('26 of 28 to review').waitFor(); await h.shot('3-list'); await m.getByRole('button', { name: 'Restore: Skip for now' }).click(); await m.getByText('27 of 28 to review').waitFor()
-    await m.getByRole('button', { name: 'Open screen: Browser notification' }).click(); await has('Browser notification').waitFor({ timeout: 9000 }); await h.shot('4-open')
-    await h.p.getByRole('button', { name: /^Notes/ }).click(); await m.getByRole('switch', { name: 'Show' }).click({ force: true }); assert.equal(await n.count(), 0); await h.p.keyboard.press('Escape'); await h.p.getByRole('button', { name: /^Situation/ }).click(); await h.p.waitForTimeout(400); assert.equal(await h.p.getByRole('menuitem').count(), 12); await h.shot('5-situations')
+    await h.p.getByRole('switch', { name: 'Notes' }).click({ force: true }); assert.equal(await n.count(), 0); await h.p.getByRole('button', { name: /^Situation/ }).click(); await h.p.waitForTimeout(400); assert.equal(await h.p.getByRole('menuitem').count(), 12); await h.shot('5-situations')
   }),
   flow('neither', W, async (h) => {
     await h.open('timer', 'conflict'); await h.L.getByRole('button', { name: 'Neither is correct' }).click({ timeout: 9000 })

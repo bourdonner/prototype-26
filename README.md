@@ -17,6 +17,9 @@ Use the bar at the top. It is not part of the product. The menu lists the situat
 4. **Different answers: conflict.** The same, with different answers. Both devices show "Sync conflict" and ask which one is right.
 5. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.
 
+## Other features
+The button under the screens goes straight to three of them: a timer past its planned end, three and four entries at once, and the same answer given on two devices.
+
 ## Notes
 With only the laptop or only the phone on the screen, notes next to it name what this prototype adds, as each part shows. Hover a note to see what it is about. They can be turned off in the bar.
 
