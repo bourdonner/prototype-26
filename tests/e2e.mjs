@@ -351,6 +351,12 @@ await Promise.all([
     await h.p.reload(); await h.go(); await h.open('all', 'merged'); await h.p.waitForTimeout(800); await same('small card'); await apart(); await h.shot('4-card')
     await h.p.getByRole('button', { name: /^Situation/ }).click(); await h.p.getByRole('menuitem', { name: /3 and 4 entries at once/ }).click(); await h.L.locator('.pile-day').first().waitFor(); assert.ok(await h.L.locator('.app').isVisible(), 'the page is behind'); await h.shot('5-pile')
   }),
+  ...[2560, 3840].map((w) => flow('large' + w, w, async (h) => {
+    // On a 4K screen the page fills the laptop, so nothing behind the check is cut.
+    for (const v of ['Both', 'Laptop']) { await h.p.locator('.tabs').getByText(v, { exact: true }).click(); await h.p.waitForTimeout(500); const [a, b] = [await h.L.boundingBox(), await h.L.locator('.veil').boundingBox()]; for (const k of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(a[k] - b[k]) < 1.5, `${v} ${k}: laptop ${a[k]}, page ${b[k]}`) }
+    await h.p.locator('.tabs').getByText('Both', { exact: true }).click(); const [l, r] = [await h.L.boundingBox(), await h.P.boundingBox()]; assert.ok(Math.abs(l.x - (w - r.x - r.width)) < 2, 'in the middle'); await h.shot('1')
+    await h.p.locator('.tabs').getByText('Phone', { exact: true }).click(); const f = await h.P.boundingBox(); assert.ok(Math.abs(f.x + f.width / 2 - w / 2) < 2, 'the phone is in the middle')
+  })),
   flow('lock-quiet', W, async (h) => {
     // The lock screen says nothing about sync, before, during or after a change made on the laptop.
     await h.L.locator('.choice', { hasText: '14:10' }).first().click(); await h.L.getByRole('button', { name: 'Save' }).click(); await h.L.locator('.sync-card').waitFor()

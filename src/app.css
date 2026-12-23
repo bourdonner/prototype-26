@@ -489,3 +489,6 @@ i.stop { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; backg
 .narrow .modal:not(.opening) { clip-path: inset(-120px round 16px) } @media (prefers-reduced-motion: reduce) { .veil::before { transition: none !important; animation: none !important } }
 /* A narrow week keeps the date and drops the rest of the label */
 .wk-heads { container-type: inline-size } @container (max-width: 1180px) { .wk-head { padding-inline: 6px; gap: 6px } .wk-head .mantine-Button-root { padding-inline: 8px } .wk-head .more-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } }
+
+/* On a large screen the laptop stops at its own width, 1920, and everything stays in the middle */
+.stage:not(.narrow) { justify-content: center; grid-template-columns: minmax(0, 1920px) 393px } .stage[data-view=laptop]:not(.narrow) { grid-template-columns: minmax(0, 1920px) } .stage[data-view=laptop][data-notes]:not(.narrow) { grid-template-columns: minmax(0, 1920px) 272px } .stage[data-view=phone]:not(.narrow) { grid-template-columns: minmax(0, 1fr) }
