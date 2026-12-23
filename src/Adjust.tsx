@@ -49,7 +49,7 @@ function handles(k: Key, entries: Entry[]): Handle[] {
 }
 
 /** An edge to drag, or to move with the arrow keys. Nothing is committed until it is released. */
-export function Grip({ near, edge, label, at, min, max, set, y, px, step, snap, live, setLive, commit, length, stop, say = when }: Handle & { /** Another edge is so close that both need their own side */ near?: 'left' | 'right'; y: (min: number) => number; px: number; step: number; snap: number; live: Live; setLive: (v: Live) => void; commit: (edge: Edge, at: number) => void; length: number; say?: (min: number) => string }) {
+export function Grip({ place, near, edge, label, at, min, max, set, y, px, step, snap, live, setLive, commit, length, stop, say = when }: Handle & { /** The column of its entry, when it is not the whole width */ place?: React.CSSProperties; /** Another edge is so close that both need their own side */ near?: 'left' | 'right'; y: (min: number) => number; px: number; step: number; snap: number; live: Live; setLive: (v: Live) => void; commit: (edge: Edge, at: number) => void; length: number; say?: (min: number) => string }) {
   const drag = useRef<{ y: number; at: number; scale: number } | null>(null)
   const moving = live?.edge === edge
   /** The limit the edge was pushed against. It stays long enough to be read. */
@@ -57,7 +57,7 @@ export function Grip({ near, edge, label, at, min, max, set, y, px, step, snap, 
   useEffect(() => { if (held === null || moving) return; const t = setTimeout(() => setHeld(null), 2600); return () => clearTimeout(t) }, [held, moving])
   const push = (raw: number) => setHeld(raw < min - snap / 2 ? 0 : raw > max + snap / 2 ? 1 : null)
   return (
-    <li className={`handle ${edge}${moving ? ' live' : ''}${near ? ` near-${near}` : ''}${(at - min) * px < 48 ? ' low' : ''}`} style={{ top: y(at) }}>
+    <li className={`handle ${edge}${moving ? ' live' : ''}${near ? ` near-${near}` : ''}${(at - min) * px < 48 ? ' low' : ''}`} style={{ top: y(at), ...place }}>
       <div role="slider" tabIndex={0} aria-orientation="vertical" aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={at} aria-valuetext={set ? say(at) : 'Not set'}
         onKeyDown={(e) => {
           const page = Math.max(15, step * 4), to = { ArrowDown: at + step, ArrowUp: at - step, PageDown: at + page, PageUp: at - page, Home: min, End: max }[e.key]

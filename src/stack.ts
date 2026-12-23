@@ -55,6 +55,14 @@ export function settle(list: Piece[], group: Piece[], pick: (s: Slice) => string
 export const lastStarted = (group: Piece[]) => (s: Slice) => group.filter((p) => s.ids.includes(p.id) && p.start < s.end && p.end > s.start).sort(byStart).at(-1)!.id
 export const only = (id: string) => (s: Slice) => (s.ids.includes(id) ? id : null)
 
+/** Moves one end of an entry, by its place in the list. */
+export const shift = (list: Piece[], i: number, side: 'start' | 'end', at: number) => list.map((p, n) => (n === i ? { ...p, [side]: at } : p))
+/** An end stops at the other end of its own entry, and at entries that are not part of the question. The ones that overlap can be crossed. */
+export function room(list: Piece[], i: number, ids: string[], side: 'start' | 'end'): [number, number] {
+  const p = list[i], rest = list.filter((o) => !ids.includes(o.id))
+  return side === 'start' ? [Math.max(0, ...rest.filter((o) => o.end <= p.start).map((o) => o.end)), p.end - 1] : [p.start + 1, Math.min(1440, ...rest.filter((o) => o.start >= p.end).map((o) => o.start))]
+}
+
 /** Columns for the calendar: each entry takes the first one that is free. */
 export function lanes(list: Piece[]): Map<Piece, [lane: number, of: number]> {
   const out = new Map<Piece, [number, number]>()

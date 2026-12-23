@@ -123,7 +123,7 @@ export function TimeWheel({ label, value, onChange, min, max, base, why }: { why
     if (!open) return
     const click = (e: MouseEvent) => { if (!inside(e.target as Node)) setOpen(false) }
     const tab = (e: KeyboardEvent) => { if (e.key === 'Tab' && !inside(document.activeElement)) setOpen(false) }
-    const scroll = phone && box.current?.closest('.ph-scroll'), away = () => setOpen(false)
+    const scroll = phone && box.current?.closest('.ph-scroll'), top = scroll ? scroll.scrollTop : 0, away = () => { if (scroll && Math.abs(scroll.scrollTop - top) > 12) setOpen(false) }
     scroll?.addEventListener('scroll', away)
     document.addEventListener('click', click, true); document.addEventListener('keyup', tab)
     return () => { document.removeEventListener('click', click, true); document.removeEventListener('keyup', tab); scroll?.removeEventListener('scroll', away) }

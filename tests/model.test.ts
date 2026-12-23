@@ -173,6 +173,11 @@ test('answers from two devices never land on the same time', () => {
   let s = run(m.initial(), timer(1020), overlap(850), online(false), { type: 'fix', key: 'gap', fix: { by: 'phone', at, ...worked } as m.GapFix }, { type: 'edges', edges: { timer: 900 }, by: 'laptop', at }, online(true))
   assert.equal(s.cloud.gap, null, 'asked again, never counted twice'); assert.deepEqual(m.openKeys(s.cloud), ['gap']); assert.equal(sum(s), 210)
 })
+test('an overlapping entry can be moved by hand, up to the entries outside the question', () => {
+  const g = pile.groups(pile.PILE)[0], ids = g.map((p) => p.id), i = pile.PILE.findIndex((p) => p.id === 'design')
+  assert.deepEqual(pile.room(pile.PILE, i, ids, 'end'), [541, 750]); assert.deepEqual(pile.room(pile.PILE, i, ids, 'start'), [0, 689])
+  assert.equal(pile.groups(pile.shift(pile.PILE, i, 'end', 600))[0].length, 2)
+})
 test('any entry can be deleted and brought back', () => {
   const gone = m.reduce(m.initial(), { type: 'removed', removed: ['b'], by: 'laptop', at }); assert.ok(!m.openKeys(gone.cloud).includes('overlap')); assert.equal(sum(gone), 70 + 1002); assert.deepEqual(m.emptyIn(gone.cloud), { from: 850, to: 990 })
   assert.equal(sum(m.reduce(gone, { type: 'removed', removed: undefined, by: 'laptop', at })), 70 + 40 + 1002)
