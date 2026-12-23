@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { StatusBar } from './StatusBar'
 import { Button, CloseButton, Group, NativeSelect } from '@mantine/core'
-import { IconAntennaBars5, IconX } from '@tabler/icons-react'
+import { IconX } from '@tabler/icons-react'
 import { CheckMark } from './Check'
 import { Checked } from './Checked'
 import { Choices, shake } from './Question'
@@ -133,7 +134,7 @@ export function PilePhone({ p }: { p: Shared }) {
   useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(false), 6000); return () => clearTimeout(t) }, [saved, p.list])
   return (
     <section className="phone" aria-label="Phone">
-      <div className="ph-status"><span>09:12</span><i aria-hidden="true" /><IconAntennaBars5 size={18} aria-label="Signal" /></div>
+      <StatusBar time="09:12" online />
       {!open ? <Closed p={p} onOpen={() => setOpen(true)} /> : (
         <section className="day-page" aria-label="Check yesterday" ref={a.root} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
           {done && <Checked r={{ saved: total }} onDone={() => setOpen(false)} />}

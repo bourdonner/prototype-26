@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconPencil } from '@tabler/icons-react'
-import { Adjust, withLive, type Live } from './Adjust'
+import { Adjust, blank, sideBySide, withLive, type Live } from './Adjust'
 import type { Answer } from './Question'
 import { Why } from './Why'
 import { PlanToggle } from './PlanSwitch'
-import { total, clock, dur, MIDNIGHT, PLAN, GAP, OVERLAP, plannedIn, TIMER_START, when, type Device, type Entry, type Key } from './model'
+import { total, clock, dur, MIDNIGHT, PLAN, OVERLAP, plannedIn, tasksOf, TIMER_START, when, type Device, type Edges, type Entry, type Key } from './model'
 
-const START = 12 * 60 + 45
+const FIRST = 12 * 60 + 45
 /** Pixels per minute. The stretch being asked about sets the zoom, so a long timer never shrinks a 20 minute problem. */
 const OVERVIEW = 2.6, CLOSEST = 8
 type Range = [from: number, to: number]
@@ -26,7 +26,7 @@ type Props = {
   /** Answered items. Tapping one opens it to be changed. */
   settled?: Key[]; onChange?: (k: Key) => void
   /** The question being answered, when it can be answered here too */
-  adjust?: Key | null; onAdjust?: (a: Answer) => void
+  adjust?: Key | null; onAdjust?: (a: Answer) => void; onEdge?: (id: keyof Edges, at: number) => void
   /** Only what was recorded */
   noPlan?: boolean; onPlan?: (v: boolean) => void
   /** The total while an edge is being dragged, and null after it. */
@@ -39,7 +39,7 @@ type Versus = { k: Key; sides: [Version, Version]; side: Device | null }
 const NAME: Record<Key, string> = { timer: 'Client call', overlap: 'Homepage layout and Homepage copy', gap: '14:30 to 16:30' }
 
 /** One day only. An entry that goes past midnight is cut there, and what comes after belongs to the next day. */
-export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel, pinWhy, settled = [], onChange, adjust, onAdjust, noPlan: hidden, onPlan, onLive, versus, onSide }: Props) {
+export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel, pinWhy, settled = [], onChange, adjust, onAdjust, onEdge, noPlan: hidden, onPlan, onLive, versus, onSide }: Props) {
   const noPlan = hidden && !versus
   const [live, setLive] = useState<Live>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -62,6 +62,8 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
   const uncounted = left ? left[1] - left[0] : 0
   // While an edge is being dragged the scale stays still, or the time would slide away from the finger.
   const night = !!dropped || entries.some((e) => e.over)
+  // The morning only appears when something was moved there.
+  const begin = Math.min(...entries.map((e) => e.start)), START = begin < 780 ? Math.max(0, Math.floor(begin / 60) * 60 - 15) : FIRST
   const last = night ? MIDNIGHT + (center && room ? Math.max(20, (28 * (center[1] - center[0])) / (room * 0.74)) : 20) : Math.max(17 * 60 + 45, ...entries.map((e) => e.end + 20))
   const fit = room / (last - START)
   const span = center ? center[1] - center[0] : 0
@@ -78,12 +80,12 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
     seen.current = true
     // The clock ticks every second. Only a new question or a new zoom may move the page.
   }, [key, scale, room])
-  const hours = Array.from({ length: Math.floor((last - 780) / tick) + 1 }, (_, i) => 780 + i * tick).filter((t) => t <= MIDNIGHT)
-  const [a, b] = [entries.find((e) => e.id === 'a')!, entries.find((e) => e.id === 'b')!]
+  const hours = Array.from({ length: Math.floor((last - START - 15) / tick) + 1 }, (_, i) => Math.ceil(START / 60) * 60 + i * tick).filter((t) => t <= MIDNIGHT)
+  const [a, b] = tasksOf(entries)
   const tone = (id: string) => (!active ? '' : active.includes(id) ? ' now' : ' away')
-  const lanes = a.end > b.start
+  const twice = a.end > b.start, lanes = twice || sideBySide(all, live), worked = entries.find((e) => e.id === 'gap') ?? blank(entries)
   /** A pin covers its item, and is never smaller than a finger. */
-  const pin = (k: Key) => { const [from, to] = k === 'timer' ? [TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? MIDNIGHT] : k === 'gap' ? [GAP.from, GAP.to] : [OVERLAP.from, OVERLAP.to]; const h = Math.max(44, (to - from) * px); return k === 'overlap' ? { top: y((from + to) / 2) - h / 2, height: h } : { top: y(from) + air, height: h - air * 2 } }
+  const pin = (k: Key) => { const [from, to] = k === 'timer' ? [entries.find((e) => e.id === 'timer')?.start ?? TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? MIDNIGHT] : k === 'gap' ? [worked.start, worked.end] : [OVERLAP.from, OVERLAP.to]; const h = Math.max(44, (to - from) * px); return k === 'overlap' ? { top: y((from + to) / 2) - h / 2, height: h } : { top: y(from) + air, height: h - air * 2 } }
   const own = (k: Key) => (k === 'overlap' ? { top: y(a.start), height: (b.end - a.start) * px } : pin(k))
   const forgotten = active?.includes('gap') && focus?.text === 'Nothing recorded'
   // What was empty stays one moment longer, only to fade behind the time that takes its place.
@@ -108,18 +110,18 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
         const lane = lanes && (e.id === 'a' || e.id === 'b') ? e.id : ''
         const height = Math.max(14, (e.end - e.start) * px - air * 2)
         return (
-          <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.over && 'over', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 58 && 'short', height < 46 && 'faded'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + air, height }}>
+          <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.over && 'over', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 58 && 'short', height < 46 && 'faded', height < 28 && 'bare'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + air, height }}>
             <strong>{e.label}</strong>
-            <span>{e.running ? `16:30, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${when(e.until)}`}{!e.disputed && !lane && <i className="len"> · {dur(e.until - e.start)}</i>}</span>
+            <span>{e.running ? `${clock(e.start)}, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${when(e.until)}`}{!e.disputed && !lane && <i className="len"> · {dur(e.until - e.start)}</i>}</span>
             {height > 80 && e.source === 'added' && <span className="src"><IconPencil size={14} aria-hidden="true" />Added manually</span>}
             {e.over && height > 100 && !e.disputed && <span className="past">Continues after midnight</span>}
           </li>
         )
       })}
       {dropped && dropped[1] > dropped[0] && <li className="dropped" style={{ top: y(dropped[0]) + 3, height: (dropped[1] - dropped[0]) * px - 4 }}>{!ending && `${dur(uncounted)} not counted`}</li>}
-      {<li className={lanes ? `twice${tone('a')}` : 'twice gone'} aria-hidden={!lanes} style={{ top: y(b.start), height: Math.max(0, a.end - b.start) * px }}><span>{lanes && `${dur(a.end - b.start)} counted twice`}</span></li>}
+      {<li className={twice ? `twice${tone('a')}` : 'twice gone'} aria-hidden={!twice} style={{ top: y(b.start), height: Math.max(0, a.end - b.start) * px }}><span>{twice && `${dur(a.end - b.start)} counted twice`}</span></li>}
       {onChange && settled.filter((k) => k !== 'timer' || entries.some((e) => e.id === 'timer')).map((k) => <li key={k} className="pin settled" style={own(k)}><button aria-label={`Adjust: ${NAME[k]}`} onClick={() => onChange(k)} /></li>)}
-      {adjust && onAdjust && <Adjust key={adjust} k={adjust} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={onAdjust} />}
+      {adjust && onAdjust && onEdge && <Adjust key={adjust} k={adjust} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={onAdjust} onEdge={(id, at) => onEdge?.(id, at)} />}
       {onPick && flags.map((k) => <li key={k} className={`pin ${k}${k === picked ? ' on' : ''}`} style={pin(k)}><button aria-label={`Check: ${pinLabel?.(k)}`} onClick={() => onPick(k)}><Why title={pinLabel?.(k) ?? ''} text={pinWhy?.(k)} /></button></li>)}
     </ul>
   )

@@ -4,9 +4,11 @@ export type Key = 'timer' | 'overlap' | 'gap'
 type Stamp = { by: Device; at: number; offline?: boolean }
 /** null removes the entry. "running" means the person confirmed the long time is right, so it keeps going. */
 export type TimerFix = Stamp & { end: number | null | 'running' }
-export type OverlapFix = Stamp & { switchAt: number }
+/** next is when the second task started, if that was not the moment the first one ended. */
+export type OverlapFix = Stamp & { switchAt: number; next?: number }
 export type GapFix = Stamp & ({ kind: 'worked'; from: number; to: number; note: string } | { kind: 'off' } | { kind: 'unsure' })
-export type Day = { timer: TimerFix | null; overlap: OverlapFix | null; gap: GapFix | null; /** Entries that were renamed */ names?: Record<string, string> }
+export type Day = { timer: TimerFix | null; overlap: OverlapFix | null; gap: GapFix | null; /** Entries that were renamed */ names?: Record<string, string>; /** Outer times that were moved: the start of a, the end of b, the start of the timer. They answer no question. */ edges?: Edges; /** Deleted entries. The timer has its own answer for that. */ removed?: string[] }
+export type Edges = { a?: number; b?: number; timer?: number }
 export type Fix = TimerFix | OverlapFix | GapFix
 export type Conflicts = { [K in Key]?: { laptop: NonNullable<Day[K]>; phone: NonNullable<Day[K]> } }
 export type Notice =
@@ -79,21 +81,51 @@ export const initial = (): State => ({
 
 const NAMES: Record<string, string> = { a: 'Homepage layout', b: 'Homepage copy', timer: 'Client call' }
 export const nameOf = (day: Day, id: string) => day.names?.[id] ?? NAMES[id]
+const gone = (day: Day, id: string) => !!day.removed?.includes(id)
+export const bothTasks = (day: Day) => !gone(day, 'a') && !gone(day, 'b')
+/** The two tasks. A deleted one takes no time, next to the other. */
+export function tasksOf(list: Entry[]): [Entry, Entry] {
+  const a = list.find((e) => e.id === 'a'), b = list.find((e) => e.id === 'b'), none = (id: string, at: number): Entry => ({ id, start: at, end: at, label: NAMES[id], source: 'laptop' })
+  return [a ?? none('a', b?.start ?? h(13)), b ?? none('b', a?.end ?? h(13))]
+}
+export const timerStart = (day: Day) => day.edges?.timer ?? TIMER_START
+const span = (g: { from: number; to: number } | null) => ({ start: (g ?? GAP).from, end: (g ?? GAP).to })
+/** The time with nothing recorded between the tasks and the call. It is only what is left: it holds no place, and nothing stops at it. */
+export function emptyIn(day: Day): { from: number; to: number } | null {
+  const from = !gone(day, 'b') ? day.edges?.b ?? GAP.from : !gone(day, 'a') ? day.overlap?.switchAt ?? OVERLAP.to : h(13), to = day.timer?.end === null ? GAP.to : timerStart(day)
+  return to > from ? { from, to } : null
+}
+const ORDER = ['a', 'b', 'gap', 'timer']
+/** How far an entry can go: up to the next real entry on each side, or to the end of the day. */
+export function limits(list: Entry[], id: string): [number, number] {
+  const at = ORDER.indexOf(id)
+  return [Math.max(0, ...list.filter((e) => ORDER.indexOf(e.id) < at).map((e) => e.end)), Math.min(MIDNIGHT, ...list.filter((e) => ORDER.indexOf(e.id) > at).map((e) => e.start))]
+}
+/** Answers from two devices, or one taken back, can end up on the same time. Nothing is counted twice: the moved times go back, or the question is asked again. */
+function tidy(day: Day): Day {
+  const read = (d: Day) => { const list = entries(d, 2 * MIDNIGHT), [a, b] = tasksOf(list); return { a, b, t: list.find((e) => e.id === 'timer') } }
+  let d = day
+  const { a, b, t } = read(d)
+  if (d.edges && ((bothTasks(d) && (a.start >= a.end || b.start >= b.end || a.start >= b.start)) || (t && b.end > t.start) || (t && t.start >= t.end))) d = { ...d, edges: undefined }
+  if (d.gap?.kind === 'worked') { const now = read(d); if (d.gap.from < now.b.end || (now.t && d.gap.to > now.t.start)) d = { ...d, gap: null } }
+  return d
+}
 export function entries(day: Day, now: number, disputed: Key[] = []): Entry[] {
   const list: Entry[] = [
-    { id: 'a', start: h(13), end: day.overlap ? day.overlap.switchAt : h(14, 10), label: nameOf(day, 'a'), source: 'laptop' },
-    { id: 'b', start: day.overlap ? day.overlap.switchAt : h(13, 50), end: h(14, 30), label: nameOf(day, 'b'), source: 'laptop' },
-  ]
-  if (disputed.includes('gap')) list.push({ id: 'gap', start: GAP.from, end: GAP.to, label: 'Empty time', source: 'added', disputed: true })
+    { id: 'a', start: day.edges?.a ?? h(13), end: day.overlap ? day.overlap.switchAt : h(14, 10), label: nameOf(day, 'a'), source: 'laptop' },
+    { id: 'b', start: day.overlap ? day.overlap.next ?? day.overlap.switchAt : h(13, 50), end: day.edges?.b ?? h(14, 30), label: nameOf(day, 'b'), source: 'laptop' },
+  ].filter((e) => !gone(day, e.id)) as Entry[]
+  const start = timerStart(day)
+  if (disputed.includes('gap')) list.push({ id: 'gap', ...span(emptyIn(day)), label: 'Empty time', source: 'added', disputed: true })
   else if (day.gap?.kind === 'worked') list.push({ id: 'gap', start: day.gap.from, end: day.gap.to, label: day.gap.note || 'Client work', source: day.gap.at < MIDNIGHT ? 'laptop' : 'added' })
-  if (disputed.includes('timer')) list.push({ id: 'timer', start: TIMER_START, end: PLANNED_END, label: nameOf(day, 'timer'), source: 'phone', disputed: true })
-  else if (!day.timer || day.timer.end === 'running') list.push({ id: 'timer', start: TIMER_START, end: now, label: nameOf(day, 'timer'), source: 'phone', running: true })
-  else if (day.timer.end !== null) list.push({ id: 'timer', start: TIMER_START, end: day.timer.end, label: nameOf(day, 'timer'), source: 'phone' })
+  if (disputed.includes('timer')) list.push({ id: 'timer', start, end: Math.max(PLANNED_END, start + 30), label: nameOf(day, 'timer'), source: 'phone', disputed: true })
+  else if (!day.timer || day.timer.end === 'running') list.push({ id: 'timer', start, end: now, label: nameOf(day, 'timer'), source: 'phone', running: true })
+  else if (day.timer.end !== null) list.push({ id: 'timer', start, end: day.timer.end, label: nameOf(day, 'timer'), source: 'phone' })
   return list
 }
 /** Adds yesterday up. An entry belongs to the day it started, with all its hours, even past midnight. A disputed entry never counts. */
 export const total = (list: Entry[]) => list.filter((e) => !e.disputed).reduce((sum, e) => sum + e.end - e.start, 0)
-export const openKeys = (day: Day) => KEYS.filter((k) => !day[k])
+export const openKeys = (day: Day) => KEYS.filter((k) => !day[k] && (k !== 'gap' || emptyIn(day)) && (k !== 'overlap' || bothTasks(day)))
 export const conflictKeys = (c: Conflicts) => KEYS.filter((k) => c[k])
 export const settled = (s: State) => !conflictKeys(s.conflicts).length && openKeys(s.cloud).length === 0
 
@@ -120,9 +152,10 @@ export function describe(key: Key, day: Day): { before: string; after: string } 
   if (key === 'timer') {
     const before = 'Timer running since 16:30'
     if (!day.timer) return { before, after: 'Not checked' }
-    return { before, after: day.timer.end === 'running' ? 'Still running, confirmed' : day.timer.end === null ? 'Entry removed' : `Ended at ${when(day.timer.end)}, ${dur(day.timer.end - TIMER_START)}` }
+    return { before, after: day.timer.end === 'running' ? 'Still running, confirmed' : day.timer.end === null ? 'Entry removed' : `Ended at ${when(day.timer.end)}, ${dur(day.timer.end - timerStart(day))}` }
   }
-  if (key === 'overlap') return { before: '20m counted twice', after: day.overlap ? `Switched tasks at ${clock(day.overlap.switchAt)}` : 'Not checked' }
+  if (key === 'overlap' && !bothTasks(day)) return { before: '20m counted twice', after: `${day.removed!.map((id) => nameOf(day, id)).join(' and ')} removed` }
+  if (key === 'overlap') return { before: '20m counted twice', after: day.overlap?.next ? `${nameOf(day, 'a')} until ${clock(day.overlap.switchAt)}, ${nameOf(day, 'b')} from ${clock(day.overlap.next)}` : day.overlap ? `Switched tasks at ${clock(day.overlap.switchAt)}` : 'Not checked' }
   const before = '14:30 to 16:30, nothing recorded'
   if (!day.gap) return { before, after: 'Not checked' }
   if (day.gap.kind === 'worked') return { before, after: `Added ${clock(day.gap.from)} to ${clock(day.gap.to)}, ${dur(day.gap.to - day.gap.from)}` }
@@ -137,7 +170,7 @@ const union = (a: Key[], b: Key[]) => KEYS.filter((k) => a.includes(k) || b.incl
 /** Two edits match when they leave the same record, whoever made them and whenever. */
 export function same(a: Fix, b: Fix): boolean {
   if ('end' in a && 'end' in b) return a.end === b.end
-  if ('switchAt' in a && 'switchAt' in b) return a.switchAt === b.switchAt
+  if ('switchAt' in a && 'switchAt' in b) return a.switchAt === b.switchAt && (a.next ?? a.switchAt) === (b.next ?? b.switchAt)
   if (!('kind' in a) || !('kind' in b)) return false
   if (a.kind !== 'worked' || b.kind !== 'worked') return a.kind === b.kind
   return a.from === b.from && a.to === b.to && a.note === b.note
@@ -154,6 +187,8 @@ export type Action =
   | { type: 'seen'; by: Device }
   | { type: 'plan'; today: Block[]; text: string; by: Device; at: number }
   | { type: 'rename'; id: string; name: string; by: Device; at: number }
+  | { type: 'edges'; edges: Edges | undefined; by: Device; at: number }
+  | { type: 'removed'; removed: string[] | undefined; by: Device; at: number }
   | { type: 'clear'; key: Key; by: Device; at: number }
   | { type: 'undo' | 'redo'; by: Device; at: number }
   | { type: 'dismiss'; device: Device }
@@ -178,7 +213,7 @@ export function reduce(s: State, a: Action): State {
       const old = s.notice[by === 'phone' ? 'laptop' : 'phone']
       const keys = union(old?.kind === 'updated' && old.from === by ? old.keys : [], [a.key])
       return mirror({
-        ...s, cloud: { ...s.cloud, [a.key]: a.fix }, conflicts: without(s.conflicts, [a.key]), undone: null,
+        ...s, cloud: tidy({ ...s.cloud, [a.key]: a.fix }), conflicts: without(s.conflicts, [a.key]), undone: null,
         notice: tell(by, { kind: 'updated', from: by, keys }), history: [...s.history, { by, at, text: eventText(a.key, a.fix) }],
       })
     }
@@ -195,13 +230,16 @@ export function reduce(s: State, a: Action): State {
         else if (same(mine, theirs)) matched.push(k)
         else Object.assign(conflicts, { [k]: { laptop: mine, phone: theirs } })
       }
+      if (!bothTasks(cloud as Day)) delete conflicts.overlap
+      const day = tidy(cloud as Day), kept = taken.filter((k) => day[k])
+      taken.splice(0, taken.length, ...kept)
       const arrived = KEYS.filter((k) => !pending.includes(k) && s.cloud[k] !== base[k])
       const both = taken.length > 0 && arrived.length > 0
       const laptop: Notice | null = matched.length ? { kind: 'match', matched, keys: taken } : both ? { kind: 'combined', keys: taken } : taken.length ? { kind: 'updated', from: 'phone', keys: taken } : pending.length ? null : s.notice.laptop
       const phone: Notice | null = matched.length ? { kind: 'match', matched, keys: arrived } : both ? { kind: 'combined', keys: arrived }
         : arrived.length ? (arrived.every((k) => !s.cloud[k]) ? { kind: 'undone', from: 'laptop' } : { kind: 'updated', from: 'laptop', keys: arrived }) : pending.length ? null : s.phone.today !== s.today ? { kind: 'plan', from: 'laptop' } : s.notice.phone
       return mirror({
-        ...s, todaySeen: s.todaySeen || s.phone.todaySeen, cloud: cloud as Day, conflicts, undone: taken.length ? null : s.undone, phone: { ...s.phone, online: true }, notice: { laptop, phone },
+        ...s, todaySeen: s.todaySeen || s.phone.todaySeen, cloud: day, conflicts, undone: taken.length ? null : s.undone, phone: { ...s.phone, online: true }, notice: { laptop, phone },
         history: [...s.history, ...pending.map((k): Event => ({ by: 'phone', at: view[k]!.at, offline: true, text: eventText(k, view[k]!) }))],
       })
     }
@@ -210,13 +248,15 @@ export function reduce(s: State, a: Action): State {
       if (!pair) return s
       const fix = { ...pair[a.from], by: a.by, at: a.at, offline: false } as Fix
       return mirror({
-        ...s, conflicts: without(s.conflicts, [a.key]), cloud: { ...s.cloud, [a.key]: fix }, undone: null,
+        ...s, conflicts: without(s.conflicts, [a.key]), cloud: tidy({ ...s.cloud, [a.key]: fix }), undone: null,
         notice: tell(a.by, { kind: 'chosen', from: a.by, key: a.key }), history: [...s.history, { by: a.by, at: a.at, text: `Conflict resolved: ${eventText(a.key, fix).toLowerCase()}` }],
       })
     }
     case 'seen': return a.by === 'phone' && !s.phone.online ? { ...s, phone: { ...s.phone, todaySeen: true } } : mirror({ ...s, todaySeen: true })
     case 'plan': return mirror({ ...s, today: a.today, notice: tell(a.by, { kind: 'plan', from: a.by }), history: [...s.history, { by: a.by, at: a.at, text: a.text, plan: true }] })
     case 'rename': return mirror({ ...s, cloud: { ...s.cloud, names: { ...s.cloud.names, [a.id]: a.name } }, history: [...s.history, { by: a.by, at: a.at, text: `${nameOf(s.cloud, a.id)} renamed to ${a.name}` }] })
+    case 'removed': return mirror({ ...s, cloud: tidy({ ...s.cloud, removed: a.removed }), conflicts: a.removed?.length ? without(s.conflicts, ['overlap']) : s.conflicts, undone: null, history: [...s.history, { by: a.by, at: a.at, text: a.removed?.length ? `${nameOf(s.cloud, a.removed.at(-1)!)} removed` : 'Entry restored' }] })
+    case 'edges': return mirror({ ...s, cloud: { ...s.cloud, edges: a.edges }, history: [...s.history, { by: a.by, at: a.at, text: 'Times changed' }] })
     case 'clear': {
       const { key, by } = a
       if (by === 'phone' && !s.phone.online) return { ...s, phone: { ...s.phone, pending: s.phone.pending.filter((k) => k !== key), view: { ...s.phone.view, [key]: s.phone.base[key] } } }
@@ -225,7 +265,7 @@ export function reduce(s: State, a: Action): State {
       const other: Device = by === 'phone' ? 'laptop' : 'phone', told = s.notice[other]
       const keys = told?.kind === 'updated' ? told.keys.filter((k) => k !== key) : []
       return mirror({
-        ...s, cloud: { ...s.cloud, [key]: null }, undone: null, notice: { ...s.notice, [other]: told?.kind === 'updated' ? (keys.length ? { ...told, keys } : null) : told },
+        ...s, cloud: tidy({ ...s.cloud, [key]: null }), undone: null, notice: { ...s.notice, [other]: told?.kind === 'updated' ? (keys.length ? { ...told, keys } : null) : told },
         history: [...s.history, { by, at: a.at, text: `Undone: ${eventText(key, old).toLowerCase()}` }],
       })
     }

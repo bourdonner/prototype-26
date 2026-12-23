@@ -14,7 +14,7 @@ import { Checked } from './Checked'
 import { Total } from './Total'
 import { Hello } from './Hello'
 import { Week } from './Week'
-import { CLIENT, clock, dur, GAP, money, nameOf, planned, RATE, settled, MIDNIGHT, TIMER_START, when, type Key } from './model'
+import { CLIENT, clock, dur, GAP, money, nameOf, planned, RATE, settled, timerStart, MIDNIGHT, TIMER_START, when, type Key } from './model'
 
 const NAV = [
   ['Analyze', [[IconChartBar, 'Reports']]],
@@ -37,7 +37,7 @@ function Tracker({ late, r, now, onReview, onToday, onStop, covered, noPlan, set
     </aside>
   )
   const [view, setView] = useState<'calendar' | 'list'>('calendar')
-  const time = task ? elapsed(task, late) : hms(Math.floor((now - TIMER_START) * 60))
+  const time = task ? elapsed(task, late) : hms(Math.floor((now - timerStart(r.record)) * 60))
   return (
     <div className="app" inert={covered}>
       <aside className="side" aria-label="Main menu">
@@ -148,7 +148,7 @@ export function Desktop({ r, now, open, setOpen, late, hello, endHello }: { hell
             </div>
             <div className="work" inert={hello || finished}>
               <Timeline onSide={r.setSide} noPlan={noPlan} onPlan={setNoPlan} onLive={setLive} {...calendar(r)} center={asksTimer ? [TIMER_START, MIDNIGHT] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null}
-                flags={waitingFor(r).filter((k) => k !== r.active)} picked={null} onPick={r.pick} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} pinWhy={(k) => problem(k, r.disputed.includes(k), now).text} settled={r.settled} onChange={r.go} adjust={r.adjusting} onAdjust={r.adjust} />
+                flags={waitingFor(r).filter((k) => k !== r.active)} picked={null} onPick={r.pick} pinLabel={(k) => problem(k, r.disputed.includes(k), now, r.record).title} pinWhy={(k) => problem(k, r.disputed.includes(k), now, r.record).text} settled={r.settled} onChange={r.go} adjust={r.adjusting} onAdjust={r.adjust} onEdge={r.move} />
               <div className="panel">{clash && <ConflictAlert k={r.active} />}{!finished && <Review r={r} />}{!fixed && <Button className="skip" variant="default" onClick={close}>Skip</Button>}</div>
             </div>
           </div>

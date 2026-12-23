@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, CloseButton, Tooltip } from '@mantine/core'
 import { IconLayersIntersect } from '@tabler/icons-react'
 import { CheckMark } from './Check'
-import { Adjust, Grip, withLive, type Live } from './Adjust'
+import { Adjust, Grip, sideBySide, withLive, type Live } from './Adjust'
 import { Ask, calendar, waitingFor, type ReviewState } from './Review'
 import { Why } from './Why'
 import { Form, useToday } from './Today'
@@ -11,7 +11,7 @@ import { PlanSwitch } from './PlanSwitch'
 import { Details } from './Details'
 import { problem } from './Question'
 import type { Answer } from './Question'
-import { clock, describe, dur, GAP, MIDNIGHT as DAY, nameOf, OVERLAP, PLAN, PLANNED, PLANNED_END, planned, TIMER_START, same, when, type Fix, type Key } from './model'
+import { clock, describe, bothTasks, dur, emptyIn, GAP, limits, MIDNIGHT as DAY, nameOf, OVERLAP, PLAN, PLANNED, PLANNED_END, planned, tasksOf, timerStart, TIMER_START, same, when, type Fix, type Key } from './model'
 import { focusQuestion } from './focus'
 
 const OTHERS = [['21', 'Mon'], ['24', 'Thu'], ['25', 'Fri'], ['26', 'Sat'], ['27', 'Sun']]
@@ -42,11 +42,11 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
 
   const cal = calendar(r)
   const entries = withLive(cal.entries, key ? live : null).map((e) => ({ ...e, end: Math.min(e.end, DAY), until: e.end }))
-  const a = entries.find((e) => e.id === 'a')!, b = entries.find((e) => e.id === 'b')!
-  const twice = a.end > b.start
+  const [a, b] = tasksOf(entries)
+  const twice = a.end > b.start, lanes = twice || sideBySide(cal.entries, key ? live : null)
   /** What an entry from yesterday still takes of today. It is drawn here, but its hours stay on the day it started. */
   const rest = entries.find((e) => e.until > DAY && !e.disputed)
-  const flags = waitingFor(r)
+  const flags = waitingFor(r), empty0 = emptyIn(r.record) ?? GAP
   const { block } = t
   const today = t.draft(key ? null : live).map((x) => ({ ...x, start: x.start - DAY, end: x.end - DAY })).sort((p, q) => p.start - q.start)
   const kept = (x: { id: string; start: number; end: number }) => r.today.some((p) => p.id === x.id && p.start - DAY === x.start && p.end - DAY === x.end)
@@ -61,7 +61,7 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
     const k = KEY[id]
     if (!k) { if (key) r.reset(); setKey(null); return }
     setKey(k); r.go(k)
-    if (k === 'gap' && r.record.gap?.kind !== 'worked') r.setDraft({ key: 'gap', kind: 'worked', ...GAP, note: '' })
+    if (k === 'gap' && r.record.gap?.kind !== 'worked') r.setDraft({ key: 'gap', kind: 'worked', ...empty0, note: '' })
   }
   const openToday = (id: string, asIs: boolean) => { if (key) r.reset(); setKey(null); start(); if (asIs) setEntry(id); t.pick(id, asIs) }
   // A check on top, or the same item answered on another device, closes what was open here.
@@ -71,13 +71,16 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
   useEffect(() => { if (entry && !KEY[entry] && !PLAN.some((p) => p.id === entry) && !block) setEntry(null) }, [entry, block])
   /** Remembers the record as it was, so that one Undo brings back the answer and the name. */
   const remember = (k: Key) => {
-    const old = r.record[k], names = r.record.names
+    const old = r.record[k], { names, edges } = r.record
     setUndo({ run: () => {
+      if (r.moved) r.dispatch({ type: 'edges', edges, by: 'laptop', at: r.at })
       if (old) { const { by: _by, at: _at, ...rest } = old; r.answer({ key: k, ...rest } as Answer) } else r.clear(k)
       if (entry && entry !== 'gap' && nameOf({ ...r.record, names }, entry)) r.dispatch({ type: 'rename', id: entry, name: nameOf({ ...r.record, names }, entry), by: 'laptop', at: r.at })
       setUndo(null)
     } })
   }
+  /** Any entry can be deleted, and one Undo brings it back. */
+  const removeTask = (id: string) => { const { removed } = r.record; r.dispatch({ type: 'removed', removed: [...(removed ?? []), id], by: 'laptop', at: r.at }); r.reset(); setUndo({ run: () => { r.dispatch({ type: 'removed', removed, by: 'laptop', at: r.at }); setUndo(null) } }); setKey(null); setEntry(null) }
   const saveEntry = (name: string) => {
     if (!key || !entry) return
     remember(key)
@@ -85,7 +88,7 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
     else if (key === 'gap') { const g = [r.current, r.record.gap].find((x) => x && 'kind' in x && x.kind === 'worked') as { from: number; to: number }; r.answer({ key: 'gap', kind: 'worked', from: g.from, to: g.to, note: name === 'Client work' ? '' : name }) }
     else {
       if (name !== nameOf(r.record, entry)) r.dispatch({ type: 'rename', id: entry, name, by: 'laptop', at: r.at })
-      if (r.current) r.answer(r.current); else r.reset()
+      if (r.current) r.answer(r.current); else if (r.moved) r.saveMoved(); else r.reset()
     }
     setKey(null); setEntry(null)
   }
@@ -95,7 +98,7 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
   const spot = `${entry ? 'block' : 'icon'}-${chosen}`
   const past = PLAN.find((p) => p.id === entry)
   useEffect(() => { if (noPlan && past) setEntry(null) }, [noPlan])
-  const range = past ? [past.start, past.end] : key === 'timer' ? [TIMER_START, DAY] : key === 'gap' ? [GAP.from, GAP.to] : key ? [a.start, b.end] : block ? [block.start - DAY, block.end - DAY] : null
+  const range = past ? [past.start, past.end] : key === 'timer' ? [entries.find((e) => e.id === 'timer')?.start ?? TIMER_START, DAY] : key === 'gap' ? [empty0.from, empty0.to] : key ? [a.start, b.end] : block ? [block.start - DAY, block.end - DAY] : null
   useLayoutEffect(() => {
     const el = pop.current, scroll = box.current!
     if (!el || !range) return
@@ -133,7 +136,7 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
   const fade = (from: number, to: number) => (height(from, to) < 24 ? ' faded tiny' : height(from, to) < 42 ? ' faded' : '')
   const place = (from: number, to: number) => ({ top: y(from) + 1, height: height(from, to) })
   /** Where the icon of each problem sits */
-  const span = (k: Key) => (k === 'timer' ? [TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? DAY] : k === 'gap' ? [GAP.from, GAP.to] : [a.start, b.end])
+  const span = (k: Key) => (k === 'timer' ? [entries.find((e) => e.id === 'timer')?.start ?? TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? DAY] : k === 'gap' ? [empty0.from, empty0.to] : [a.start, b.end])
   const hit = (id: string, label: string, from: number, to: number, onClick: () => void, lane = '') => entry !== id && <li key={`${id}-hit`} className={`hit${lane}`} style={{ top: y(from), height: (to - from) * px }}><button aria-label={`Open: ${label}`} onClick={onClick} /></li>
   const tone = (on: boolean) => (on ? ' now' : '')
   const isKey = (id: string) => (entry ? entry === id : key === id) || (!entry && key === 'overlap' && (id === 'a' || id === 'b'))
@@ -143,9 +146,9 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
   const quick = (k: Key): { label: string; answer: Answer }[] => {
     const both = r.conflicts[k]
     if (both) return [both.laptop, both.phone].map((fix) => { const { by: _by, at: _at, offline: _off, ...rest } = fix; return { label: describe(k, { ...r.record, [k]: fix }).after, answer: { key: k, ...rest } as Answer } })
-    return k === 'timer' ? [{ label: 'Ended at 17:00', answer: { key: k, end: PLANNED_END } }, { label: 'Still running', answer: { key: k, end: 'running' } }]
+    return k === 'timer' ? [...(timerStart(r.day) < PLANNED_END ? [{ label: 'Ended at 17:00', answer: { key: k, end: PLANNED_END } as Answer }] : []), { label: 'Still running', answer: { key: k, end: 'running' } }]
       : k === 'overlap' ? [{ label: 'Switched at 13:50', answer: { key: k, switchAt: OVERLAP.from } }, { label: 'Switched at 14:10', answer: { key: k, switchAt: OVERLAP.to } }]
-        : [{ label: 'Worked 14:30 to 16:30', answer: { key: k, kind: 'worked', ...GAP, note: '' } }, { label: 'Not worked', answer: { key: k, kind: 'off' } }, { label: 'Not sure', answer: { key: k, kind: 'unsure' } }]
+        : [{ label: `Worked ${clock(empty0.from)} to ${clock(empty0.to)}`, answer: { key: k, kind: 'worked', ...empty0, note: '' } }, { label: 'Not worked', answer: { key: k, kind: 'off' } }, { label: 'Not sure', answer: { key: k, kind: 'unsure' } }]
   }
   const alike = (x: Answer, z: Answer | null) => !!z && x.key === z.key && same(x as unknown as Fix, z as unknown as Fix)
   /** Real settings for each kind of block. Only times that can be true are offered. */
@@ -159,17 +162,25 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
         onSave={(name) => { t.save(r.today.map((x) => (x.id === block.id ? { ...x, label: name, start: t.from, end: t.to } : x)), `${name} changed`); setEntry(null) }} onDelete={() => { t.save(r.today.filter((x) => x.id !== block.id), `${block.label} removed`); setEntry(null) }} />
     }
     const gone = r.current?.key === 'gap' && r.current.kind !== 'worked'
-    const e = r.list.find((x) => x.id === entry) ?? (entry === 'gap' ? { id: 'gap', start: GAP.from, end: GAP.to, label: 'Client work', source: 'added' as const, running: false } : undefined)
+    const e = r.list.find((x) => x.id === entry) ?? (entry === 'gap' ? { id: 'gap', start: empty0.from, end: empty0.to, label: 'Client work', source: 'added' as const, running: false } : undefined)
     if (!e || !key || r.active !== key) return null
     const set = (a: Answer) => r.setDraft(a)
     const worked = (from: number, to: number) => set({ key: 'gap', kind: 'worked', from, to, note: '' })
     const isNew = e.id === 'gap' && r.record.gap?.kind !== 'worked'
-    const from = e.id === 'gap' ? { value: e.start, min: GAP.from, max: GAP.to - 1, why: 'Other entries take the rest.', onChange: (v: number) => worked(v, Math.max(e.end, v + 1)) } : e.id === 'b' ? { value: e.start, min: OVERLAP.from, max: OVERLAP.to, why: 'The entries overlap in this interval.', onChange: (v: number) => set({ key: 'overlap', switchAt: v }) } : { value: e.start }
-    const to = e.id === 'gap' ? { value: e.end, min: e.start + 1, max: GAP.to, why: 'Other entries take the rest.', onChange: (v: number) => worked(e.start, v) } : e.id === 'a' ? { value: e.end, min: OVERLAP.from, max: OVERLAP.to, why: 'The entries overlap in this interval.', onChange: (v: number) => set({ key: 'overlap', switchAt: v }) }
-      : e.id === 'timer' ? { value: e.end, min: TIMER_START + 1, max: r.at, why: 'The timer started at 16:30.', running: e.running, onChange: (v: number) => set({ key: 'timer', end: v }), onEnd: () => set({ key: 'timer', end: PLANNED_END }) } : { value: e.end }
-    return <Details key={e.id} kind={isNew ? 'New time entry' : 'Time entry'} name={e.label} dirty={!!r.current} from={from} to={to} empty={gone} length={gone ? 0 : e.end - e.start} onClose={shut} onSave={saveEntry}
+    const [lo, hi] = limits(r.list, e.id), [first, second] = tasksOf(r.list), alone = !bothTasks(r.record)
+    const rest = 'Other entries take the rest.', least = 'Each entry needs 1m.', asked = first.end > second.start, joined = first.end === second.start
+    /** The two tasks move together while they touch, inside the time that both recorded. Outside it, only one of them moves. */
+    const tasks = (switchAt: number, next: number) => set({ key: 'overlap', switchAt, ...(next !== switchAt && { next }) })
+    const from = e.id === 'gap' ? { value: e.start, min: lo, max: hi - 1, why: rest, onChange: (v: number) => worked(v, Math.max(e.end, v + 1)) }
+      : e.id === 'b' ? { value: e.start, min: alone ? lo : first.start + 1, max: e.end - 1, why: least, onChange: (v: number) => tasks(joined && v <= OVERLAP.to ? v : Math.min(first.end, v), v) }
+        : { value: e.start, min: lo, max: (e.id === 'a' && asked ? second.start : Math.min(e.end, DAY)) - 1, why: e.id === 'timer' && lo ? rest : least, onChange: (v: number) => r.move(e.id as 'a' | 'timer', v) }
+    const to = e.id === 'gap' ? { value: e.end, min: e.start + 1, max: hi, why: rest, onChange: (v: number) => worked(e.start, v) }
+      : e.id === 'a' ? { value: e.end, min: e.start + 1, max: alone ? hi : second.end - 1, why: least, onChange: (v: number) => tasks(v, joined && v >= OVERLAP.from ? v : Math.max(second.start, v)) }
+        : e.id === 'b' ? { value: e.end, min: (asked ? first.end : e.start) + 1, max: hi, why: hi < DAY ? rest : least, onChange: (v: number) => r.move('b', v) }
+          : { value: e.end, min: e.start + 1, max: r.at, why: `The timer started at ${clock(e.start)}.`, running: e.running, onChange: (v: number) => set({ key: 'timer', end: v }), onEnd: () => set({ key: 'timer', end: Math.max(PLANNED_END, e.start + 1) }) }
+    return <Details key={e.id} kind={isNew ? 'New time entry' : 'Time entry'} name={e.label} dirty={!!r.current || r.moved} from={from} to={to} empty={gone} length={gone ? 0 : e.end - e.start} onClose={shut} onSave={saveEntry}
       problem={flags.includes(key) ? { title: problem(key, r.disputed.includes(key), now).title, choices: quick(key).map((c) => ({ label: c.label, on: alike(c.answer, r.current), pick: () => set(c.answer) })) } : undefined}
-      onDelete={isNew || e.id === 'a' || e.id === 'b' ? undefined : () => { remember(key); if (e.id === 'gap') r.clear('gap'); else r.answer({ key: 'timer', end: null }); setKey(null); setEntry(null) }} />
+      onDelete={isNew ? undefined : e.id === 'a' || e.id === 'b' ? () => removeTask(e.id) : () => { remember(key); if (e.id === 'gap') r.clear('gap'); else r.answer({ key: 'timer', end: null }); setKey(null); setEntry(null) }} />
   }
   return (
     <div className={`wk${live ? ' dragging' : ''}${noPlan ? ' no-plan' : ''}`} onKeyDown={(e) => { if (e.key === 'Escape' && chosen) { e.stopPropagation(); leave() } }}>
@@ -190,9 +201,9 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
             <ul aria-label="Recorded yesterday">
               {cal.focus && !entries.some((e) => e.id === 'gap') && <li className={`hole${cal.focus.text === 'Nothing recorded' ? '' : ' answered'}${tone(key === 'gap')}`} style={place(cal.focus.from, cal.focus.to)}>{cal.focus.text}</li>}
               {entries.map((e) => {
-                const lane = twice && (e.id === 'a' || e.id === 'b') ? ` lane-${e.id}` : ''
+                const lane = lanes && (e.id === 'a' || e.id === 'b') ? ` lane-${e.id}` : ''
                 return <li key={e.id} className={`block rec${fade(e.start, e.end)}${lane}${e.running ? ' running' : ''}${e.disputed ? ' disputed' : ''}${e.until > DAY ? ' over' : ''}${cal.preview.includes(e.id) ? ' preview' : ''}${tone(isKey(e.id))}`} style={place(e.start, e.end)}>
-                  <strong>{e.label}</strong><span>{e.disputed ? cal.disputedText[e.id as 'timer' | 'gap'] : e.running ? '16:30, still running' : `${clock(e.start)} – ${when(e.until)}`}</span>
+                  <strong>{e.label}</strong><span>{e.disputed ? cal.disputedText[e.id as 'timer' | 'gap'] : e.running ? `${clock(e.start)}, still running` : `${clock(e.start)} – ${when(e.until)}`}</span>
                   {!e.disputed && !lane && height(e.start, e.end) > 60 && <span>{dur(e.until - e.start)}</span>}
                   {e.until > DAY && !e.disputed && <span className="past">Continues after midnight</span>}
                 </li>
@@ -200,9 +211,9 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
               {key === 'timer' && cal.dropped && !live && <li className="dropped" style={place(cal.dropped[0], DAY)}>{dur(cal.dropped[1] - cal.dropped[0])} not counted</li>}
               <li className={twice ? 'twice' : 'twice gone'} aria-hidden={!twice} style={{ top: y(b.start), height: Math.max(0, a.end - b.start) * px }}><span>{twice && `${dur(a.end - b.start)} counted twice`}</span></li>
               {!covered && entries.map((e) => hit(e.id, e.id === 'gap' ? `${e.label}, ${clock(e.start)} to ${clock(e.end)}` : e.label, e.start, e.end, () => details(e.id), twice && (e.id === 'a' || e.id === 'b') ? ` lane-${e.id}` : ''))}
-              {!covered && !entries.some((e) => e.id === 'gap') && hit('gap', '14:30 to 16:30, not recorded', GAP.from, GAP.to, () => details('gap'))}
-              {!covered && flags.filter((k) => k !== key).map((k) => { const [from, to] = span(k); return <li key={k} className={`pin ${k}`} style={{ top: y(from), height: (to - from) * px }}><button aria-label={`Check: ${problem(k, r.disputed.includes(k), now).title}`} onClick={() => check(k)}><Why {...problem(k, r.disputed.includes(k), now)} /></button></li> })}
-              {key && r.adjusting === key && <Adjust key={key} k={key} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={entry ? r.setDraft : r.adjust} />}
+              {!covered && !entries.some((e) => e.id === 'gap') && emptyIn(r.day) && hit('gap', `${clock(emptyIn(r.day)!.from)} to ${clock(emptyIn(r.day)!.to)}, not recorded`, emptyIn(r.day)!.from, emptyIn(r.day)!.to, () => details('gap'))}
+              {!covered && flags.filter((k) => k !== key).map((k) => { const [from, to] = span(k); return <li key={k} className={`pin ${k}`} style={{ top: y(from), height: (to - from) * px }}><button aria-label={`Check: ${problem(k, r.disputed.includes(k), now).title}`} onClick={() => check(k)}><Why {...problem(k, r.disputed.includes(k), now, r.record)} /></button></li> })}
+              {key && r.adjusting === key && <Adjust key={key} k={key} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={entry ? r.setDraft : r.adjust} onEdge={r.move} />}
             </ul>
           </div>
           <div className="wk-day is-today" data-day="today">
@@ -214,7 +225,7 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
             </ul>
             <ul aria-label="Recorded today">
               {task && <li className={`block rec${task.on ? ' running' : ''}`} style={place(task.start - DAY, task.until - DAY)}><strong>{task.label}</strong><span>{clock(task.start)}{task.on ? ', running' : ` – ${clock(task.until)}`}</span></li>}
-              {rest && <li className={`block rec rest${rest.running ? ' running' : ''}${cal.preview.includes(rest.id) ? ' preview' : ''}${tone(key === 'timer')}`} style={{ top: 0, height: height(0, rest.until - DAY) }}><strong>{rest.label}</strong><span>{rest.running ? 'Still running' : `Ended at ${clock(rest.until)}`}</span><span>Counted on Tue</span></li>}
+              {rest && <li className={`block rec rest${rest.running ? ' running' : ''}${cal.preview.includes(rest.id) ? ' preview' : ''}${tone(key === 'timer')}`} style={{ top: 0, height: height(0, rest.until - DAY) }}><strong>{rest.label}</strong><span>Started yesterday</span><span>{rest.running ? 'Still running' : `Ended at ${clock(rest.until)}`}</span><span>Counted on Tue</span></li>}
               {rest && !covered && key !== 'timer' && hit('rest', `${rest.label}, continued from Tue`, 0, rest.until - DAY, () => details('timer'))}
             </ul>
             <div className="wk-now" role="img" aria-label={`Now, ${clock(task ? late : now)}`} style={{ top: y((task ? late : now) - DAY) }} />

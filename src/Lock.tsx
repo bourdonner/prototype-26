@@ -1,5 +1,6 @@
-import { IconAntennaBars5, IconAntennaBarsOff, IconBulb, IconCamera, IconClockFilled } from '@tabler/icons-react'
+import { IconBulb, IconCamera, IconClockFilled } from '@tabler/icons-react'
 import { clock, dur, type Block } from './model'
+import { Signals } from './StatusBar'
 import { alerts } from './Review'
 
 /** The phone before it is unlocked. The notification follows the record, so it never asks for something already done. */
@@ -10,7 +11,7 @@ export function Lock({ gone, left, running, first, ahead, showToday, online, act
   ]
   return (
     <div className={gone ? 'lock gone' : 'lock'} inert={gone} aria-hidden={gone}>
-      <div className="lock-status">{online ? <IconAntennaBars5 size={18} aria-label="Signal" /> : <IconAntennaBarsOff size={18} aria-label="No signal" />}</div>
+      <div className="lock-status"><Signals online={online} /></div>
       <p className="lock-date">Wednesday, December 23</p>
       <p className="lock-time">{time.replace(/^0/, '')}</p>
       <div className="lock-stack">

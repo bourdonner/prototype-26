@@ -163,3 +163,18 @@ test('two devices that answered apart either merge or conflict, for any alert', 
     const one = meet('merged'), two = meet('conflict'); assert.equal(one.notice.laptop?.kind, 'match'); assert.equal(m.conflictKeys(one.conflicts).length, 0); assert.equal(sum(one), 240); assert.equal(m.conflictKeys(two.conflicts).length, n); assert.ok(sum(two) < 240 || k === 'overlap' || k === 'all')
   }
 })
+
+test('an edge only stops at a real entry, and time not worked holds no place', () => {
+  const s = run(m.initial(), timer(1020), overlap(850), gap({ kind: 'off' })), list = m.entries(s.cloud, at)
+  assert.deepEqual(m.limits(list, 'timer'), [870, 1440]); assert.deepEqual(m.limits(m.entries(run(s, gap(worked)).cloud, at), 'timer'), [990, 1440])
+  const early = run(s, { type: 'edges', edges: { timer: 900 }, by: 'laptop', at }); assert.equal(sum(early), 210); assert.equal(phoneSum(early), 210); assert.ok(m.settled(early)); assert.deepEqual(m.emptyIn(early.cloud), { from: 870, to: 900 })
+})
+test('answers from two devices never land on the same time', () => {
+  let s = run(m.initial(), timer(1020), overlap(850), online(false), { type: 'fix', key: 'gap', fix: { by: 'phone', at, ...worked } as m.GapFix }, { type: 'edges', edges: { timer: 900 }, by: 'laptop', at }, online(true))
+  assert.equal(s.cloud.gap, null, 'asked again, never counted twice'); assert.deepEqual(m.openKeys(s.cloud), ['gap']); assert.equal(sum(s), 210)
+})
+test('any entry can be deleted and brought back', () => {
+  const gone = m.reduce(m.initial(), { type: 'removed', removed: ['b'], by: 'laptop', at }); assert.ok(!m.openKeys(gone.cloud).includes('overlap')); assert.equal(sum(gone), 70 + 1002); assert.deepEqual(m.emptyIn(gone.cloud), { from: 850, to: 990 })
+  assert.equal(sum(m.reduce(gone, { type: 'removed', removed: undefined, by: 'laptop', at })), 70 + 40 + 1002)
+  const none = m.reduce(m.initial(), { type: 'removed', removed: ['a', 'b'], by: 'laptop', at }); assert.equal(sum(none), 1002); assert.deepEqual(m.limits(m.entries(none.cloud, at), 'timer'), [0, 1440])
+})

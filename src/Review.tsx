@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, Switch } from '@mantine/core'
 import { IconAlertTriangleFilled, IconArrowBackUp, IconArrowRight, IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
 import { Conflict, Question, type Answer } from './Question'
-import { conflictKeys, describe, dur, entries, KEYS, openKeys, GAP, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
+import { conflictKeys, describe, dur, entries, KEYS, openKeys, emptyIn, GAP, limits, tasksOf, bothTasks, timerStart, total, when, type Action, type Day, type Device, type Edges, type Fix, type Key, type State } from './model'
 import { focusQuestion } from './focus'
 import type { Version } from './Timeline'
 
@@ -37,6 +37,8 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
   const [draft, setDraft] = useState<Answer | null>(null)
   const [pulled, setPulled] = useState<Answer | null>(null)
   const [picked, setSide] = useState<{ key: Key; from: Device } | null>(null)
+  /** Outer times moved here and not saved yet */
+  const [edges, setEdges] = useState<Edges | null>(null)
   const [kept, setKept] = useState<string[]>([])
   const moved = useRef(false)
   const root = useRef<HTMLDivElement>(null)
@@ -51,7 +53,7 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
   const asking = active && !editing && disputed.includes(active) ? 'conflict' : active ? 'question' : 'done'
   const at = Math.floor(now)
   const current = draft && draft.key === active && asking === 'question' ? draft : null
-  const day: Day = current ? { ...record, [current.key]: toFix(current, device, at) } : record
+  const day: Day = { ...record, ...(current && { [current.key]: toFix(current, device, at) }), ...(edges && { edges: { ...record.edges, ...edges } }) }
   const stillDisputed = current ? disputed.filter((k) => k !== current.key) : disputed
   const list = entries(day, now, stillDisputed).sort((a, b) => a.start - b.start)
   const stepId = `${asking}-${active}`
@@ -60,7 +62,8 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
     moved.current = false
     focusQuestion(root.current)
   }, [stepId])
-  const go = (key: Key | null) => { moved.current = true; setDraft(null); setPulled(null); setEditing(key) }
+  const go = (key: Key | null) => { moved.current = true; setDraft(null); setPulled(null); setEdges(null); setEditing(key) }
+  const saveEdges = () => { if (edges) dispatch({ type: 'edges', edges: { ...record.edges, ...edges }, by: device, at }) }
   const act = (a: Action) => { go(null); setChosen(null); dispatch(a) }
   return {
     state, dispatch, device, at, linked, record, conflicts, disputed, open, active, asking, current, day, list, editing, root, go, act, setDraft,
@@ -70,7 +73,9 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
     today: device === 'laptop' ? state.today : state.phone.today,
     clean: !!state.clean,
     /** Chooses which item to look at, without changing anything. */
-    pick: (key: Key | null) => { if (key !== active) moved.current = true; setEditing(null); setDraft(null); setPulled(null); setChosen(key) },
+    pick: (key: Key | null) => { if (key !== active) moved.current = true; setEditing(null); setDraft(null); setPulled(null); setEdges(null); setChosen(key) },
+    /** Moves the start or the end of an entry, without answering anything. */
+    moved: !!edges, move: (id: keyof Edges, to: number) => setEdges((v) => ({ ...v, [id]: to })), saveMoved: () => { saveEdges(); go(null) },
     /** An answer set on the timeline. It fills the form and saves nothing. */
     kept, keep: (label: string) => setKept((v) => [...v, label]),
     adjust: setPulled, pulled,
@@ -78,10 +83,10 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
     side: asking === 'conflict' && picked?.key === active ? picked.from : null, setSide: (from: Device) => active && setSide({ key: active, from }),
     /** Which question the timeline can answer now. */
     adjusting: asking === 'question' ? active : null,
-    settled: KEYS.filter((k) => record[k] && !disputed.includes(k) && k !== active),
+    settled: KEYS.filter((k) => record[k] && !disputed.includes(k) && k !== active && (k !== 'overlap' || bothTasks(record))),
     clear: (key: Key) => act({ type: 'clear', key, by: device, at }),
-    reset: () => { setEditing(null); setDraft(null); setPulled(null); setChosen(null) },
-    answer: (a: Answer) => act({ type: 'fix', key: a.key, fix: toFix(a, device, at) }),
+    reset: () => { setEditing(null); setDraft(null); setPulled(null); setEdges(null); setChosen(null) },
+    answer: (a: Answer) => { saveEdges(); act({ type: 'fix', key: a.key, fix: toFix(a, device, at) }) },
   }
 }
 export type ReviewState = ReturnType<typeof useReview>
@@ -94,13 +99,14 @@ export function calendar(r: ReviewState) {
   const version = (from: Device): Version => {
     const fix = both![from], day = { ...r.record, [k!]: fix } as Day
     const text = 'kind' in fix ? (fix.kind === 'off' ? 'Not worked' : fix.kind === 'unsure' ? 'Not sure, not counted' : '') : 'end' in fix && fix.end === null ? 'Entry removed' : ''
-    return { from, name: from === r.device ? 'This device' : 'Another device', entries: entries(day, r.at, r.disputed.filter((d) => d !== k)).sort((a, b) => a.start - b.start), empty: text ? { ...(k === 'timer' ? { from: TIMER_START, to: TIMER_START + 30 } : GAP), text } : null }
+    return { from, name: from === r.device ? 'This device' : 'Another device', entries: entries(day, r.at, r.disputed.filter((d) => d !== k)).sort((a, b) => a.start - b.start), empty: text ? { ...(k === 'timer' ? { from: timerStart(day), to: timerStart(day) + 30 } : emptyIn(day) ?? GAP), text } : null }
   }
   return {
     versus: both && { k: k!, sides: [version(other), version(r.device)] as [Version, Version], side: r.side },
     entries: r.list, preview: r.current ? ENTRIES[r.current.key] : [], disputedText: { timer: `Ends ${ends}, not counted`, gap: 'Two answers, not counted' },
-    dropped: r.active === 'timer' && r.asking === 'question' && !call?.running ? [call?.end ?? TIMER_START, r.at] as [number, number] : null,
-    focus: gap === 'worked' || r.disputed.includes('gap') ? null : { ...GAP, text: gap === 'off' ? 'Not worked' : gap === 'unsure' ? 'Not sure, not counted' : 'Nothing recorded' },
+    dropped: r.active === 'timer' && r.asking === 'question' && !call?.running ? [call?.end ?? timerStart(r.day), r.at] as [number, number] : null,
+    /** Not worked leaves the time blank: there is nothing there to draw. */
+    focus: gap === 'worked' || gap === 'off' || r.disputed.includes('gap') || !emptyIn(r.day) ? null : { ...emptyIn(r.day)!, text: gap === 'unsure' ? 'Not sure, not counted' : 'Nothing recorded' },
   }
 }
 
@@ -126,10 +132,11 @@ export function Reminder({ r }: { r: ReviewState }) {
 export function Ask({ r, onSave, onLater }: { r: ReviewState; onSave?: (k: Key | null) => void; onLater?: () => void }) {
   const { active, asking, device, saved } = r
   if (!active) return null
-  if (asking === 'conflict') return <Conflict key={active} k={active} conflicts={r.conflicts} device={device} value={r.side ?? ''} onPick={r.setSide} onLater={onLater} onOther={() => r.go(active)} onChoose={(from) => { onSave?.(null); r.act({ type: 'choose', key: active, from, by: device, at: r.at }) }} />
+  if (asking === 'conflict') return <Conflict key={active} start={timerStart(r.record)} k={active} conflicts={r.conflicts} device={device} value={r.side ?? ''} onPick={r.setSide} onLater={onLater} onOther={() => r.go(active)} onChoose={(from) => { onSave?.(null); r.act({ type: 'choose', key: active, from, by: device, at: r.at }) }} />
+  const [a, b] = tasksOf(r.list)
   return (
-    <Question key={active + (r.editing ? '-edit' : '')} pulled={r.pulled} k={active} now={r.at} device={device} note={!r.editing ? undefined : r.disputed.includes(active) ? undefined : `Saved: ${describe(active, r.record).after}`} onDraft={r.setDraft} onAnswer={(a) => { onSave?.(active); r.answer(a) }} onCancel={r.editing ? () => r.go(null) : undefined} onLater={r.editing ? undefined : onLater}
-      effect={r.current && <div className="effects" role="status"><Effect day="Yesterday" from={saved} to={r.next} /></div>} />
+    <Question bounds={{ start: timerStart(r.day), hole: emptyIn(r.day) ?? GAP, free: limits(r.list, 'gap'), tasks: [a.start, b.end] }} onMoved={r.editing && r.moved ? r.saveMoved : undefined} key={active + (r.editing ? '-edit' : '')} pulled={r.pulled} k={active} now={r.at} device={device} note={!r.editing ? undefined : r.disputed.includes(active) ? undefined : `Saved: ${describe(active, r.record).after}`} onDraft={r.setDraft} onAnswer={(a) => { onSave?.(active); r.answer(a) }} onCancel={r.editing ? () => r.go(null) : undefined} onLater={r.editing ? undefined : onLater}
+      effect={(r.current || r.moved) && <div className="effects" role="status"><Effect day="Yesterday" from={saved} to={r.next} /></div>} />
   )
 }
 
@@ -148,7 +155,7 @@ export function Review({ r, before, children }: { before?: React.ReactNode; r: R
       {children}
       {r.open.length < KEYS.length && (
         <ul className="fixed">
-          {KEYS.filter((k) => r.record[k] && !r.disputed.includes(k) && k !== r.editing).map((k) => (
+          {KEYS.filter((k) => r.record[k] && !r.disputed.includes(k) && k !== r.editing && (k !== 'overlap' || bothTasks(r.record))).map((k) => (
             <li key={k}><span><small>{SHORT[k]}</small><b>{describe(k, r.record).after}</b></span><Button size="compact-md" variant="subtle" aria-label={`Change: ${SHORT[k]}`} onClick={() => r.go(k)}>Change</Button></li>
           ))}
         </ul>

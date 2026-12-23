@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, Group, Radio, Stack, TextInput } from '@mantine/core'
 import { TimeWheel } from './Wheel'
 import { useSuggestion } from './suggest'
-import { clock, dur, when, GAP, LONG_TIMER, OVERLAP, PLANNED_END, TIMER_START, type Conflicts, type Device, type Fix, type Key } from './model'
+import { clock, dur, when, GAP, LONG_TIMER, OVERLAP, PLANNED_END, emptyIn, timerStart, TIMER_START, type Conflicts, type Day, type Device, type Fix, type Key } from './model'
 
 type Option = { value: string; title: string; hint?: string; side?: string; /** Where the answer comes from, above it */ tag?: string; bar?: React.ReactNode }
-export type Answer = { key: 'timer'; end: number | null | 'running' } | { key: 'overlap'; switchAt: number } | { key: 'gap'; kind: 'worked'; from: number; to: number; note: string } | { key: 'gap'; kind: 'off' | 'unsure' }
+export type Answer = { key: 'timer'; end: number | null | 'running' } | { key: 'overlap'; switchAt: number; next?: number } | { key: 'gap'; kind: 'worked'; from: number; to: number; note: string } | { key: 'gap'; kind: 'off' | 'unsure' }
 
 /** What was found, in one line. The answers say the rest. */
 export const TITLE: Record<Key, string> = { timer: `Timer running for over ${dur(LONG_TIMER)}`, overlap: 'Overlapping entries', gap: 'Planned time not recorded' }
@@ -55,8 +55,11 @@ export function Choices({ options, value, onChange, label, name, extra }: { opti
 }
 
 /** One question. Nothing is preselected: a suggestion is never saved unless the person picks it. */
-export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, device, now, note: context, pulled }: { pulled?: Answer | null; onLater?: () => void; note?: string; now: number; k: Key; onDraft?: (a: Answer | null) => void; onAnswer: (a: Answer) => void; effect?: React.ReactNode; onCancel?: () => void; device: Device }) {
-  const { options } = COPY[k], title = TITLE[k]
+/** What the times can be now, given the other entries */
+type Bounds = { start: number; hole: { from: number; to: number }; free: [number, number]; tasks: [number, number] }
+export function Question({ k, bounds, onMoved, onDraft, onAnswer, effect, onCancel, onLater, device, now, note: context, pulled }: { bounds: Bounds; /** Only times were moved, and there is no answer to give */ onMoved?: () => void; pulled?: Answer | null; onLater?: () => void; note?: string; now: number; k: Key; onDraft?: (a: Answer | null) => void; onAnswer: (a: Answer) => void; effect?: React.ReactNode; onCancel?: () => void; device: Device }) {
+  const { start, hole, free, tasks } = bounds, title = TITLE[k]
+  const options = COPY[k].options.filter((o) => o.value !== 'plan' || start < PLANNED_END).map((o) => (o.value === 'plan' ? { ...o, side: dur(PLANNED_END - start) } : o.value === 'all' ? { ...o, title: `Worked ${clock(hole.from)} to ${clock(hole.to)}`, side: dur(hole.to - hole.from) } : o))
   const [value, setValue] = useState('')
   const [time, setTime] = useState(0)
   const [to, setTo] = useState(0)
@@ -82,7 +85,7 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, devi
       return at === null ? null : { key: 'overlap', switchAt: at }
     }
     if (value === 'off' || value === 'unsure') return { key: 'gap', kind: value }
-    if (value === 'all') return { key: 'gap', kind: 'worked', ...GAP, note: note.trim() }
+    if (value === 'all') return { key: 'gap', kind: 'worked', ...hole, note: note.trim() }
     if (value !== 'part') return null
     return { key: 'gap', kind: 'worked', from: time, to, note: note.trim() }
   })()
@@ -92,14 +95,14 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, devi
   useEffect(() => { draft.current?.(JSON.parse(sig)) }, [sig])
 
   return (
-    <form className={tried && !value ? 'question bad' : 'question'} noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (answer) onAnswer(answer); else if (!value) shake(e.currentTarget) }}>
+    <form className={tried && !value ? 'question bad' : 'question'} noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (answer) onAnswer(answer); else if (!value && onMoved) onMoved(); else if (!value) shake(e.currentTarget) }}>
       <h2 tabIndex={-1} data-question>{title}</h2>
       {context && <p className="q-body">{context}</p>}
       <Choices options={options} value={value} name={`${k}-${device}`} label={title}
-        onChange={(v) => { setValue(v); setTried(false); setTime(k === 'timer' ? PLANNED_END : k === 'overlap' ? (OVERLAP.from + OVERLAP.to) / 2 : GAP.from); setTo(GAP.to) }}
+        onChange={(v) => { setValue(v); setTried(false); setTime(k === 'timer' ? Math.max(PLANNED_END, start + 1) : k === 'overlap' ? (OVERLAP.from + OVERLAP.to) / 2 : hole.from); setTo(hole.to) }}
         extra={(v) => (
-          v === 'other' ? <TimeWheel label={k === 'timer' ? 'Ended at' : 'Switched at'} value={time} onChange={setTime} min={k === 'timer' ? TIMER_START + 1 : OVERLAP.from} max={k === 'timer' ? now : OVERLAP.to} base={k === 'timer' ? TIMER_START : undefined} why={k === 'timer' ? 'The timer started at 16:30.' : 'The entries overlap in this interval.'} />
-          : v === 'part' ? <><div className="wheels"><TimeWheel label="From" value={time} onChange={(v) => { setTime(v); setTo(Math.max(to, v + 1)) }} min={GAP.from} max={GAP.to - 1} why="Other entries take the rest." /><TimeWheel label="To" value={to} onChange={setTo} min={time + 1} max={GAP.to} why="Other entries take the rest." /></div><NoteField value={note} onChange={setNote} /></>
+          v === 'other' ? <TimeWheel label={k === 'timer' ? 'Ended at' : 'Switched at'} value={time} onChange={setTime} min={(k === 'timer' ? start : tasks[0]) + 1} max={k === 'timer' ? now : tasks[1] - 1} base={k === 'timer' ? start : undefined} why={k === 'timer' ? `The timer started at ${clock(start)}.` : 'Each entry needs 1m.'} />
+          : v === 'part' ? <><div className="wheels"><TimeWheel label="From" value={time} onChange={(v) => { setTime(v); setTo(Math.max(to, v + 1)) }} min={free[0]} max={free[1] - 1} why="Other entries take the rest." /><TimeWheel label="To" value={to} onChange={setTo} min={time + 1} max={free[1]} why="Other entries take the rest." /></div><NoteField value={note} onChange={setNote} /></>
           : v === 'all' ? <NoteField value={note} onChange={setNote} /> : null
         )} />
       {tried && !value && <p className="err" role="alert">Select an option.</p>}
@@ -130,23 +133,23 @@ export const CONFLICT: Record<Key, string> = {
   gap: 'Two answers saved',
 }
 /** What one answer does to the day. The two bars share a scale, so the difference can be seen. */
-function AnswerBar({ fix, other }: { fix: Fix; other: Fix }) {
+function AnswerBar({ fix, other, start }: { start: number; fix: Fix; other: Fix }) {
   const ends = [fix, other].map((f) => ('end' in f && typeof f.end === 'number' ? f.end : 0)), on = (f: Fix) => 'end' in f && f.end === 'running'
-  const [from, to] = 'end' in fix ? [TIMER_START, Math.max(TIMER_START + 30, ...ends) + (on(fix) || on(other) ? 30 : 0)] : 'switchAt' in fix ? [13 * 60, 14 * 60 + 30] : [GAP.from, GAP.to]
-  const parts = 'end' in fix ? (fix.end === null ? [] : [[from, fix.end === 'running' ? to : fix.end]]) : 'switchAt' in fix ? [[from, fix.switchAt], [fix.switchAt, to]] : fix.kind === 'worked' ? [[fix.from, fix.to]] : []
+  const [from, to] = 'end' in fix ? [start, Math.max(start + 30, ...ends) + (on(fix) || on(other) ? 30 : 0)] : 'switchAt' in fix ? [13 * 60, 14 * 60 + 30] : [GAP.from, GAP.to]
+  const parts = 'end' in fix ? (fix.end === null ? [] : [[from, fix.end === 'running' ? to : fix.end]]) : 'switchAt' in fix ? [[from, fix.switchAt], [fix.next ?? fix.switchAt, to]] : fix.kind === 'worked' ? [[fix.from, fix.to]] : []
   return <span className="answer-bar" aria-hidden="true">{parts.map(([a, b], i) => <i key={i} style={{ left: `${((a - from) / (to - from)) * 100}%`, width: `${((b - a) / (to - from)) * 100}%` }} />)}</span>
 }
 
 /** Same question on both devices. Neither version wins by being newer. */
-export function Conflict({ k, conflicts, device, value, onPick, onChoose, onOther, onLater }: { value: string; onPick: (from: Device) => void; onLater?: () => void; k: Key; conflicts: Conflicts; device: Device; onChoose: (from: Device) => void; onOther: () => void }) {
+export function Conflict({ k, start, conflicts, device, value, onPick, onChoose, onOther, onLater }: { start: number; value: string; onPick: (from: Device) => void; onLater?: () => void; k: Key; conflicts: Conflicts; device: Device; onChoose: (from: Device) => void; onOther: () => void }) {
   const [tried, setTried] = useState(false)
   const pair = conflicts[k]!
   const title = CONFLICT[k]
   const row = (d: Device): Option => {
     const f = pair[d] as Fix
     const time = 'end' in f ? (f.end === 'running' ? 'Still running' : f.end === null ? 'Remove this entry' : when(f.end)) : 'switchAt' in f ? clock(f.switchAt) : f.kind === 'worked' ? `Worked ${clock(f.from)} to ${clock(f.to)}` : f.kind === 'off' ? 'Not worked' : 'Not sure'
-    const side = 'end' in f ? (f.end === 'running' ? undefined : dur((f.end ?? TIMER_START) - TIMER_START)) : 'kind' in f && f.kind === 'worked' ? dur(f.to - f.from) : undefined
-    return { value: d, title: time, tag: `${d === device ? 'This' : 'Another'} device · ${clock(f.at)}${f.offline ? ' · Offline' : ''}`, side, bar: device === 'phone' && <AnswerBar fix={f} other={pair[d === 'laptop' ? 'phone' : 'laptop'] as Fix} /> }
+    const side = 'end' in f ? (f.end === 'running' ? undefined : dur((f.end ?? start) - start)) : 'kind' in f && f.kind === 'worked' ? dur(f.to - f.from) : undefined
+    return { value: d, title: time, tag: `${d === device ? 'This' : 'Another'} device · ${clock(f.at)}${f.offline ? ' · Offline' : ''}`, side, bar: device === 'phone' && <AnswerBar start={start} fix={f} other={pair[d === 'laptop' ? 'phone' : 'laptop'] as Fix} /> }
   }
   return (
     <form data-conflict className={tried && !value ? 'question bad' : 'question'} noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (value) onChoose(value as Device); else shake(e.currentTarget) }}>
@@ -161,9 +164,10 @@ export function Conflict({ k, conflicts, device, value, onPick, onChoose, onOthe
 }
 
 /** The name of an alert, and what it is about. */
-export function problem(k: Key, conflict: boolean, now: number) {
-  if (conflict) return { title: CONFLICT[k], text: { timer: 'Client call', overlap: 'Homepage layout, Homepage copy', gap: '14:30 to 16:30' }[k] }
-  if (k === 'timer') return { title: TITLE.timer, text: `Client call, ${dur(now - TIMER_START)}` }
-  if (k === 'gap') return { title: TITLE.gap, text: '14:30 to 16:30, 2h' }
+export function problem(k: Key, conflict: boolean, now: number, day?: Day) {
+  const start = day ? timerStart(day) : TIMER_START, hole = (day && emptyIn(day)) ?? GAP, empty = `${clock(hole.from)} to ${clock(hole.to)}`
+  if (conflict) return { title: CONFLICT[k], text: { timer: 'Client call', overlap: 'Homepage layout, Homepage copy', gap: empty }[k] }
+  if (k === 'timer') return { title: TITLE.timer, text: `Client call, ${dur(now - start)}` }
+  if (k === 'gap') return { title: TITLE.gap, text: `${empty}, ${dur(hole.to - hole.from)}` }
   return { title: TITLE.overlap, text: '20m counted twice' }
 }
