@@ -116,7 +116,8 @@ export function Phone({ r, now, greet, sync, late, idle }: { idle?: boolean; lat
       {greet && !locked || !greet ? activity(true) : null}
       {ending && nudge && nudge.status !== 'ended' && <EndSheet nudge={nudge} at={late} device="phone" dispatch={dispatch} onClose={() => setEnding(false)} />}
       {(!greet || !locked) && state.notice.phone && (open === 'yesterday' ? !aboutToday(state.notice.phone) && r.asking !== 'conflict' : open !== 'today' || aboutToday(state.notice.phone)) && notice}
-      {sync}
+      {/* The lock screen belongs to the system: nothing about sync shows there. */}
+      {(!greet || !locked) && sync}
       {greet && <Lock gone={!locked} left={r.left} running={r.open.includes('timer')} first={r.today[0]} ahead={planned(r.today)} showToday={!r.todaySeen} online={online} activity={locked && activity(false)} time={time} onOpen={() => setLocked(false)} />}
     </section>
   )

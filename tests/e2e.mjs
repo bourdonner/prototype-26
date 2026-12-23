@@ -332,6 +332,12 @@ await Promise.all([
     await h.p.getByRole('button', { name: /^Situation/ }).click(); await h.p.getByRole('menuitem', { name: /^Timer, different answers/ }).click(); await h.p.waitForTimeout(4200); assert.equal(await h.P.locator('.sync-card').count(), 0, 'the phone does not reconnect yet')
     await h.go(); assert.equal(await h.p.locator('.gate').count(), 0); await h.L.getByRole('dialog', { name: 'Sync conflict' }).waitFor({ timeout: 9000 })
   }),
+  flow('lock-quiet', W, async (h) => {
+    // The lock screen says nothing about sync, before, during or after a change made on the laptop.
+    await h.L.locator('.choice', { hasText: '14:10' }).first().click(); await h.L.getByRole('button', { name: 'Save' }).click(); await h.L.locator('.sync-card').waitFor()
+    for (let i = 0; i < 12; i++) { assert.equal(await h.P.locator('.sync-card, .notice').count(), 0); await h.p.waitForTimeout(200) } await h.shot('1-lock')
+    await h.P.locator('.lock-card').first().click(); await h.P.locator('.notice').waitFor()
+  }, true),
   flow('touch', W, async (h) => {
     // The overlap on the phone, answered with a finger on the strip. The form follows on release, a tap takes that time, and going up and down still scrolls.
     const c = await h.p.context().newCDPSession(h.p), bar = async () => h.P.locator('.strip-row > div').first().boundingBox(), send = (type, x, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
