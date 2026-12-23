@@ -9,13 +9,16 @@ Everything is fake data and frontend only. The laptop is a 1920 × 1080 screen t
 The laptop page and the phone app behind the check are modelled on the time tracker I used while researching. They are rebuilt with Mantine: no code, logo or assets were copied. Only what the task needs is interactive.
 
 ## What to try
-Use the dark bar at the top. It is not part of the product.
+Use the bar at the top. It is not part of the product. The menu lists the situations by subject, and the arrows go through them.
 
 1. **3 alerts.** The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
 2. **No problems yesterday.** Check yesterday does not open. Check today is offered.
 3. **Same answer: merged.** Two devices gave the same answer while one was offline. It comes back after a moment and the two answers become one. There is one for each alert, and one for all three.
 4. **Different answers: conflict.** The same, with different answers. Both devices show "Sync conflict" and ask which one is right.
 5. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.
+
+## Notes
+With only the laptop or only the phone on the screen, notes next to it name what this prototype adds, as each part shows. Hover a note to see what it is about. They can be turned off in the bar.
 
 ## Speaking to the AI
 A floating button in Check today opens a chat. Say or type a change, for example "Move blog images to 2 pm", "I can only work 3 hours today" or "Add invoice review at 4 pm for 1 hour". The proposal shows before and after, and only Apply changes the plan.
