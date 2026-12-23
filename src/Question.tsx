@@ -142,7 +142,7 @@ export function Conflict({ k, conflicts, device, onChoose, onOther, onLater }: {
     return { value: d, title: time, hint: `Saved on ${d === device ? 'this' : 'another'} device at ${clock(f.at)}${f.offline ? ', offline' : ''}`, side }
   }
   return (
-    <form className={tried && !value ? 'question bad' : 'question'} noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (value) onChoose(value as Device); else shake(e.currentTarget) }}>
+    <form data-conflict className={tried && !value ? 'question bad' : 'question'} noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (value) onChoose(value as Device); else shake(e.currentTarget) }}>
       <h2 tabIndex={-1} data-question>{title}</h2>
       <Choices options={[row('laptop'), row('phone')]} value={value} onChange={(v) => { setValue(v); setTried(false) }} name={`conflict-${k}-${device}`} label={title} />
       {tried && !value && <p className="err" role="alert">Select an option.</p>}
@@ -150,4 +150,12 @@ export function Conflict({ k, conflicts, device, onChoose, onOther, onLater }: {
       <Button variant="subtle" fullWidth mt={4} onClick={onOther}>Neither is correct</Button>
     </form>
   )
+}
+
+/** The name of an alert, and what it is about. */
+export function problem(k: Key, conflict: boolean, now: number) {
+  if (conflict) return { title: CONFLICT[k], text: { timer: 'Client call', overlap: 'Homepage layout, Homepage copy', gap: '14:30 to 16:30' }[k] }
+  if (k === 'timer') return { title: TITLE.timer, text: `Client call, ${dur(now - TIMER_START)}` }
+  if (k === 'gap') return { title: TITLE.gap, text: '14:30 to 16:30, 2h' }
+  return { title: TITLE.overlap, text: '20m counted twice' }
 }

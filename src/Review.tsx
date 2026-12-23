@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Switch } from '@mantine/core'
-import { IconArrowBackUp, IconArrowRight, IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
+import { IconAlertTriangleFilled, IconArrowBackUp, IconArrowRight, IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
 import { Conflict, Question, type Answer } from './Question'
 import { conflictKeys, describe, dur, entries, KEYS, openKeys, GAP, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
 import { focusQuestion } from './focus'
@@ -12,11 +12,16 @@ const toFix = (a: Answer, by: Device, at: number): Fix => {
 const SHORT: Record<Key, string> = { timer: 'Timer over 8h', overlap: 'Overlapping entries', gap: 'Planned, not recorded' }
 export const ENTRIES: Record<Key, string[]> = { timer: ['timer'], overlap: ['a', 'b'], gap: ['gap'] }
 
+/** The device that is offline says so. The other one also says that nothing was lost. */
+export const offlineText = (here: boolean) => (here ? 'A device is offline.' : 'Not synced. This device is offline.')
+export const SYNC_CONFLICT = 'Sync conflict'
+export const SAVED_OFFLINE = 'Changes are saved and will sync when it reconnects.'
+
 /** One line for the whole question of sync. It names no device, because we only know that one is missing. */
 export const Sync = ({ on, here }: { on: boolean; here: boolean }) => (
   <p className={on ? 'sync' : 'sync wait'}>
     {on ? <IconCloudCheck size={18} aria-hidden="true" /> : <IconCloudOff size={18} aria-hidden="true" />}
-    {on ? 'All devices synced' : here ? 'Not synced. A device is offline.' : 'Not synced. This device is offline.'}
+    {on ? 'All devices synced' : <span>{offlineText(here)}{here && ` ${SAVED_OFFLINE}`}</span>}
   </p>
 )
 export const Effect = ({ day, from, to }: { day: string; from: number; to: number }) => (
@@ -89,6 +94,11 @@ export function calendar(r: ReviewState) {
 /** Every item on the calendar opens its own question. */
 export const waitingFor = (r: ReviewState) => KEYS.filter((k) => (r.open.includes(k) || r.disputed.includes(k)))
 export const alerts = (n: number) => (n === 1 ? '1 alert' : `${n} alerts`)
+
+/** Takes the place of the other messages while two devices disagree. The laptop already says the name in its header. */
+export const ConflictAlert = ({ titled }: { titled?: boolean }) => (
+  <div className="conflict-alert" role="status"><IconAlertTriangleFilled size={20} aria-hidden="true" /><p>{titled && <b>{SYNC_CONFLICT}</b>}Two devices saved different answers. Not added to the total.</p></div>
+)
 
 export function Reminder({ r }: { r: ReviewState }) {
   return (

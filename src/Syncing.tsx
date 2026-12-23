@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader } from '@mantine/core'
-import { IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
-import type { Action, Device, State } from './model'
+import { IconAlertTriangleFilled, IconCloudCheck, IconCloudOff } from '@tabler/icons-react'
+import { conflictKeys, type Action, type Device, type State } from './model'
+import { offlineText, SAVED_OFFLINE, SYNC_CONFLICT } from './Review'
 
-type Phase = 'syncing' | 'done' | 'offline'
+type Phase = 'syncing' | 'done' | 'offline' | 'conflict'
 /** Long enough to be seen on both screens, short enough not to be waited for. */
 const TRIP = 1500, REST = 1800
 
@@ -34,7 +35,7 @@ export function useSync(state: State, send: (a: Action) => void) {
     clearTimeout(timer.current)
     const back = by === 'phone back', me: Device = back ? 'phone' : by
     setFrom(me)
-    if (!back && !state.phone.online) { setPhase('offline'); timer.current = window.setTimeout(() => setPhase(null), REST + 600); return }
+    if (!back && !state.phone.online) { setPhase('offline'); timer.current = window.setTimeout(() => setPhase(null), 5000); return }
     const other: Device = me === 'phone' ? 'laptop' : 'phone'
     // Coming back online moves changes both ways, so both screens wait for the result.
     setHeld(back ? { laptop: state, phone: { ...state, phone: { ...state.phone, online: true } } } : { [other]: see(other) })
@@ -42,7 +43,7 @@ export function useSync(state: State, send: (a: Action) => void) {
     timer.current = window.setTimeout(() => { setHeld({}); setPhase('done'); timer.current = window.setTimeout(() => setPhase(null), REST) }, TRIP)
   }
   /** Offline, only the device that saved has something to say. */
-  const card = (d: Device) => phase && (phase !== 'offline' || d === from) ? <SyncCard phase={phase} here={d === 'laptop' || state.phone.online} /> : null
+  const card = (d: Device) => phase && (phase !== 'offline' || d === from) ? <SyncCard phase={phase === 'done' && conflictKeys(state.conflicts).length ? 'conflict' : phase} here={d === 'laptop' || state.phone.online} /> : null
   return { see, dispatch, card, busy: phase === 'syncing' }
 }
 
@@ -50,8 +51,8 @@ export function useSync(state: State, send: (a: Action) => void) {
 function SyncCard({ phase, here }: { phase: Phase; here: boolean }) {
   return (
     <div className={`sync-card ${phase}`} role="status">
-      {phase === 'syncing' ? <Loader size={20} aria-hidden="true" /> : phase === 'done' ? <IconCloudCheck size={22} aria-hidden="true" /> : <IconCloudOff size={22} aria-hidden="true" />}
-      <b>{phase === 'syncing' ? 'Syncing devices' : phase === 'done' ? 'All devices synced' : here ? 'Not synced. A device is offline.' : 'Not synced. This device is offline.'}</b>
+      {phase === 'syncing' ? <Loader size={20} aria-hidden="true" /> : phase === 'done' ? <IconCloudCheck size={22} aria-hidden="true" /> : phase === 'conflict' ? <IconAlertTriangleFilled size={22} aria-hidden="true" /> : <IconCloudOff size={22} aria-hidden="true" />}
+      <div><b>{phase === 'syncing' ? 'Syncing devices' : phase === 'done' ? 'All devices synced' : phase === 'conflict' ? SYNC_CONFLICT : offlineText(here)}</b>{phase === 'offline' && here && <small>{SAVED_OFFLINE}</small>}</div>
       {phase === 'syncing' && <i aria-hidden="true" />}
     </div>
   )

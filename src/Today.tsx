@@ -1,12 +1,11 @@
 import { Hello } from './Hello'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, Group } from '@mantine/core'
-import { IconCalendarOff, IconChevronDown, IconChevronLeft, IconChevronUp, IconSparkles } from '@tabler/icons-react'
+import { IconCalendarOff, IconSparkles } from '@tabler/icons-react'
 import { Grip, type Edge, type Live } from './Adjust'
 import { Effect, Reminder, type ReviewState } from './Review'
 import { TimeWheel } from './Wheel'
 import { Voice } from './Voice'
-import { Total } from './Total'
 import { CLIENT, clock, dur, MIDNIGHT as DAY, money, planned, type Block } from './model'
 import { overlapIn, splitBlock, twoTasks } from './plan'
 import { focusQuestion } from './focus'
@@ -58,7 +57,7 @@ export function useToday(r: ReviewState, auto: boolean) {
 }
 type Today = ReturnType<typeof useToday>
 
-function Calendar({ t, zoom, onTotal }: { t: Today; zoom?: boolean; onTotal: (total: number) => void }) {
+function Calendar({ t, onTotal }: { t: Today; onTotal: (total: number) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
   const [live, setLive] = useState<Live>(null)
@@ -73,17 +72,16 @@ function Calendar({ t, zoom, onTotal }: { t: Today; zoom?: boolean; onTotal: (to
   // The range comes from what is saved, so the scale never moves under a drag.
   const start = Math.max(DAY, Math.floor((Math.min(DAY + 600, ...all.map((b) => b.start)) - 60) / 60) * 60 - 15)
   const end = Math.min(DAY * 2, Math.ceil((Math.max(DAY + 960, ...all.map((b) => b.end)) + 60) / 60) * 60) + 15
-  const base = room / (end - start)
-  const px = zoom && block ? Math.max(base, Math.min(2.4, (room * 0.62) / (block.end - block.start))) : base
+  const px = room / (end - start)
   const y = (min: number) => (min - start) * px
-  const air = zoom ? 2 : 4
+  const air = 4
   const seen = useRef(false)
   useEffect(() => {
     if (!room) return
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     box.current!.scrollTo({ top: block ? y((block.start + block.end) / 2) - room / 2 : 0, behavior: seen.current && !calm ? 'smooth' : 'instant' })
     seen.current = true
-  }, [block?.id, room, zoom])
+  }, [block?.id, room])
   const shown = [...t.draft(live)].sort((a, b) => a.start - b.start), sum = planned(shown)
   useEffect(() => onTotal(sum), [sum])
   /** A suggestion is reviewed next to the plan as it is now, like Planned and Recorded in Check yesterday. */
@@ -95,7 +93,7 @@ function Calendar({ t, zoom, onTotal }: { t: Today; zoom?: boolean; onTotal: (to
   const grips = t.grips(live, start + 15, end - 15)
   return (
     <div className={`tl today-cal${live ? ' dragging' : ''}${review ? '' : ' no-plan'}`}>
-      {(!zoom || review) && <div className="tl-head" aria-hidden="true"><span /><span>Planned</span><span>{review ? 'Suggestion' : 'Planned'}</span></div>}
+      <div className="tl-head" aria-hidden="true"><span /><span>Planned</span><span>{review ? 'Suggestion' : 'Planned'}</span></div>
       <div className="tl-scroll" ref={box} tabIndex={0} role="group" aria-label="Timeline">
         {room > 0 && <div className="tl-body" style={{ height: y(end) }}>
           <div className="tl-hours" aria-hidden="true">{hours.map((h) => <span key={h} style={{ top: y(h) }}>{clock(h)}</span>)}</div>
@@ -182,42 +180,5 @@ export function TodayWork({ r, still, notice, onDone, onTotal }: { onTotal: (tot
       </div>
       <Speak t={t} />
     </div>
-  )
-}
-
-/** Phone: the calendar is the page, and what can be changed sits in a sheet below it, like Check yesterday. */
-export function TodayPage({ r, offline, notice, onClose }: { r: ReviewState; offline: React.ReactNode; notice: React.ReactNode; onClose: () => void }) {
-  const t = useToday(r, false)
-  const sheet = useRef<HTMLDivElement>(null), first = useRef(true)
-  const up = !!t.block
-  const [shown, setShown] = useState(planned(r.today))
-  const [phase, setPhase] = useState<TodayPhase>('work'), still = phase !== 'work'
-  useEffect(() => { if (first.current) { first.current = false; return } focusQuestion(sheet.current) }, [t.block?.id])
-  return (
-    <section className={up ? 'day-page zoomed' : 'day-page'} role="dialog" aria-label="Check today" onKeyDown={(e) => { if (e.key === 'Escape') { if (up) t.pick(null); else onClose() } }}>
-      <TodayHello r={r} phase={phase} onClose={onClose} />
-      <header className="day-top" inert={still}>
-        <button className="round" aria-label="Close" onClick={onClose}><IconChevronLeft size={22} /></button>
-        <div><h2>Check today</h2><p><Total tag="span" value={dur(shown)} /> planned · <Total tag="span" value={money(shown)} /> for {CLIENT}</p></div>
-      </header>
-      {offline}
-      <div className="day-map" inert={still}>{!up && notice}<Calendar t={t} zoom onTotal={setShown} /></div>
-      {!still && <Speak t={t} hidden={up} />}
-      {(up || !t.chat) && <div className={up ? 'day-sheet up' : 'day-sheet idle'} ref={sheet} inert={still}>
-        {up ? (
-          <>
-            <button className="fold alone" aria-label="Back to the calendar" onClick={() => t.pick(null)}><IconChevronDown size={22} /></button>
-            <div className="ph-scroll"><Form key={t.block!.id} t={t} /></div>
-          </>
-        ) : (
-          <>
-            <Undo t={t} />
-            <Nothing t={t} />
-            {t.hint && !t.proposal && <button className="peek tip" data-question onClick={() => t.pick(t.hint!.id)}><IconSparkles size={22} aria-hidden="true" /><span><b>2 tasks planned in one block</b><small>{t.hint.label}, {dur(t.hint.end - t.hint.start)}</small></span><IconChevronUp size={20} aria-hidden="true" /></button>}
-            {!!t.plan.length && <Reminder r={r} />}<Button size="md" onClick={() => (t.plan.length ? setPhase('planned') : onClose())}>Done</Button>
-          </>
-        )}
-      </div>}
-    </section>
   )
 }

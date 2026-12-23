@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconPencil } from '@tabler/icons-react'
 import { Adjust, withLive, type Live } from './Adjust'
-import { Pages, TabBar, type Tab } from './Pages'
 import type { Answer } from './Question'
 import { PlanToggle } from './PlanSwitch'
 import { total, clock, dur, MIDNIGHT, PLAN, GAP, OVERLAP, plannedIn, TIMER_START, when, type Entry, type Key } from './model'
@@ -27,8 +26,6 @@ type Props = {
   settled?: Key[]; onChange?: (k: Key) => void
   /** The question being answered, when it can be answered here too */
   adjust?: Key | null; onAdjust?: (a: Answer) => void
-  /** One column at a time, for a narrow screen */
-  tabs?: boolean
   /** Only what was recorded */
   noPlan?: boolean; onPlan?: (v: boolean) => void
   /** The total while an edge is being dragged, and null after it. */
@@ -37,10 +34,7 @@ type Props = {
 const NAME: Record<Key, string> = { timer: 'Client call', overlap: 'Homepage layout and Homepage copy', gap: '14:30 to 16:30' }
 
 /** One day only. An entry that goes past midnight is cut there, and what comes after belongs to the next day. */
-export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel, settled = [], onChange, adjust, onAdjust, tabs, noPlan, onPlan, onLive }: Props) {
-  const [tab, setTab] = useState<Tab>('recorded')
-  // Questions are about what was recorded.
-  useEffect(() => setTab('recorded'), [adjust, picked])
+export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel, settled = [], onChange, adjust, onAdjust, noPlan, onPlan, onLive }: Props) {
   const [live, setLive] = useState<Live>(null)
   const box = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
@@ -69,7 +63,7 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
   const tick = px > 5 ? 10 : px > 3 ? 30 : px > 0.35 ? 60 : 240
   const y = (min: number) => (min - START) * px
   /** Half of the space between two blocks that touch in time. The edge that can be dragged runs in the middle of it. */
-  const air = tabs ? 2 : 4
+  const air = 4
   const scale = Math.round(px * 50), seen = useRef(false), key = center ? center[0] : 0
   useEffect(() => {
     if (!room) return
@@ -115,17 +109,17 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
       {dropped && dropped[1] > dropped[0] && <li className="dropped" style={{ top: y(dropped[0]) + 3, height: (dropped[1] - dropped[0]) * px - 4 }}>{!ending && `${dur(uncounted)} not counted`}</li>}
       {<li className={lanes ? `twice${tone('a')}` : 'twice gone'} aria-hidden={!lanes} style={{ top: y(b.start), height: Math.max(0, a.end - b.start) * px }}><span>{lanes && `${dur(a.end - b.start)} counted twice`}</span></li>}
       {onChange && settled.filter((k) => k !== 'timer' || entries.some((e) => e.id === 'timer')).map((k) => <li key={k} className="pin settled" style={own(k)}><button aria-label={`Adjust: ${NAME[k]}`} onClick={() => onChange(k)} /></li>)}
-      {adjust && onAdjust && <Adjust key={adjust} k={adjust} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={onAdjust} tips={tabs} />}
+      {adjust && onAdjust && <Adjust key={adjust} k={adjust} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={onAdjust} />}
       {onPick && flags.map((k) => <li key={k} className={`pin ${k}${k === picked ? ' on' : ''}`} style={pin(k)}><button aria-label={`Check: ${pinLabel?.(k)}`} onClick={() => onPick(k)}><i aria-hidden="true">!</i></button></li>)}
     </ul>
   )
   return (
     <div className={`tl${live ? ' dragging' : ''}${noPlan ? ' no-plan' : ''}`}>
-      {tabs ? <TabBar tab={tab} setTab={setTab} /> : <div className="tl-head"><span /><span><span aria-hidden="true">Planned</span>{onPlan && !noPlan && <PlanToggle hidden={false} onChange={onPlan} />}</span><span><span aria-hidden="true">Recorded</span>{onPlan && noPlan && <PlanToggle hidden onChange={onPlan} />}</span></div>}
+      <div className="tl-head"><span /><span><span aria-hidden="true">Planned</span>{onPlan && !noPlan && <PlanToggle hidden={false} onChange={onPlan} />}</span><span><span aria-hidden="true">Recorded</span>{onPlan && noPlan && <PlanToggle hidden onChange={onPlan} />}</span></div>
       <div className="tl-scroll" ref={box} tabIndex={0} role="group" aria-label="Timeline">
         {room > 0 && <div className="tl-body" style={{ height: y(last) }}>
           <div className="tl-hours" aria-hidden="true">{hours.map((t) => <span key={t} className={t % 60 ? 'minor' : ''} style={{ top: y(t) }}>{clock(t)}</span>)}</div>
-          {tabs ? <Pages tab={tab} setTab={setTab} recorded={recorded} planned={planned} /> : <>{planned}{recorded}</>}
+          {planned}{recorded}
         </div>}
       </div>
     </div>

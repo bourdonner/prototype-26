@@ -8,7 +8,7 @@ const b = await chromium.launch({ channel: 'msedge' })
 const results = []
 async function flow(name, width, fn, locked = width !== 1920) {
   if (process.argv[4] && !name.startsWith(process.argv[4])) return
-  const p = await b.newPage({ viewport: { width, height: width === 1920 ? 1080 : 900 }, hasTouch: name === 'open-from-timeline' }), errors = []; p.setDefaultTimeout(6000)
+  const p = await b.newPage({ viewport: { width, height: width === 1920 ? 1080 : 900 } }), errors = []; p.setDefaultTimeout(6000)
   p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   const L = p.locator('.laptop'), P = p.locator('.phone')
   /** A change takes a moment to reach the other device. */
@@ -19,10 +19,11 @@ async function flow(name, width, fn, locked = width !== 1920) {
     p, L, P, settle, past,
     /** Opens the question that has this answer, whatever the order, then answers it. */
     pick: async (scope, title, cta) => {
-      const key = /17:00|another time|still running|remove this/i.test(title) ? 'timer' : /worked|not sure/i.test(title) ? 'gap' : /^1[34]:|switched/i.test(title) ? 'overlap' : '', pin = scope.locator(`${scope === P ? '.day-map' : '.tl'} .pin.${key || 'none'}:not(.settled) button`)
+      const key = /17:00|another time|still running|remove this/i.test(title) ? 'timer' : /worked|not sure/i.test(title) ? 'gap' : /^1[34]:|switched/i.test(title) ? 'overlap' : '', pin = scope.locator(`.tl .pin.${key || 'none'}:not(.settled) button`)
       if (scope === L && await pin.count()) await pin.click()
-      if (scope === P && await P.locator('.peek').count() && await pin.count() && !(await P.locator('.peek').innerText()).match({ timer: /Timer/, gap: /not recorded/, overlap: /verlap/ }[key] ?? /./)) await pin.click({ position: { x: 20, y: 12 } })
-      if (scope === P) { await p.waitForTimeout(60); if (await P.locator('.peek').count()) await P.locator('.peek').click() } await scope.locator('.choice', { hasText: title }).first().click(); if (cta) { await scope.getByRole('button', { name: cta, exact: true }).click(); await settle() } },
+      // The phone shows one question at a time, and Later goes to the next.
+      if (scope === P) for (let i = 0; i < 3 && !(await P.locator('.choice', { hasText: title }).count()); i++) { await P.getByRole('button', { name: 'Later', exact: true }).click(); await p.waitForTimeout(80) }
+      await scope.locator('.choice', { hasText: title }).first().click(); if (cta) { await scope.getByRole('button', { name: cta, exact: true }).click(); await settle() } },
     sum: async () => { await settle(); return L.locator('.sum strong').innerText() }, phone: async () => { await settle(); return (await P.locator('.day-page').count() ? P.locator('.hours') : P.locator('.ph-day strong').last()).innerText() },
     fixOnPhone: async () => { if (!(await P.locator('.day-page').count())) await P.getByRole('button', { name: /^Check yesterday, / }).click() },
     /** Types into the wheel: two digits for the hour, then two for the minute. */
@@ -77,10 +78,10 @@ await Promise.all([
   }),
   flow('hello', W, async (h) => {
     const w = h.L.locator('.hello'), size = () => h.L.locator('.modal').evaluate((e) => getComputedStyle(e).clipPath)
-    assert.match(await w.innerText(), /^Yesterday’s work needs a review\s+3 alerts$/); const small = await size(); await h.p.waitForTimeout(900); await h.shot('1'); await w.waitFor({ state: 'detached', timeout: 9000 }); await h.p.waitForTimeout(800); assert.notEqual(await size(), small, 'it opens in full'); await h.shot('2')
+    assert.match(await w.innerText(), /^Yesterday’s work needs a review\s+3 alerts$/); const small = await size(); await h.p.waitForTimeout(900); await h.shot('1'); await w.waitFor({ state: 'detached', timeout: 9000 }); for (let i = 0; i < 40 && (await size()) === small; i++) await h.p.waitForTimeout(100); await h.p.waitForTimeout(800); assert.notEqual(await size(), small, 'it opens in full'); await h.shot('2')
     const [a, b] = [await h.L.locator('.total strong').boundingBox(), await h.L.locator('.total .money').boundingBox()]; assert.ok(b.x > a.x + a.width - 1 && Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 8, 'hours and money share a line')
     await h.L.getByRole('button', { name: 'Skip' }).click(); await h.today(h.L); assert.match(await h.L.locator('[data-head=yesterday] strong').innerText(), /^18h 3/); await h.L.getByRole('button', { name: /^Check yesterday/ }).click(); assert.equal(await w.count(), 0, 'it is said once')
-    await h.P.locator('.lock-card').click(); await h.P.locator('.hello').waitFor(); await h.p.waitForTimeout(700); await h.shot('3-phone'); await h.P.locator('.hello').waitFor({ state: 'detached', timeout: 9000 }); await h.P.getByRole('button', { name: 'Skip' }).click(); assert.equal(await h.P.locator('.day-page').count(), 0)
+    await h.P.locator('.lock-card').click(); await h.P.locator('.hello').waitFor(); await h.p.waitForTimeout(700); await h.shot('3-phone'); await h.P.locator('.hello').waitFor({ state: 'detached', timeout: 9000 }); await h.P.getByRole('button', { name: 'Close and finish later' }).click(); assert.equal(await h.P.locator('.day-page').count(), 0)
   }),
   flow('sky', W, async (h) => {
     // Back in time for yesterday, night to day when it is checked, and only the sun for today.
@@ -92,8 +93,8 @@ await Promise.all([
   }),
   flow('dismiss', W, async (h) => {
     // The offer to plan today can be refused, on one device for both, and the page behind it still works.
-    await h.L.getByRole('button', { name: 'Skip' }).click(); const v = h.L.locator('.invite'); await v.waitFor(); assert.equal(await h.L.locator('.app[inert]').count(), 0); await v.getByRole('button', { name: 'Dismiss' }).click(); await v.waitFor({ state: 'detached' }); assert.equal(await h.L.getByRole('dialog').count(), 0); await h.settle()
-    await h.P.getByRole('button', { name: 'Skip' }).click(); await h.p.waitForTimeout(900); assert.equal(await h.P.locator('.invite').count(), 0, 'not offered again'); await h.L.getByRole('button', { name: 'Check today' }).click(); await h.L.getByRole('dialog', { name: 'Check today' }).waitFor()
+    await h.L.getByRole('button', { name: 'Skip' }).click(); const v = h.L.locator('.invite'); await v.waitFor(); assert.equal(await h.L.locator('.app[inert]').count(), 0); await h.p.waitForTimeout(700); { const [x, y] = [await v.boundingBox(), await h.L.locator('.app').boundingBox()], gap = y.y + y.height - x.y - x.height; assert.ok(Math.abs(x.x + x.width / 2 - y.x - y.width / 2) < 2 && gap > 10 && gap < 50, `the offer sits at the bottom, in the middle: ${gap}`) } await v.getByRole('button', { name: 'Dismiss' }).click(); await v.waitFor({ state: 'detached' }); assert.equal(await h.L.getByRole('dialog').count(), 0); await h.settle()
+    await h.P.getByRole('button', { name: 'Close and finish later' }).click(); await h.p.waitForTimeout(900); assert.equal(await h.P.locator('.invite').count(), 0, 'not offered again'); await h.L.getByRole('button', { name: 'Check today' }).click(); await h.L.getByRole('dialog', { name: 'Check today' }).waitFor()
   }),
   flow('blocked', W, async (h) => {
     // What is not possible is stopped, and the reason shows where it happened.
@@ -103,12 +104,12 @@ await Promise.all([
     await say('move blog images to 8 am'); await h.L.getByText('08:00 has passed. Now 09:12.').waitFor(); for (const v of ['remove homepage revisions', 'remove blog images']) { await say(v); await h.L.getByRole('button', { name: 'Apply' }).click(); await h.settle() }
     await h.L.getByRole('button', { name: 'Close chat' }).click(); await h.L.getByText('Nothing planned today').waitFor(); assert.equal(await h.L.getByRole('switch').count(), 0); await h.shot('3-empty'); await h.L.getByRole('button', { name: 'Done' }).click(); assert.equal(await h.L.locator('.hello').count(), 0, 'an empty day is not celebrated')
   }),
-  flow('layout-b', W, async (h) => {
-    // The second layout of the phone, from the lock screen to today.
-    await h.p.locator('.demo').getByText('Phone B').click(); const P = h.P; await P.locator('.lock-card').click(); await P.locator('.hello').waitFor(); await h.past(P); await h.shot('1-overlap'); assert.equal(await P.locator('.day-map').count(), 0)
+  flow('phone-start', W, async (h) => {
+    // The phone, from the lock screen to today.
+    const P = h.P; await P.locator('.lock-card').click(); await P.locator('.hello').waitFor(); await h.past(P); await h.shot('1-overlap')
     const save = async (x) => { await P.locator('.choice', { hasText: x }).first().click(); await h.p.waitForTimeout(600); await h.shot('2-' + x.replace(/\W/g, '')); await P.getByRole('button', { name: 'Save' }).click(); await h.settle() }
     await save('14:10'); await save('Worked 14:30'); await save('Ended at 17:00'); await P.getByText('Yesterday is checked').waitFor(); assert.match(await P.locator('.checked').innerText(), /4h recorded/); await h.p.waitForTimeout(4600); await h.shot('3-checked'); await P.locator('.checked').getByRole('button', { name: 'Close' }).click()
-    const d = P.getByRole('dialog', { name: 'Check today' }); await P.locator('.invite').waitFor(); await h.p.waitForTimeout(3000); await h.shot('4-invite'); await h.enter(P); await h.shot('5-today'); await d.locator('.agenda button', { hasText: 'Blog images' }).click(); await h.p.waitForTimeout(500); await h.shot('6-split'); await d.getByRole('button', { name: 'Split into 2 tasks' }).click(); assert.equal(await d.locator('.agenda li').count(), 3); await d.getByRole('button', { name: 'Speak to the AI' }).click(); await h.p.waitForTimeout(500); await h.shot('7-chat'); await d.getByRole('button', { name: 'Close chat' }).click()
+    const d = P.getByRole('dialog', { name: 'Check today' }); await P.locator('.invite').waitFor(); await h.p.waitForTimeout(3000); { const [x, y] = [await P.locator('.invite').boundingBox(), await P.locator('.ph-tabs').boundingBox()]; assert.ok(x.y + x.height < y.y && y.y - x.y - x.height < 60, 'above the tabs, at the bottom') } await h.shot('4-invite'); await h.enter(P); await h.shot('5-today'); await d.locator('.agenda button', { hasText: 'Blog images' }).click(); await h.p.waitForTimeout(500); await h.shot('6-split'); await d.getByRole('button', { name: 'Split into 2 tasks' }).click(); assert.equal(await d.locator('.agenda li').count(), 3); await d.getByRole('button', { name: 'Speak to the AI' }).click(); await h.p.waitForTimeout(500); await h.shot('7-chat'); await d.getByRole('button', { name: 'Close chat' }).click()
     await d.getByRole('button', { name: 'Done' }).click(); await h.past(P); await d.waitFor({ state: 'detached' }); await h.shot('8-home')
   }, true),
   flow('tab', W, async (h) => {
@@ -125,7 +126,7 @@ await Promise.all([
   }),
   flow('order', W, async (h) => {
     // Questions follow the day on both screens, from the oldest entry to the newest.
-    const next = async (n) => { assert.equal(await h.L.locator('.question h2').innerText(), n); await h.settle(); assert.match(await h.P.locator('.peek').innerText(), new RegExp(n)) }, answer = async (o, cta) => { await h.L.locator('.choice', { hasText: o }).first().click(); await h.L.getByRole('button', { name: cta, exact: true }).click() }
+    const next = async (n) => { assert.equal(await h.L.locator('.question h2').innerText(), n); await h.settle(); assert.equal(await h.P.locator('.s-ask h2').innerText(), n) }, answer = async (o, cta) => { await h.L.locator('.choice', { hasText: o }).first().click(); await h.L.getByRole('button', { name: cta, exact: true }).click() }
     await next('Overlapping entries'); await h.shot('1'); await answer('14:10', 'Save'); await next('Planned time not recorded'); await answer('Worked 14:30', 'Save'); await next('Timer running for over 8h'); await answer('17:00', 'Save'); assert.equal(await h.sum(), '4h')
   }),
   flow('hide-in-check', W, async (h) => {
@@ -153,14 +154,6 @@ await Promise.all([
   }),
   flow('open-from-timeline', W, async (h) => {
     await h.L.getByRole('button', { name: 'Check: Planned time not recorded' }).click(); await h.L.getByRole('button', { name: 'Check: Overlapping entries' }).click(); await h.L.getByRole('heading', { name: 'Overlapping entries' }).waitFor(); await h.p.waitForTimeout(100); assert.ok(await h.p.evaluate(() => document.activeElement?.matches('[data-question]')))
-    const page = h.P.locator('.day-pages'), tab = (n) => h.P.getByRole('tab', { name: n }), chosen = async (n) => { await h.p.waitForTimeout(700); assert.equal(await tab(n).getAttribute('aria-selected'), 'true', n + ' is selected') }
-    await chosen('Recorded'); await tab('Planned').click(); await chosen('Planned'); await h.shot('1-planned'); await tab('Recorded').click(); await chosen('Recorded')
-    // A finger, then a mouse
-    const b = await page.boundingBox(), m = await h.P.locator('.day-map .tl-scroll').boundingBox(), y = m.y + m.height / 2, cdp = await h.p.context().newCDPSession(h.p), swipe = async (d) => { const x = b.x + b.width / 2 - d / 2, send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }); await send('touchStart', [{ x, y }]); for (let i = 1; i <= 10; i++) { await send('touchMove', [{ x: x + d * i / 10, y }]); await h.p.waitForTimeout(16) } await send('touchEnd', []) }
-    assert.deepEqual(await h.P.getByRole('tab').allInnerTexts(), ['Planned', 'Recorded']); await swipe(180); await chosen('Planned'); await swipe(-180); await chosen('Recorded')
-    await h.p.mouse.move(b.x + 60, y); await h.p.mouse.down(); await h.p.mouse.move(b.x + 240, y, { steps: 6 }); await h.p.mouse.up(); await chosen('Planned'); assert.equal(await h.P.locator('.peek').count(), 1, 'a swipe is not a tap')
-    await h.P.locator('.peek').click(); await chosen('Recorded'); await h.P.getByRole('button', { name: 'Back to the calendar' }).click(); await h.p.waitForTimeout(600); await h.P.locator('.day-map .pin.timer button').click({ position: { x: 20, y: 12 } }); await h.shot('2-phone'); await h.P.getByRole('slider', { name: 'End of Client call' }).press('Home'); await h.P.getByRole('button', { name: /^Ended at, 16:31/ }).waitFor(); await h.shot('3-phone-set')
-    const a = await h.P.locator('.area').boundingBox(), v = await h.P.locator('.day-map .tl-scroll').boundingBox(); await h.p.mouse.click(a.x + 40, v.y + v.height * .8); await h.P.getByRole('button', { name: /^Ended at, (16:[45]|17:|18:)/ }).waitFor(); await h.P.getByRole('button', { name: 'Save' }).click(); assert.notEqual(await h.sum(), '18h 32m')
   }),
   flow('outside', W, async (h) => {
     const y = h.L.getByRole('dialog', { name: 'Check yesterday' }), d = h.L.getByRole('dialog', { name: 'Check today' }), out = async () => { const b = await h.L.locator('.veil').boundingBox(); await h.p.mouse.click(b.x + 12, b.y + b.height / 2) }
@@ -193,14 +186,14 @@ await Promise.all([
   flow('no-hover', W, async (h) => {
     const open = await h.p.evaluate(() => { const bad = [], walk = (rules) => { for (const r of rules) { if (r.selectorText?.includes(':hover') && !r.selectorText.includes('.phone')) bad.push(r.selectorText); if (r.cssRules) walk(r.cssRules) } }; for (const s of document.styleSheets) walk(s.cssRules); return bad }); assert.deepEqual(open, [])
     const look = (n) => n.evaluate((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.borderColor, c.color, c.boxShadow, c.cursor].join() }), same = async (n) => { await h.p.mouse.move(5, 5); await h.p.waitForTimeout(250); const a = await look(n); await n.hover(); await h.p.waitForTimeout(250); assert.equal(await look(n), a, 'it reacts to hover') }
-    await same(h.P.locator('.peek')); await same(h.P.locator('.pin button').first()); await h.P.locator('.peek').click(); await h.p.waitForTimeout(500); await same(h.P.locator('.choice').first()); await same(h.P.locator('.actions button').last())
+    await same(h.P.locator('.s-x')); await same(h.P.locator('.choice').first()); await same(h.P.locator('.actions button').last())
     await h.p.mouse.move(5, 5); const save = h.L.getByRole('button', { name: 'Save' }), before = await look(save); await save.hover(); await h.p.waitForTimeout(250); assert.notEqual(await look(save), before, 'the laptop keeps its hover')
   }),
   flow('today-phone', W, async (h) => {
     await h.situation('No problems yesterday'); await h.p.waitForTimeout(1200); await h.P.locator('.lock-card').click(); await h.enter(h.P); await h.p.waitForTimeout(500); await h.shot('1-page')
-    await h.P.locator('.peek').click(); await h.shot('2-split'); { await h.p.waitForTimeout(600); const x = await h.P.locator('.today-cal').evaluate((e) => [...e.querySelectorAll('.tl-head > span, .tl-col')].map((n) => n.getBoundingClientRect().x)); assert.ok(Math.abs(x[1] - x[3]) < 2 && Math.abs(x[2] - x[4]) < 2, `Planned and Suggestion sit on their columns: ${x.map(Math.round)}`) } { const [x, y] = [await h.P.locator('.handle.switch').boundingBox(), await h.P.locator('.day-map').boundingBox()]; assert.ok(x.y > y.y && x.y < y.y + y.height, 'the edge is in view') }
-    await h.P.getByRole('button', { name: 'Split into 2 tasks' }).click(); assert.match(await h.L.locator('.today-cal ul').last().innerText(), /Newsletter/); await h.shot('3-done')
-    await h.P.getByRole('button', { name: 'Adjust: Newsletter' }).click(); await h.shot('4-edit'); await h.P.getByRole('button', { name: 'Remove' }).click(); assert.match(await h.P.locator('.day-top p').innerText(), /^3h 30m planned/); await h.P.getByRole('button', { name: 'Undo' }).click(); await h.p.waitForTimeout(150); assert.match(await h.P.locator('.day-top p').innerText(), /^5h planned/)
+    const d = h.P.getByRole('dialog', { name: 'Check today' }), sum = () => d.locator('.s-title p').innerText(); await d.locator('.agenda button', { hasText: '2 tasks in one block' }).click(); await h.shot('2-split')
+    await d.getByRole('button', { name: 'Split into 2 tasks' }).click(); assert.match(await h.L.locator('.today-cal ul').last().innerText(), /Newsletter/); await h.shot('3-done')
+    await d.locator('.agenda button', { hasText: 'Newsletter' }).click(); await h.shot('4-edit'); await d.getByRole('button', { name: 'Remove' }).click(); assert.match(await sum(), /^3h 30m planned/); await d.getByRole('button', { name: 'Undo' }).click(); await h.p.waitForTimeout(150); assert.match(await sum(), /^5h planned/)
   }),
   flow('week', W, async (h) => {
     const w = h.L.locator('.wk'), total = () => w.locator('[data-head=yesterday] strong').innerText(), end = () => w.locator('[data-day=yesterday] .block', { hasText: 'Client call' }).innerText()
@@ -253,7 +246,7 @@ await Promise.all([
     assert.ok(await h.p.evaluate(() => { const n = document.querySelector('.wk-now').getBoundingClientRect(); return document.elementsFromPoint(n.right - 5, n.top + 1).some((e) => e.matches('.modal, .veil')) && getComputedStyle(document.querySelector('.app')).isolation === 'isolate' }), 'the page stays behind the check')
     await h.settle(); assert.match(await h.P.locator('.hours').innerText(), /2h 20m/); assert.deepEqual(await cards.allInnerTexts(), ['All devices synced', 'All devices synced']); await h.shot('sync-2'); await h.p.waitForTimeout(1900); assert.equal(await cards.count(), 0, 'it closes by itself')
     // Offline, nothing travels, and only the device that saved says so.
-    await h.signal(); await h.L.getByRole('button', { name: 'Change: Timer over 8h' }).click(); await h.L.locator('.choice', { hasText: 'Remove this entry' }).click(); await h.L.getByRole('button', { name: 'Save' }).click(); assert.deepEqual(await cards.allInnerTexts(), ['Not synced. A device is offline.']); await h.shot('sync-3')
+    await h.signal(); await h.L.getByRole('button', { name: 'Change: Timer over 8h' }).click(); await h.L.locator('.choice', { hasText: 'Remove this entry' }).click(); await h.L.getByRole('button', { name: 'Save' }).click(); assert.deepEqual((await cards.allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')), ['A device is offline. Changes are saved and will sync when it reconnects.']); await h.shot('sync-3')
     await h.p.getByRole('switch', { name: 'Phone has signal' }).click({ force: true }); assert.match(await cards.last().innerText(), /Syncing devices/); assert.match(await h.P.locator('.hours').innerText(), /2h 20m/); await h.settle(); assert.match(await h.P.locator('.hours').innerText(), /1h 50m/); assert.equal(await week(), '1h 50m')
   }),
   flow('keep', W, async (h) => {
@@ -284,22 +277,21 @@ await Promise.all([
     await h.P.locator('.checked').getByRole('button', { name: 'Close', exact: true }).click(); await h.p.waitForTimeout(900); assert.equal(await h.P.locator('.day-page').count(), 0); assert.equal(await h.P.getByRole('dialog').count(), 0, 'already seen on another device')
     assert.equal(await h.L.getByRole('button', { name: 'See what changed' }).count(), 0); await h.p.waitForTimeout(900); assert.equal(await h.L.getByRole('dialog').count(), 0, 'once a day')
   }),
-  flow('calendar', W, async (h) => {
-    const title = () => h.P.locator('.day-sheet h2').innerText(), press = (name) => h.P.getByRole('button', { name, exact: true }).click(), peek = () => h.P.locator('.peek').innerText()
-    await press('Check: Overlapping entries'); assert.match(await title(), /Overlapping/); await press('Back to the calendar'); assert.match(await peek(), /Overlapping entries\s+20m counted twice/)
-    await press('Check: Planned time not recorded'); assert.match(await title(), /not recorded/); await h.p.waitForTimeout(600); await h.P.getByRole('button', { name: 'Check: Timer running for over 8h' }).click({ position: { x: 30, y: 10 } }); assert.match(await title(), /^Timer/, 'a pin changes the open item')
+  flow('one-at-a-time', W, async (h) => {
+    // One question at a time, in the order of the day. Later skips it, the last answer can be taken back, and closing keeps the rest.
+    const title = () => h.P.locator('.s-ask h2').innerText(), press = async (name) => { await h.P.getByRole('button', { name, exact: true }).click(); await h.p.waitForTimeout(100) }
+    assert.match(await title(), /Overlapping/); await press('Later'); assert.match(await title(), /not recorded/); await press('Later'); assert.match(await title(), /^Timer/); await press('Later'); assert.match(await title(), /Overlapping/)
     await press('Save'); assert.ok(await h.P.getByText('Select an option').isVisible()); assert.match(await h.sum(), /^18h/)
-    await h.pick(h.P, '17:00', 'Save'); assert.equal(await h.sum(), '2h 20m'); assert.match(await peek(), /Overlapping/); await h.shot('1-undo')
-    await press('Undo'); assert.match(await h.sum(), /^18h/); assert.match(await peek(), /Overlapping/); assert.match(await h.P.locator('.day-top p').innerText(), /^3 alerts/)
-    await h.pick(h.P, '17:00', 'Save'); await h.P.locator('.peek').click(); await press('Later'); assert.match(await peek(), /not recorded/); await h.pick(h.P, '14:10', 'Save'); assert.match(await h.P.locator('.day-top p').innerText(), /^1 alert ·/)
-    assert.ok(!/today/i.test(await h.P.locator('.day-sheet').innerText()), 'nothing about today'); await press('Close and finish later'); await h.enter(h.P); await h.shot('2-today'); await h.today(h.P); await h.fixOnPhone(); assert.match(await peek(), /Planned time/, 'what was left comes back')
-    await h.p.keyboard.press('Tab'); await h.P.locator('.peek').focus(); await h.p.keyboard.press('Enter'); await h.p.waitForTimeout(100); assert.ok(await h.p.evaluate(() => document.activeElement?.matches('.day-sheet [data-question]')), 'focus goes to the question'); await h.p.keyboard.press('Escape'); assert.equal(await h.P.locator('.peek').count(), 1)
+    await h.pick(h.P, '17:00', 'Save'); assert.equal(await h.sum(), '2h 20m'); assert.match(await title(), /Overlapping/); await h.P.locator('.day-toast').waitFor(); { const [x, y, z] = [await h.P.locator('.day-toast').boundingBox(), await h.P.locator('.actions').boundingBox(), await h.P.locator('.choice').last().boundingBox()]; assert.ok(x.y >= z.y + z.height && x.y + x.height <= y.y + 17, 'the toast covers no answer and no button') } assert.ok(await h.p.evaluate(() => document.activeElement?.matches('.phone [data-question]')), 'focus goes to the question'); await h.shot('1-undo')
+    await press('Undo'); assert.match(await h.sum(), /^18h/); assert.equal(await h.P.locator('.day-toast').count(), 0)
+    await h.pick(h.P, '17:00', 'Save'); await h.P.locator('.day-toast').waitFor({ state: 'detached', timeout: 8000 }); await h.pick(h.P, '14:10', 'Save'); assert.match(await title(), /not recorded/); assert.equal(await h.P.getByRole('button', { name: 'Later', exact: true }).count(), 0, 'nothing else to go to')
+    await noToday(h.P.locator('.day-page')); await press('Close and finish later'); await h.enter(h.P); await h.shot('2-today'); await h.today(h.P); await h.fixOnPhone(); assert.match(await title(), /not recorded/, 'what was left comes back')
   }),
   flow('voice', W, async (h) => {
     await h.p.addInitScript(() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.ear = this } stop() { this.onend() } abort() {} } }); await h.p.reload(); await h.L.getByRole('dialog').waitFor(); await h.situation('No problems yesterday')
     const hear = async (t) => { await h.p.evaluate((t) => { window.ear.onresult({ results: [[{ transcript: t }]] }); }, t); await h.p.waitForTimeout(50) }, end = () => h.p.evaluate(() => window.ear.onend())
     await h.P.locator('.lock-card').click(); const card = h.P.locator('.day-page'); await h.enter(h.P); await h.shot('1-idle')
-    await card.getByRole('button', { name: 'Speak to the AI' }).click(); await card.getByRole('button', { name: 'Move blog images' }).waitFor(); await h.p.waitForTimeout(700); await h.shot('1-open'); await card.getByRole('button', { name: 'Start listening' }).click(); await hear('Move blog images to 2 pm'); await h.shot('2-listening'); await end(); await card.getByText('Proposed change, not applied').waitFor(); await h.shot('3-proposal'); assert.equal(await card.getByRole('button', { name: 'Done' }).count(), 0, 'only Apply or Discard'); assert.match(await card.locator('.today-cal .preview').innerText(), /14:00 to 17:00/, 'the calendar shows the proposal'); assert.match(await h.L.locator('.today-cal ul').last().innerText(), /14:30 to 16:00/, 'nothing changes before Apply')
+    await card.getByRole('button', { name: 'Speak to the AI' }).click(); await card.getByRole('button', { name: 'Move blog images' }).waitFor(); await h.p.waitForTimeout(700); await h.shot('1-open'); await card.getByRole('button', { name: 'Start listening' }).click(); await hear('Move blog images to 2 pm'); await h.shot('2-listening'); await end(); await card.getByText('Proposed change, not applied').waitFor(); await h.shot('3-proposal'); assert.equal(await card.getByRole('button', { name: 'Done' }).count(), 0, 'only Apply or Discard'); assert.match(await card.locator('.agenda .preview').innerText(), /14:00[\s\S]*until 17:00/, 'the list shows the proposal'); assert.match(await h.L.locator('.today-cal ul').last().innerText(), /14:30 to 16:00/, 'nothing changes before Apply')
     await card.getByRole('button', { name: 'Apply' }).click(); await h.settle(); assert.match(await h.L.locator('.today-cal ul').last().innerText(), /14:00 to 15:30/); assert.ok(await h.L.getByText('Today’s plan changed on another device').isVisible()); await h.shot('4-applied')
     await card.getByRole('button', { name: 'Undo' }).click(); await h.settle(); assert.match(await h.L.locator('.today-cal ul').last().innerText(), /13:00 to 14:30/); await card.getByText('Change undone').waitFor(); await card.getByRole('button', { name: 'Close chat' }).click(); await card.getByRole('button', { name: 'Done' }).waitFor()
     await h.L.getByRole('button', { name: 'Speak to the AI' }).click(); await h.L.getByRole('button', { name: 'Start listening' }).click(); await h.p.evaluate(() => { window.ear.onerror({ error: 'not-allowed' }); window.ear.onend() }); await h.L.getByText('Microphone blocked').waitFor()
@@ -312,12 +304,11 @@ await Promise.all([
     await h.p.keyboard.press('Tab'); await h.L.getByRole('button', { name: 'Close and finish later' }).click(); await h.enter(h.L); await h.shot('0-today'); await h.today(h.L); await h.shot('1'); await h.L.getByRole('button', { name: /^Check yesterday, 3/ }).click(); assert.ok(await h.L.getByRole('dialog').isVisible())
   }),
   flow('phone-all', W, async (h) => {
-    await h.shot('1'); assert.equal(await h.P.locator('.day-top h2').innerText(), 'Check yesterday'); assert.match(await h.P.locator('.day-top p').innerText(), /^3 alerts · 18h 32m recorded$/); assert.equal(await h.P.locator('.pin').count(), 3)
-    { const box = await h.P.locator('.day-map .tl-scroll').boundingBox(); for (const i of [0, 1]) { const b = await h.P.locator('.pin').nth(i).boundingBox(); assert.ok(b.y >= box.y - 1 && b.y + b.height <= box.y + box.height + 1, 'every item is on the calendar at once') } }
+    await h.shot('1'); assert.equal(await h.P.getByRole('img', { name: '0 of 3 checked' }).count(), 1); assert.equal(await h.P.locator('.hours').innerText(), '18h 32m')
     await h.P.getByRole('button', { name: 'Close and finish later' }).click(); await h.today(h.P); await h.shot('0-home'); await h.fixOnPhone(); await h.p.locator('.day-page').waitFor()
-    await h.P.locator('.day-map .pin.timer button').click({ position: { x: 20, y: 12 } }); await h.shot('2-timer'); await noToday(h.P.locator('.day-page')); { const [x, y] = [await h.P.locator('.choice').last().boundingBox(), await h.P.locator('.actions').boundingBox()]; assert.ok(x.y + x.height <= y.y + 1, 'all answers are in view') }
+    { const later = h.P.getByRole('button', { name: 'Later', exact: true }); await later.click(); await h.p.waitForTimeout(100); await later.click(); await h.P.getByRole('heading', { name: /^Timer/ }).waitFor() } await h.shot('2-timer'); await noToday(h.P.locator('.day-page')); { const [x, y] = [await h.P.locator('.choice').last().boundingBox(), await h.P.locator('.actions').boundingBox()]; assert.ok(x.y + x.height <= y.y + 1, 'all answers are in view') }
     await h.pick(h.P, '17:00'); await h.shot('2-preview'); await h.P.getByRole('button', { name: 'Save' }).click(); assert.equal(await h.sum(), '2h 20m')
-    await h.shot('3-next'); await h.P.locator('.day-map .pin.gap button').click({ position: { x: 20, y: 12 } }); await h.shot('3-gap'); await h.pick(h.P, 'Worked 14:30 to 16:30', 'Save'); await h.P.locator('.peek').click(); await h.shot('3-overlap'); await h.pick(h.P, '14:10', 'Save'); assert.equal(await h.phone(), '4h'); assert.equal(await h.sum(), '4h'); await h.shot('4-done'); assert.equal(await h.P.locator('.pin:not(.settled)').count(), 0)
+    await h.shot('3-next'); await h.pick(h.P, 'Worked 14:30 to 16:30', 'Save'); await h.shot('3-overlap'); await h.pick(h.P, '14:10', 'Save'); assert.equal(await h.phone(), '4h'); assert.equal(await h.sum(), '4h'); await h.shot('4-done')
     assert.match(await h.P.locator('.checked').innerText(), /^Yesterday is checked\s+[\dhm ]+ recorded\s+\$\d+ for Luma Studio$/, 'nothing else on the card'); await h.P.locator('.checked').getByRole('button', { name: 'Close', exact: true }).click(); await h.P.getByRole('button', { name: 'See what changed' }).click(); await h.shot('5-changes'); await h.P.getByRole('button', { name: 'Change: Planned, not recorded' }).click(); await h.pick(h.P, 'Not sure', 'Save'); assert.equal(await h.sum(), '2h')
     await h.P.getByRole('button', { name: 'Undo all changes' }).click(); assert.match(await h.sum(), /^18h/)
   }),
@@ -358,10 +349,10 @@ await Promise.all([
     assert.ok(await h.L.getByText('Same change saved on two devices').isVisible()); assert.equal(await h.phone(), '4h'); await h.shot('1-match')
   }),
   flow('different', W, async (h) => {
-    await h.situation('other time'); await main(h); assert.equal(await h.sum(), '4h'); await h.signal()
-    assert.equal(await h.sum(), '3h 30m'); assert.equal(await h.phone(), '3h 30m'); await h.fixOnPhone(); await h.shot('1-conflict')
+    await h.situation('other time'); await main(h); assert.equal(await h.sum(), '4h'); await h.signal(); assert.deepEqual(await h.p.locator('.sync-card').allInnerTexts(), ['Sync conflict', 'Sync conflict'], 'not called synced')
+    assert.equal(await h.sum(), '3h 30m'); assert.equal(await h.phone(), '3h 30m'); await h.fixOnPhone(); assert.ok(await h.L.getByRole('dialog', { name: 'Sync conflict' }).getByRole('heading', { name: 'Sync conflict' }).isVisible()); assert.equal(await h.P.locator('.conflict-alert').count(), 1); assert.equal(await h.P.locator('.notice').count(), 0, 'one message at a time'); await h.shot('1-conflict')
     await h.pick(h.P, '16:50', 'Save'); assert.equal(await h.sum(), '3h 50m'); assert.equal(await h.phone(), '3h 50m')
-    assert.ok(await h.L.getByText('Conflict resolved on another device').isVisible())
+    assert.ok(await h.L.getByText('Conflict resolved on another device').isVisible()); assert.equal(await h.L.getByText('Sync conflict').count(), 0)
   }),
   flow('neither', W, async (h) => {
     await h.situation('other time'); await main(h); await h.signal(); await h.L.getByRole('button', { name: 'Neither is correct' }).click()

@@ -3,8 +3,8 @@ import { Button, CloseButton } from '@mantine/core'
 import { IconBell, IconCalendar, IconCalendarStats, IconChartBar, IconCheck, IconChecklist, IconChevronDown, IconChevronLeft, IconChevronRight, IconCircleCheck, IconClock, IconDots, IconFileInvoice, IconFolder, IconLayoutSidebar, IconList, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconReceipt, IconSettings, IconSparkles, IconTag, IconTimeline, IconUmbrella, IconUser, IconUsers } from '@tabler/icons-react'
 import { aboutToday, NoticeCard } from './Notice'
 import { TodayHello, TodayWork, type TodayPhase } from './Today'
-import { problem } from './YesterdayPage'
-import { alerts, calendar, waitingFor, Review, type ReviewState } from './Review'
+import { problem } from './Question'
+import { ConflictAlert, SYNC_CONFLICT, alerts, calendar, waitingFor, Review, type ReviewState } from './Review'
 import { Timeline } from './Timeline'
 import { focusQuestion } from './focus'
 import { Invite } from './Invite'
@@ -124,6 +124,7 @@ export function Desktop({ r, now, open, setOpen, late, hello, endHello }: { hell
   const fixed = settled(state)
   const finished = fixed && !r.editing
   useEffect(() => { if (finished && open === 'yesterday') focusQuestion(box.current) }, [finished, open])
+  const clash = r.asking === 'conflict'
   const asksTimer = r.active === 'timer' && r.asking === 'question'
   return (
     <>
@@ -133,11 +134,11 @@ export function Desktop({ r, now, open, setOpen, late, hello, endHello }: { hell
       {open === 'today' && <TodayModal r={r} notice={n && aboutToday(n) && notice} onClose={close} />}
       {open === 'yesterday' && (
         <div className="veil" {...outside(close)}>
-          <div className={hello ? 'modal opening' : finished ? 'modal opening finished' : 'modal'} ref={box} role="dialog" aria-label="Check yesterday" onKeyDown={(e) => e.key === 'Escape' && close()}>
+          <div className={hello ? 'modal opening' : finished ? 'modal opening finished' : 'modal'} ref={box} role="dialog" aria-label={clash ? SYNC_CONFLICT : 'Check yesterday'} onKeyDown={(e) => e.key === 'Escape' && close()}>
             {hello && <Hello text="Yesterday’s work needs a review" note={<em className="pill">{alerts(r.left)}</em>} turn="yesterday" onDone={() => { endHello(); setTimeout(() => focusQuestion(r.root.current)) }} />}
             {finished && <Checked r={r} online={state.phone.online} linked={r.linked} onDone={close} />}
             <div className="top" inert={hello || finished}>
-              <div><h2>{fixed ? 'Yesterday' : 'Check yesterday'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>
+              <div><h2>{clash ? SYNC_CONFLICT : fixed ? 'Yesterday' : 'Check yesterday'}</h2><p>Tuesday, December 22 · {CLIENT}, ${RATE}/h</p></div>
               <div className="sum">
                 {fixed && <span className="pill ok"><IconCheck size={14} aria-hidden="true" />Checked</span>}
                 <div className="total"><Total value={dur(shown)} className={fixed ? '' : 'off'} /><i className="dot" aria-hidden="true" /><Total tag="span" value={money(shown)} className={fixed ? 'money' : 'money off'} /></div>
@@ -147,7 +148,7 @@ export function Desktop({ r, now, open, setOpen, late, hello, endHello }: { hell
             <div className="work" inert={hello || finished}>
               <Timeline noPlan={noPlan} onPlan={setNoPlan} onLive={setLive} {...calendar(r)} center={asksTimer ? [TIMER_START, MIDNIGHT] : r.active && CENTER[r.active]} active={r.active ? FOCUS[r.active] : null}
                 flags={waitingFor(r).filter((k) => k !== r.active)} picked={null} onPick={r.pick} pinLabel={(k) => problem(k, r.disputed.includes(k), now).title} settled={r.settled} onChange={r.go} adjust={r.adjusting} onAdjust={r.adjust} />
-              <div className="panel">{n && !aboutToday(n) && notice}{!finished && <Review r={r} />}{!fixed && <Button className="skip" variant="default" onClick={close}>Skip</Button>}</div>
+              <div className="panel">{clash ? <ConflictAlert /> : n && !aboutToday(n) && notice}{!finished && <Review r={r} />}{!fixed && <Button className="skip" variant="default" onClick={close}>Skip</Button>}</div>
             </div>
           </div>
         </div>

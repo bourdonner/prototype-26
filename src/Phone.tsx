@@ -2,12 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@mantine/core'
 import { IconAntennaBars5, IconAntennaBarsOff, IconCalendar, IconChartBar, IconChecklist, IconChevronDown, IconClockFilled, IconCloudOff, IconPlayerStopFilled, IconPlus, IconSettings, IconSparkles } from '@tabler/icons-react'
 import { aboutToday, NoticeCard } from './Notice'
-import { TodayPage } from './Today'
 import { Lock } from './Lock'
 import { Invite } from './Invite'
 import { elapsed, EndSheet, LiveActivity } from './Nudge'
-import { YesterdayPage } from './YesterdayPage'
-import { HomeSimple, TodaySimple, YesterdaySimple } from './PhoneSimple'
+import { TodayPage, YesterdayPage } from './PhoneCheck'
 import { Sync, type ReviewState } from './Review'
 import { clock, dur, GAP, nameOf, planned, TIMER_START, when, type Entry } from './model'
 
@@ -25,7 +23,7 @@ function DayList({ r }: { r: ReviewState }) {
   )
 }
 
-export function Phone({ simple, r, now, greet, sync, late }: { simple: boolean; late: number; sync: React.ReactNode; r: ReviewState; now: number; greet: boolean }) {
+export function Phone({ r, now, greet, sync, late }: { late: number; sync: React.ReactNode; r: ReviewState; now: number; greet: boolean }) {
   const [open, setOpen] = useState<'yesterday' | 'today' | 'invite' | null>(null)
   const [details, setDetails] = useState(false)
   const [locked, setLocked] = useState(greet)
@@ -53,11 +51,9 @@ export function Phone({ simple, r, now, greet, sync, late }: { simple: boolean; 
   const offline = !online && <p className="ph-offline"><IconCloudOff size={16} aria-hidden="true" />{unsent.length ? 'No connection. Changes are saved on this device and will sync when it reconnects.' : 'No connection. This data may be out of date.'}</p>
   const clockText = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
   return (
-    <section className={simple ? 'phone b' : 'phone'} aria-label="Phone">
+    <section className="phone" aria-label="Phone">
       <div className="ph-status"><span>{time}</span><i aria-hidden="true" />{online ? <IconAntennaBars5 size={18} aria-label="Signal" /> : <IconAntennaBarsOff size={18} aria-label="No signal" />}</div>
       <div className="ph-app" inert={page || locked} aria-hidden={page || locked}>
-        {simple ? <HomeSimple r={r} offline={offline} notice={!page && notice} onToday={() => show('today')} onYesterday={(all) => show('yesterday', all)}
-          timer={nudge ? nudge.status !== 'ended' ? { name: nudge.block.label, time: elapsed(nudge, late), onEnd: () => setEnding(true) } : null : running ? { name: nameOf(r.record, 'timer'), time: clockText, onEnd: endTimer } : null} /> : <>
         <div className="ph-head">
           <div><small>Freelancer</small><b>My workspace <IconChevronDown size={16} /></b></div><IconPlus size={24} /><IconSettings size={22} />
           <div className="ph-seg"><b>List</b><span>Pomodoro</span></div>
@@ -90,16 +86,13 @@ export function Phone({ simple, r, now, greet, sync, late }: { simple: boolean; 
             {!r.left && <Sync on={online} here={online} />}
           </div>
         </div>
-        </>}
         <div className="ph-tabs">
           <b><IconClockFilled size={22} />{nudge && nudge.status !== 'ended' ? dur(late - nudge.block.start) : running ? dur(now - TIMER_START) : 'Timer'}</b><span><IconCalendar size={22} />Calendar</span><span><IconChecklist size={22} />Tasks</span><span><IconChartBar size={22} />Reports</span><span><IconSparkles size={22} />Ask</span>
         </div>
       </div>
       {open === 'invite' && !r.todaySeen && <Invite r={r} onOpen={() => show('today')} onClose={close} />}
-      {simple && open === 'yesterday' && <YesterdaySimple key={details ? 'details' : 'check'} hello={hello} endHello={() => setHello(false)} r={r} online={online} offline={offline} notice={state.notice.phone && !aboutToday(state.notice.phone) && notice} details={details} onClose={close} />}
-      {simple && open === 'today' && <TodaySimple r={r} offline={offline} notice={state.notice.phone && aboutToday(state.notice.phone) && notice} onClose={close} />}
-      {!simple && open === 'yesterday' && <YesterdayPage key={details ? 'details' : 'check'} hello={hello} endHello={() => setHello(false)} r={r} now={now} online={online} offline={offline} notice={state.notice.phone && !aboutToday(state.notice.phone) && notice} details={details} setDetails={setDetails} onClose={close} />}
-      {!simple && open === 'today' && <TodayPage r={r} offline={offline} notice={state.notice.phone && aboutToday(state.notice.phone) && notice} onClose={close} />}
+      {open === 'yesterday' && <YesterdayPage key={details ? 'details' : 'check'} hello={hello} endHello={() => setHello(false)} r={r} online={online} offline={offline} notice={state.notice.phone && !aboutToday(state.notice.phone) && notice} details={details} onClose={close} />}
+      {open === 'today' && <TodayPage r={r} offline={offline} notice={state.notice.phone && aboutToday(state.notice.phone) && notice} onClose={close} />}
       {greet && !locked || !greet ? activity(true) : null}
       {ending && nudge && nudge.status !== 'ended' && <EndSheet nudge={nudge} at={late} device="phone" dispatch={dispatch} onClose={() => setEnding(false)} />}
       {sync}

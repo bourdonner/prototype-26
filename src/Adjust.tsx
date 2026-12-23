@@ -8,8 +8,6 @@ export type Live = { edge: Edge; at: number } | null
 type Handle = { edge: Edge; label: string; at: number; min: number; max: number; set: boolean; /** Why the edge stops at each limit */ stop?: [string, string] }
 
 
-const TIP: Record<Key, string> = { timer: 'Set end time', overlap: 'Set switch time', gap: 'Set hours' }
-
 /** The entries as they would be with the edge where it is now. */
 export function withLive(entries: Entry[], live: Live): Entry[] {
   if (!live) return entries
@@ -29,7 +27,7 @@ function handles(k: Key, entries: Entry[]): Handle[] {
 }
 
 /** An edge to drag, or to move with the arrow keys. Nothing is committed until it is released. */
-export function Grip({ edge, label, at, min, max, set, y, px, step, snap, live, setLive, commit, length, tip, stop, say = when }: Handle & { y: (min: number) => number; px: number; step: number; snap: number; live: Live; setLive: (v: Live) => void; commit: (edge: Edge, at: number) => void; length: number; tip?: string; say?: (min: number) => string }) {
+export function Grip({ edge, label, at, min, max, set, y, px, step, snap, live, setLive, commit, length, stop, say = when }: Handle & { y: (min: number) => number; px: number; step: number; snap: number; live: Live; setLive: (v: Live) => void; commit: (edge: Edge, at: number) => void; length: number; say?: (min: number) => string }) {
   const drag = useRef<{ y: number; at: number; scale: number } | null>(null)
   const moving = live?.edge === edge
   /** The limit the edge was pushed against. It stays long enough to be read. */
@@ -57,7 +55,6 @@ export function Grip({ edge, label, at, min, max, set, y, px, step, snap, live, 
         }}
         onPointerUp={() => { drag.current = null; if (live) { commit(live.edge, live.at); setLive(null) } }}
         onPointerCancel={() => { drag.current = null; setLive(null) }}><i aria-hidden="true" /></div>
-      {tip && !set && !live && <em aria-hidden="true">{tip}</em>}
       {moving && <b aria-hidden="true">{say(at)}{length > 0 && ` · ${dur(length)}`}</b>}
       {held !== null && stop && <strong className="limit" role="alert">{stop[held]}</strong>}
     </li>
@@ -65,7 +62,7 @@ export function Grip({ edge, label, at, min, max, set, y, px, step, snap, live, 
 }
 
 /** Lets the open question be answered on the timeline: drag an edge, or click a time. It fills in the answer, and Save still decides. */
-export function Adjust({ k, entries, y, px, live, setLive, onAdjust, tips }: { tips?: boolean; k: Key; entries: Entry[]; y: (min: number) => number; px: number; live: Live; setLive: (v: Live) => void; onAdjust: (a: Answer) => void }) {
+export function Adjust({ k, entries, y, px, live, setLive, onAdjust }: { k: Key; entries: Entry[]; y: (min: number) => number; px: number; live: Live; setLive: (v: Live) => void; onAdjust: (a: Answer) => void }) {
   const [hover, setHover] = useState<number | null>(null)
   const list = handles(k, entries)
   const snap = px > 4 ? 1 : 5
@@ -85,11 +82,11 @@ export function Adjust({ k, entries, y, px, live, setLive, onAdjust, tips }: { t
   return (
     <>
       <li className="area" data-adjust={k} style={{ top: y(area.from), height: (area.to - area.from) * px }} onClick={(e) => click(timeAt(e))}
-        onPointerMove={(e) => e.pointerType === 'mouse' && !e.currentTarget.closest('.phone') && setHover(round(timeAt(e), area.from, area.to))} onPointerLeave={() => setHover(null)} />
+        onPointerMove={(e) => e.pointerType === 'mouse' && setHover(round(timeAt(e), area.from, area.to))} onPointerLeave={() => setHover(null)} />
       {guide && <li className="guide" aria-hidden="true" style={{ top: y(hover) }}><b>{clock(hover)}</b></li>}
       {list.map((h) => {
         const length = k === 'timer' ? h.at - TIMER_START : k === 'gap' ? list[1].at - list[0].at : 0
-        return <Grip key={h.edge} {...h} y={y} px={px} step={1} snap={snap} live={live} setLive={setLive} commit={commit} length={length} tip={tips && h.edge !== 'from' ? TIP[k] : undefined} />
+        return <Grip key={h.edge} {...h} y={y} px={px} step={1} snap={snap} live={live} setLive={setLive} commit={commit} length={length} />
       })}
     </>
   )

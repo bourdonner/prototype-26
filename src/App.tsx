@@ -38,8 +38,6 @@ export default function App() {
   const [now, setNow] = useState(MORNING)
   const [kind, setKind] = useState<Scenario>('online')
   const [run, setRun] = useState(0)
-  // Two layouts of the phone, to choose one
-  const [layout, setLayout] = useState('A')
   const [view, setView] = useState<View>('both')
   const [open, setNowOpen] = useState<Check | null>(null)
   const [hello, setHello] = useState(false)
@@ -67,14 +65,13 @@ export default function App() {
           data={[{ value: 'online', label: 'Phone online' }, { value: 'clean', label: 'No problems yesterday' }, { value: 'over', label: 'Timer past its planned end' }, { value: 'same', label: 'Phone ended the timer offline: same time' }, { value: 'different', label: 'Phone ended the timer offline: other time' }]} />
         <Switch size="sm" label="Phone has signal" checked={state.phone.online} onChange={(e) => dispatch({ type: 'online', online: e.currentTarget.checked, at: Math.floor(now) })} />
         <Button size="xs" variant="default" leftSection={<IconRefresh size={14} />} onClick={() => start(kind)}>Start over</Button>
-        <SegmentedControl size="xs" aria-label="Phone layout" value={layout} onChange={setLayout} data={[{ value: 'A', label: 'Phone A' }, { value: 'B', label: 'Phone B' }]} />
         <SegmentedControl className="tabs" size="xs" aria-label="Screens" value={shown} onChange={(v) => setView(v as View)} data={[...(narrow ? [] : [{ value: 'both', label: 'Both' }]), { value: 'laptop', label: 'Laptop' }, { value: 'phone', label: 'Phone' }]} />
       </header>
       <main className={`stage${narrow ? ' narrow' : ''}`} data-view={shown} data-syncing={sync.busy || undefined}>
         <section className="laptop" aria-label="Laptop" ref={screen.ref} style={screen.box}>
           <div className="screen" style={screen.inner}><Desktop hello={hello} endHello={() => setHello(false)} r={laptop} now={now} open={open} setOpen={setOpen} late={late} />{seen && <BrowserNudge nudge={seen} at={late} device="laptop" dispatch={dispatch} />}{sync.card('laptop')}</div>
         </section>
-        <Phone simple={layout === 'B'} key={run + layout} late={late} greet={kind === 'online' || kind === 'clean' || kind === 'over'} r={phone} now={now} sync={sync.card('phone')} />
+        <Phone key={run} late={late} greet={kind === 'online' || kind === 'clean' || kind === 'over'} r={phone} now={now} sync={sync.card('phone')} />
       </main>
     </>
   )

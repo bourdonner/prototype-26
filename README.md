@@ -11,10 +11,10 @@ The laptop page and the phone app behind the check are modelled on the time trac
 ## What to try
 Use the dark bar at the top. It is not part of the product.
 
-1. **Phone online.** The phone opens yesterday as a calendar, with the flagged items marked on it. Tap an item on the calendar, or the sheet below it, to answer. Check today uses the same page and the same calendar. Planned and Recorded are two pages. It opens on Recorded, and a swipe goes from one to the other. The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
-2. **No problems yesterday.** Check yesterday does not open. Check today does.
+1. **Phone online.** The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
+2. **No problems yesterday.** Check yesterday does not open. Check today is offered.
 3. **Phone ended the timer offline: same time.** Check yesterday with 17:00, then turn the phone's signal on. The two edits join.
-4. **Phone ended the timer offline: other time.** Do the same. Now both devices ask which time is right.
+4. **Phone ended the timer offline: other time.** Do the same. Both devices show "Sync conflict" and ask which time is right.
 5. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.
 
 ## Speaking to the AI
@@ -23,7 +23,7 @@ A floating button in Check today opens a chat. Say or type a change, for example
 The voice is real where the browser supports it (Chrome, Edge, Safari), in English. The browser may send the audio to its own speech service. The understanding is a stand-in: `src/plan.ts` handles a small set of requests with rules, with no AI model behind it. A real version would put a model there and keep the same proposal step.
 
 ## Answering on the timeline
-Click an entry to open its question. Drag the edge, or click a time, to set the answer. The form shows the same answer, and only Save changes the record. Arrow keys move an edge by one minute.
+On the laptop, click an entry to open its question. Drag the edge, or click a time, to set the answer. The form shows the same answer, and only Save changes the record. Arrow keys move an edge by one minute.
 
 ## Two tasks in one block
 When a planned block names two tasks, such as "Blog images and newsletter", Check today proposes a split. It also does this for a block added by voice. The proposal starts at half and half because nothing says how long each task takes. It reads the name with a rule, not with an AI model.
@@ -32,20 +32,20 @@ When a planned block names two tasks, such as "Blog images and newsletter", Chec
 The tracker shows the week as planned next to recorded, and always draws what is saved. An answer saved on any device moves the blocks here. Nothing depends on the checks: a skipped item stays marked on its block, and any block can be clicked, dragged and undone. A block opens its settings and its problem together, next to it. The icon on a block opens only the problem. The page is never dimmed for that. "Hide previously planned" leaves only what was recorded on past days.
 
 ## Setting a time
-Three ways, one control. Click a time to open the wheel, or just type: the active part is highlighted and two digits move on to the minutes. Or drag the edge on the calendar.
+Three ways, one control. Click a time to open the wheel, or just type: the active part is highlighted and two digits move on to the minutes. On the laptop, the edge on the calendar can also be dragged.
 
 ## First words
 Check yesterday first appears as a small card with one sentence, then opens in full. It can be skipped at any moment, and a click goes straight on. The sun and the moon turn back a day for yesterday and ahead to tonight for today. When each check is done they return to now, with a check mark. With reduced motion there is no movement.
 
 ## Sync
-The device that saves shows its change at once. The other one keeps what it had until the change arrives, and both show a small "Syncing devices" panel, then "All devices synced". Offline, the panel says that it is not synced. The delay is simulated: there is no server.
+The device that saves shows its change at once. The other one keeps what it had until the change arrives, and both show a small "Syncing devices" panel, then "All devices synced". Offline, the panel says that the changes are saved and will sync when the device reconnects. The delay is simulated: there is no server.
 
 ## Check today
-The plan sits on the calendar. Click a block to drag its edges, set the times on a wheel or remove it. Voice proposals show on the calendar as highlighted blocks before they are applied. Every change can be undone.
+On the laptop the plan sits on the calendar. Click a block to drag its edges, set the times on a wheel or remove it. Voice proposals show on the calendar as highlighted blocks before they are applied. Every change can be undone.
 
 ## Two checks
 - **Check yesterday** opens only when something was flagged or two devices disagree.
-- **Check today** opens once a day, on whichever device comes first, with the hours planned for today. When both apply, yesterday comes first.
+- **Check today** is offered once a day in a small card at the bottom of the screen, on whichever device comes first. It never opens by itself. When both apply, yesterday comes first.
 - Neither shows information about the other. The calendar of yesterday ends at midnight, even when an entry does not.
 
 ## Rules the record follows
@@ -88,8 +88,8 @@ A forgotten timer is cheaper to catch while it runs. Twenty minutes after the pl
 
 Both are simulated here. In a real product the notification would come from the browser extension, and the Live Activity from the iOS app. Choose "Timer past its planned end" in the prototype controls to see it.
 
-## Two phone layouts
-"Phone A" keeps the calendar behind every question. "Phone B" asks one thing at a time and only shows the part of the day it is about. Both use the same record and rules.
+## The phone
+The checks ask one thing at a time and only show the part of the day it is about. "Later" goes to the next question. Check today is a list, and a task opens on its own page. A first version kept the whole calendar behind every question and was too much for a small screen. The record and the rules are the same as on the laptop.
 
 ## When something is not possible
 It is blocked, and the reason shows in the same place: the limit of a dragged edge, a time that has passed, the AI without a connection. A day without a plan says so.
