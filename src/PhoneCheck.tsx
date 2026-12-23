@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@mantine/core'
-import { IconCheck, IconChevronLeft, IconSparkles, IconX } from '@tabler/icons-react'
-import { alerts, Ask, calendar, ConflictAlert, Review, waitingFor, type ReviewState } from './Review'
+import { IconChevronLeft, IconSparkles, IconX } from '@tabler/icons-react'
+import { CheckMark } from './Check'
+import { alerts, Ask, calendar, ConflictAlert, OfflineNote, Review, waitingFor, type ReviewState } from './Review'
 import { Checked } from './Checked'
 import { Hello } from './Hello'
 import { Total } from './Total'
@@ -38,13 +39,13 @@ function Strip({ r, k }: { r: ReviewState; k: Key }) {
 function Saved({ onUndo, onEnd }: { onUndo: () => void; onEnd: () => void }) {
   const [held, setHeld] = useState(false)
   useEffect(() => { if (held) return; const t = setTimeout(onEnd, 6000); return () => clearTimeout(t) }, [held])
-  return <div className="day-toast" role="status" onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}><IconCheck size={18} aria-hidden="true" />Saved<button onClick={onUndo}>Undo</button></div>
+  return <div className="day-toast" role="status" onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}><CheckMark size={24} />Saved<button onClick={onUndo}>Undo</button></div>
 }
 
-type Page = { r: ReviewState; online: boolean; offline: React.ReactNode; notice: React.ReactNode; onClose: () => void }
+type Page = { r: ReviewState; online: boolean; offline: React.ReactNode; onClose: () => void }
 
 /** Check yesterday: the part of the day in question on top, its answers below. */
-export function YesterdayPage({ r, online, offline, notice, details, onClose, hello, endHello }: Page & { details: boolean; hello: boolean; endHello: () => void }) {
+export function YesterdayPage({ r, online, offline, details, onClose, hello, endHello }: Page & { details: boolean; hello: boolean; endHello: () => void }) {
   const { active } = r, waiting = waitingFor(r), done = !active && !details
   // The last answer saved here can be taken back on its own.
   const [last, setLast] = useState<Key | null>(null), saved = last && r.record[last]?.by === 'phone' && !r.disputed.includes(last) ? last : null
@@ -53,7 +54,8 @@ export function YesterdayPage({ r, online, offline, notice, details, onClose, he
   return (
     <section className="day-page" aria-label="Check yesterday" ref={r.root} onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
       {hello && r.left > 0 && <Hello text="Yesterday’s work needs a review" note={<em className="pill">{alerts(r.left)}</em>} turn="yesterday" onDone={() => { endHello(); setTimeout(() => focusQuestion(r.root.current)) }} />}
-      {done && <Checked r={r} online={online} linked={online} notice={notice} onDone={onClose} />}
+      {done && <Checked r={r} onDone={onClose} />}
+      {done && !online && <OfflineNote here={false} />}
       <header className="s-top" inert={done}>
         <button className="s-x" aria-label={r.left ? 'Close and finish later' : 'Close'} onClick={onClose}><IconX size={24} /></button>
         {!details && <div className="steps-bar" role="img" aria-label={`${KEYS.length - r.left} of ${KEYS.length} checked`}>{KEYS.map((k) => <i key={k} className={!waiting.includes(k) ? 'past' : k === active ? 'here' : ''} />)}</div>}
@@ -61,9 +63,9 @@ export function YesterdayPage({ r, online, offline, notice, details, onClose, he
       </header>
       {offline}
       <div className="ph-scroll s-body" inert={done} tabIndex={-1}>
-        {r.asking === 'conflict' ? <ConflictAlert titled /> : !done && notice}
+        {r.asking === 'conflict' && <ConflictAlert k={r.active} titled />}
         {details && !active && <h2 tabIndex={-1} data-question>Changes</h2>}
-        {active && <Strip r={r} k={active} />}
+        {active && r.asking !== 'conflict' && <Strip r={r} k={active} />}
         {details ? <Review r={r} /> : active && <div key={active} className="s-ask"><Ask r={r} onSave={setLast} onLater={waiting.length > 1 ? next : undefined} /></div>}
       </div>
       {!done && !details && saved && !r.current && <Saved key={saved} onUndo={() => { setLast(null); r.clear(saved) }} onEnd={() => setLast(null)} />}
@@ -71,8 +73,19 @@ export function YesterdayPage({ r, online, offline, notice, details, onClose, he
   )
 }
 
+/** The block of the suggestion, alone. It follows the answer, like the one of Check yesterday. */
+function SplitStrip({ t }: { t: ReturnType<typeof useToday> }) {
+  const b = t.block!, from = b.start, to = b.end, parts = t.choice && t.choice !== 'one' ? t.draft().filter((p) => p.id === b.id || p.id === `${b.id}-2`) : [b]
+  return (
+    <div className="strip" aria-hidden="true">
+      {parts.map((p) => <div key={p.id} className="strip-row"><p><b>{p.label}</b><span>{clock(p.start)} to {clock(p.end)}</span></p><div><i className={t.choice ? 'draft' : ''} style={{ left: `${((p.start - from) / (to - from)) * 100}%`, width: `${((p.end - p.start) / (to - from)) * 100}%` }} /></div></div>)}
+      <p className="strip-ends"><span>{clock(from)}</span><span>{clock(to)}</span></p>
+    </div>
+  )
+}
+
 /** Check today: the plan as a list. A task opens on its own page. */
-export function TodayPage({ r, offline, notice, onClose }: Omit<Page, 'online'>) {
+export function TodayPage({ r, offline, onClose }: Omit<Page, 'online'>) {
   const t = useToday(r, false)
   const [phase, setPhase] = useState<TodayPhase>('work'), still = phase !== 'work'
   const draft = [...t.draft()].sort((a, b) => a.start - b.start), sum = planned(draft)
@@ -86,8 +99,7 @@ export function TodayPage({ r, offline, notice, onClose }: Omit<Page, 'online'>)
       </header>
       {offline}
       <div className="ph-scroll s-body" inert={still} tabIndex={-1}>
-        {t.block ? <Form key={t.block.id} t={t} /> : <>
-          {notice}
+        {t.block ? <>{t.mode === 'split' && <SplitStrip t={t} />}<div className="s-ask"><Form key={t.block.id} t={t} /></div></> : <>
           <div className="s-title"><h2 tabIndex={-1} data-question>Today</h2><p>{dur(sum)} planned, {money(sum)} for {CLIENT}</p></div>
           <Undo t={t} /><Nothing t={t} />
           <ul className="agenda" aria-label="Planned today">{draft.map((b) => {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as m from '../src/model.ts'
+import * as pile from '../src/stack.ts'
 import { interpret, splitBlock, twoTasks } from '../src/plan.ts'
 
 const at = m.MORNING
@@ -142,4 +143,23 @@ test('a task past its planned end is asked about, and only an answer ends it', (
   const sample = m.reduce(m.initial(), { type: 'preview' })
   assert.equal(m.reduce(sample, { type: 'nudge', status: 'quiet' }).nudge, null, 'a sample leaves no trace')
   assert.deepEqual(sample.cloud, m.initial().cloud)
+})
+
+test('any number of entries at the same time can be told apart', () => {
+  const [one, two, ...more] = pile.groups(pile.PILE); assert.deepEqual([one.length, two.length, more.length], [3, 4, 0])
+  assert.deepEqual(pile.contested(two).map((s) => s.ids.length), [2, 3, 4, 3, 2])
+  // The entry that began last counts, and a longer one goes on after it. No minute is counted twice, and none is lost.
+  const a = pile.settle(pile.PILE, one, pile.lastStarted(one)), all = pile.settle(a, two, pile.lastStarted(two))
+  assert.deepEqual(a.filter((p) => p.id === 'design').map((p) => [p.start, p.end]), [[540, 600], [660, 690]]); assert.equal(pile.groups(all).length, 0); assert.equal(pile.sum(all), 150 + 45 + 180)
+  // One entry counts. The others may still overlap, and that is asked next.
+  const rest = pile.settle(pile.PILE, two, pile.only('blog')); assert.equal(rest.find((p) => p.id === 'blog')!.end, 960); assert.equal(pile.groups(rest).length, 2)
+  // Same start and end, ten times over
+  const same = Array.from({ length: 10 }, (_, i) => ({ id: String(i), label: String(i), start: 60, end: 120 })); assert.equal(pile.lanes(same).get(same[9])![1], 10); assert.equal(pile.sum(pile.settle(same, pile.groups(same)[0], pile.lastStarted(same))), 60)
+})
+
+test('two devices that answered apart either merge or conflict, for any alert', () => {
+  for (const k of [...m.KEYS, 'all'] as const) {
+    const n = k === 'all' ? 3 : 1, meet = (how: 'merged' | 'conflict') => run(m.scenario(`${k}-${how}`), online(true))
+    const one = meet('merged'), two = meet('conflict'); assert.equal(one.notice.laptop?.kind, 'match'); assert.equal(m.conflictKeys(one.conflicts).length, 0); assert.equal(sum(one), 240); assert.equal(m.conflictKeys(two.conflicts).length, n); assert.ok(sum(two) < 240 || k === 'overlap' || k === 'all')
+  }
 })

@@ -46,7 +46,7 @@ export function Phone({ r, now, greet, sync, late }: { late: number; sync: React
     else if (!r.todaySeen) later('invite', 500)
   }
   const endTimer = () => { show('yesterday', !!r.record.timer); if (r.record.timer) r.go('timer') }
-  const notice = state.notice.phone && <NoticeCard key={state.notice.phone.kind} notice={state.notice.phone} device="phone" state={state}
+  const notice = state.notice.phone && <NoticeCard key={JSON.stringify(state.notice.phone)} notice={state.notice.phone} device="phone" state={state}
     onUndo={() => r.act({ type: 'undo', by: 'phone', at })} onRedo={() => r.act({ type: 'redo', by: 'phone', at })} onDismiss={() => dispatch({ type: 'dismiss', device: 'phone' })} />
   const offline = !online && <p className="ph-offline"><IconCloudOff size={16} aria-hidden="true" />{unsent.length ? 'No connection. Changes are saved on this device and will sync when it reconnects.' : 'No connection. This data may be out of date.'}</p>
   const clockText = `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
@@ -60,7 +60,6 @@ export function Phone({ r, now, greet, sync, late }: { late: number; sync: React
         </div>
         <div className="ph-scroll" tabIndex={0}>
           {offline}
-          {!page && notice}
           {nudge && nudge.status !== 'ended' && (
             <div className="ph-card">
               <p>{nudge.block.label}, since {clock(nudge.block.start)}</p>
@@ -91,10 +90,11 @@ export function Phone({ r, now, greet, sync, late }: { late: number; sync: React
         </div>
       </div>
       {open === 'invite' && !r.todaySeen && <Invite r={r} onOpen={() => show('today')} onClose={close} />}
-      {open === 'yesterday' && <YesterdayPage key={details ? 'details' : 'check'} hello={hello} endHello={() => setHello(false)} r={r} online={online} offline={offline} notice={state.notice.phone && !aboutToday(state.notice.phone) && notice} details={details} onClose={close} />}
-      {open === 'today' && <TodayPage r={r} offline={offline} notice={state.notice.phone && aboutToday(state.notice.phone) && notice} onClose={close} />}
+      {open === 'yesterday' && <YesterdayPage key={details ? 'details' : 'check'} hello={hello} endHello={() => setHello(false)} r={r} online={online} offline={offline} details={details} onClose={close} />}
+      {open === 'today' && <TodayPage r={r} offline={offline} onClose={close} />}
       {greet && !locked || !greet ? activity(true) : null}
       {ending && nudge && nudge.status !== 'ended' && <EndSheet nudge={nudge} at={late} device="phone" dispatch={dispatch} onClose={() => setEnding(false)} />}
+      {(!greet || !locked) && state.notice.phone && (open === 'yesterday' ? !aboutToday(state.notice.phone) && r.asking !== 'conflict' : open !== 'today' || aboutToday(state.notice.phone)) && notice}
       {sync}
       {greet && <Lock gone={!locked} left={r.left} running={r.open.includes('timer')} first={r.today[0]} ahead={planned(r.today)} showToday={!r.todaySeen} online={online} activity={locked && activity(false)} time={time} onOpen={() => setLocked(false)} />}
     </section>

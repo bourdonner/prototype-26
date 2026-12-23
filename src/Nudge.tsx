@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, CloseButton, Group } from '@mantine/core'
-import { IconCheck, IconClockFilled } from '@tabler/icons-react'
+import { IconClockFilled } from '@tabler/icons-react'
+import { CheckMark } from './Check'
 import { clock, dur, MIDNIGHT as DAY, OVER, type Action, type Device, type Nudge } from './model'
 import { TimeWheel } from './Wheel'
 
@@ -37,7 +38,7 @@ function Result({ nudge, onUndo }: { nudge: Nudge; onUndo: () => void }) {
   const still = nudge.status === 'still'
   return (
     <div className="nd-result" role="status">
-      {still ? <Sun /> : <i className="nd-ok"><IconCheck size={20} stroke={3} aria-hidden="true" /></i>}
+      {still ? <Sun /> : <CheckMark size={64} full />}
       <p><b>{still ? 'Keep going!' : `Ended at ${clock(nudge.end!)}`}</b><span>{still ? `${nudge.block.label}, timer running` : `${dur(nudge.end! - nudge.block.start)} recorded`}</span></p>
       {!still && <Button size="xs" variant="subtle" onClick={onUndo}>Undo</Button>}
     </div>

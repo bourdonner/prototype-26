@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconPencil } from '@tabler/icons-react'
 import { Adjust, withLive, type Live } from './Adjust'
 import type { Answer } from './Question'
+import { Why } from './Why'
 import { PlanToggle } from './PlanSwitch'
-import { total, clock, dur, MIDNIGHT, PLAN, GAP, OVERLAP, plannedIn, TIMER_START, when, type Entry, type Key } from './model'
+import { total, clock, dur, MIDNIGHT, PLAN, GAP, OVERLAP, plannedIn, TIMER_START, when, type Device, type Entry, type Key } from './model'
 
 const START = 12 * 60 + 45
 /** Pixels per minute. The stretch being asked about sets the zoom, so a long timer never shrinks a 20 minute problem. */
@@ -21,7 +22,7 @@ type Props = {
   /** How much of the height the centre may take, from 0 to 1 */
   fill?: number
   /** Flagged items that can be tapped, like pins on a map */
-  flags?: Key[]; picked?: Key | null; onPick?: (k: Key) => void; pinLabel?: (k: Key) => string
+  flags?: Key[]; picked?: Key | null; onPick?: (k: Key) => void; pinLabel?: (k: Key) => string; pinWhy?: (k: Key) => string
   /** Answered items. Tapping one opens it to be changed. */
   settled?: Key[]; onChange?: (k: Key) => void
   /** The question being answered, when it can be answered here too */
@@ -30,11 +31,16 @@ type Props = {
   noPlan?: boolean; onPlan?: (v: boolean) => void
   /** The total while an edge is being dragged, and null after it. */
   onLive?: (total: number | null) => void
+  /** Two devices answered differently: the day each answer gives, side by side, in place of planned and recorded */
+  versus?: Versus | null; onSide?: (d: Device) => void
 }
+export type Version = { from: Device; name: string; entries: Entry[]; empty: { from: number; to: number; text: string } | null }
+type Versus = { k: Key; sides: [Version, Version]; side: Device | null }
 const NAME: Record<Key, string> = { timer: 'Client call', overlap: 'Homepage layout and Homepage copy', gap: '14:30 to 16:30' }
 
 /** One day only. An entry that goes past midnight is cut there, and what comes after belongs to the next day. */
-export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel, settled = [], onChange, adjust, onAdjust, noPlan, onPlan, onLive }: Props) {
+export function Timeline({ entries: all, preview, disputedText, focus, active, center, dropped: left, fill, flags = [], picked, onPick, pinLabel, pinWhy, settled = [], onChange, adjust, onAdjust, noPlan: hidden, onPlan, onLive, versus, onSide }: Props) {
+  const noPlan = hidden && !versus
   const [live, setLive] = useState<Live>(null)
   const box = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
@@ -80,10 +86,14 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
   const pin = (k: Key) => { const [from, to] = k === 'timer' ? [TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? MIDNIGHT] : k === 'gap' ? [GAP.from, GAP.to] : [OVERLAP.from, OVERLAP.to]; const h = Math.max(44, (to - from) * px); return k === 'overlap' ? { top: y((from + to) / 2) - h / 2, height: h } : { top: y(from) + air, height: h - air * 2 } }
   const own = (k: Key) => (k === 'overlap' ? { top: y(a.start), height: (b.end - a.start) * px } : pin(k))
   const forgotten = active?.includes('gap') && focus?.text === 'Nothing recorded'
+  // What was empty stays one moment longer, only to fade behind the time that takes its place.
+  const [before, setBefore] = useState(focus)
+  if (focus && focus !== before && JSON.stringify(focus) !== JSON.stringify(before)) setBefore(focus)
+  const hole = focus ?? before, filled = !focus || live?.edge === 'from' || live?.edge === 'to'
   const planned = (
     <ul className="tl-col tl-plan" aria-label="Planned" aria-hidden={noPlan || undefined}>
       {PLAN.map((p) => (
-        <li key={p.id} className={`block plan${tone(p.id)}${(p.end - p.start) * px < 58 ? ' short' : ''}`} style={{ top: y(p.start) + air, height: (p.end - p.start) * px - air * 2 }}>
+        <li key={p.id} className={`block plan${tone(p.id)}${(p.end - p.start) * px < 58 ? ' short' : ''}${(p.end - p.start) * px - air * 2 < 46 ? ' faded' : ''}`} style={{ top: y(p.start) + air, height: (p.end - p.start) * px - air * 2 }}>
           <strong>{p.label}</strong><span>{clock(p.start)} to {clock(p.end)}</span>
         </li>
       ))}
@@ -91,14 +101,14 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
   )
   const recorded = (
     <ul className="tl-col" aria-label="Recorded">
-      {focus && <li className={`hole${focus.text === 'Nothing recorded' ? '' : ' answered'}${tone('gap')}`} style={{ top: y(focus.from) + air, height: (focus.to - focus.from) * px - air * 2 }}>{!forgotten ? focus.text : plannedIn(focus.from, focus.to).map((p) => (
-        <div key={p.id} className="ghost-plan" data-short={(p.end - p.start) * px < 74 || undefined} style={{ top: (p.start - focus.from) * px + 4, height: (p.end - p.start) * px - air * 2 - 9 }}><strong>{p.label}</strong><span>Planned {clock(p.start)} to {clock(p.end)}</span><span>Not recorded</span></div>
+      {hole && <li aria-hidden={filled || undefined} className={`hole${filled ? ' gone' : ''}${hole.text === 'Nothing recorded' ? '' : ' answered'}${tone('gap')}`} style={{ top: y(hole.from) + air, height: (hole.to - hole.from) * px - air * 2 }}>{hole.text !== 'Nothing recorded' || (focus && !forgotten) ? hole.text : plannedIn(hole.from, hole.to).map((p) => (
+        <div key={p.id} className="ghost-plan" data-short={(p.end - p.start) * px < 74 || undefined} style={{ top: (p.start - hole.from) * px + 4, height: (p.end - p.start) * px - air * 2 - 9 }}><strong>{p.label}</strong><span>Planned {clock(p.start)} to {clock(p.end)}</span><span>Not recorded</span></div>
       ))}</li>}
       {entries.map((e) => {
         const lane = lanes && (e.id === 'a' || e.id === 'b') ? e.id : ''
         const height = Math.max(14, (e.end - e.start) * px - air * 2)
         return (
-          <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.over && 'over', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 58 && 'short'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + air, height }}>
+          <li key={e.id} className={['block', 'rec', lane && `lane-${lane}`, e.running && 'running', e.over && 'over', e.disputed && 'disputed', preview.includes(e.id) && 'preview', height < 58 && 'short', height < 46 && 'faded'].filter(Boolean).join(' ') + tone(e.id)} style={{ top: y(e.start) + air, height }}>
             <strong>{e.label}</strong>
             <span>{e.running ? `16:30, still running` : e.disputed ? disputedText?.[e.id] : `${clock(e.start)} to ${when(e.until)}`}{!e.disputed && !lane && <i className="len"> · {dur(e.until - e.start)}</i>}</span>
             {height > 80 && e.source === 'added' && <span className="src"><IconPencil size={14} aria-hidden="true" />Added manually</span>}
@@ -110,16 +120,31 @@ export function Timeline({ entries: all, preview, disputedText, focus, active, c
       {<li className={lanes ? `twice${tone('a')}` : 'twice gone'} aria-hidden={!lanes} style={{ top: y(b.start), height: Math.max(0, a.end - b.start) * px }}><span>{lanes && `${dur(a.end - b.start)} counted twice`}</span></li>}
       {onChange && settled.filter((k) => k !== 'timer' || entries.some((e) => e.id === 'timer')).map((k) => <li key={k} className="pin settled" style={own(k)}><button aria-label={`Adjust: ${NAME[k]}`} onClick={() => onChange(k)} /></li>)}
       {adjust && onAdjust && <Adjust key={adjust} k={adjust} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={onAdjust} />}
-      {onPick && flags.map((k) => <li key={k} className={`pin ${k}${k === picked ? ' on' : ''}`} style={pin(k)}><button aria-label={`Check: ${pinLabel?.(k)}`} onClick={() => onPick(k)}><i aria-hidden="true">!</i></button></li>)}
+      {onPick && flags.map((k) => <li key={k} className={`pin ${k}${k === picked ? ' on' : ''}`} style={pin(k)}><button aria-label={`Check: ${pinLabel?.(k)}`} onClick={() => onPick(k)}><Why title={pinLabel?.(k) ?? ''} text={pinWhy?.(k)} /></button></li>)}
     </ul>
   )
+  const version = (v: Version) => {
+    const mine = v.entries.filter((e) => (versus!.k === 'overlap' ? e.id === 'a' || e.id === 'b' : e.id === versus!.k)), from = v.empty?.from ?? mine[0]?.start ?? 0, to = v.empty?.to ?? Math.min(MIDNIGHT, mine.at(-1)?.end ?? 0)
+    const quiet = versus!.side && versus!.side !== v.from
+    return (
+      <ul key={v.from} className="tl-col version" aria-label={v.name} data-quiet={quiet || undefined}>
+        {v.empty && <li className="hole answered now" style={{ top: y(v.empty.from) + air, height: (v.empty.to - v.empty.from) * px - air * 2 }}>{v.empty.text}</li>}
+        {v.entries.map((e) => {
+          const end = Math.min(e.end, MIDNIGHT), height = Math.max(14, (end - e.start) * px - air * 2)
+          return <li key={e.id} className={`block rec${e.running ? ' running' : ''}${e.disputed ? ' disputed' : ''}${height < 58 ? ' short' : ''}${height < 46 ? ' faded' : ''}${tone(e.id)}`} style={{ top: y(e.start) + air, height }}><strong>{e.label}</strong><span>{e.disputed ? 'Two answers' : e.running ? `${clock(e.start)}, still running` : `${clock(e.start)} to ${when(e.end)}`}{!e.disputed && !e.running && <i className="len"> · {dur(e.end - e.start)}</i>}</span></li>
+        })}
+        <li className="pick-side" style={{ top: y(from) + air, height: (to - from) * px - air * 2 }}><button aria-label={`Select: ${v.name}`} aria-pressed={versus!.side === v.from} onClick={() => onSide?.(v.from)} /></li>
+        {v === versus!.sides[1] && onPick && flags.map((k) => <li key={k} className={`pin ${k}`} style={pin(k)}><button aria-label={`Check: ${pinLabel?.(k)}`} onClick={() => onPick(k)}><Why title={pinLabel?.(k) ?? ''} text={pinWhy?.(k)} /></button></li>)}
+      </ul>
+    )
+  }
   return (
-    <div className={`tl${live ? ' dragging' : ''}${noPlan ? ' no-plan' : ''}`}>
-      <div className="tl-head"><span /><span><span aria-hidden="true">Planned</span>{onPlan && !noPlan && <PlanToggle hidden={false} onChange={onPlan} />}</span><span><span aria-hidden="true">Recorded</span>{onPlan && noPlan && <PlanToggle hidden onChange={onPlan} />}</span></div>
+    <div className={`tl${versus ? ' versus' : ''}${live ? ' dragging' : ''}${noPlan ? ' no-plan' : ''}`}>
+      <div className="tl-head"><span />{versus ? versus.sides.map((v) => <span key={v.from} aria-hidden="true">{v.name}</span>) : <><span><span aria-hidden="true">Planned</span>{onPlan && !noPlan && <PlanToggle hidden={false} onChange={onPlan} />}</span><span><span aria-hidden="true">Recorded</span>{onPlan && noPlan && <PlanToggle hidden onChange={onPlan} />}</span></>}</div>
       <div className="tl-scroll" ref={box} tabIndex={0} role="group" aria-label="Timeline">
         {room > 0 && <div className="tl-body" style={{ height: y(last) }}>
           <div className="tl-hours" aria-hidden="true">{hours.map((t) => <span key={t} className={t % 60 ? 'minor' : ''} style={{ top: y(t) }}>{clock(t)}</span>)}</div>
-          {planned}{recorded}
+          {versus ? versus.sides.map(version) : <>{planned}{recorded}</>}
         </div>}
       </div>
     </div>

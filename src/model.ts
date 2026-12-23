@@ -248,11 +248,20 @@ export function reduce(s: State, a: Action): State {
   }
 }
 
-export type Scenario = 'online' | 'clean' | 'over' | 'same' | 'different'
+export type Scenario = 'online' | 'clean' | 'over' | 'same' | 'different' | Both
+/** Two devices answered the same alerts apart, and one of them was offline. */
+type Both = `${Key | 'all'}-${'merged' | 'conflict'}`
+export const meets = (kind: string): kind is Both => /-(merged|conflict)$/.test(kind)
 /** Offline cases start with the timer already ended on the phone, at 8:40, before it could sync. */
 export function scenario(kind: Scenario): State {
   const s = initial()
   if (kind === 'online') return s
+  if (meets(kind)) {
+    const [on, how] = kind.split('-'), keys = KEYS.filter((k) => on === 'all' || on === k), mine = { by: 'laptop' as const, at: h(24 + 9, 5) }, theirs = { by: 'phone' as const, at: h(24 + 8, 40), offline: true }
+    const day: Day = { timer: { ...mine, end: PLANNED_END }, overlap: { ...mine, switchAt: OVERLAP.to }, gap: { ...mine, kind: 'worked', ...GAP, note: '' } }, other: Day = how === 'merged' ? { timer: { ...day.timer!, ...theirs }, overlap: { ...day.overlap!, ...theirs }, gap: { ...day.gap!, ...theirs } } : { timer: { ...theirs, end: h(16, 50) }, overlap: { ...theirs, switchAt: OVERLAP.from }, gap: { ...theirs, kind: 'off' } }
+    const only = (d: Day | null) => Object.fromEntries(KEYS.map((k) => [k, keys.includes(k) ? d && d[k] : day[k]])) as unknown as Day
+    return { ...s, cloud: day, todaySeen: true, phone: { ...s.phone, online: false, base: only(null), view: only(other), pending: keys, todaySeen: true } }
+  }
   if (kind === 'clean' || kind === 'over') {
     const stamp = { by: 'laptop' as const, at: PLANNED_END }
     const day: Day = { timer: { ...stamp, end: PLANNED_END }, overlap: { ...stamp, switchAt: OVERLAP.to }, gap: { ...stamp, kind: 'worked', ...GAP, note: 'Homepage design' } }

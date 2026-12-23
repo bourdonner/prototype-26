@@ -4,7 +4,7 @@ import { TimeWheel } from './Wheel'
 import { useSuggestion } from './suggest'
 import { clock, dur, when, GAP, LONG_TIMER, OVERLAP, PLANNED_END, TIMER_START, type Conflicts, type Device, type Fix, type Key } from './model'
 
-type Option = { value: string; title: string; hint?: string; side?: string }
+type Option = { value: string; title: string; hint?: string; side?: string; /** Where the answer comes from, above it */ tag?: string; bar?: React.ReactNode }
 export type Answer = { key: 'timer'; end: number | null | 'running' } | { key: 'overlap'; switchAt: number } | { key: 'gap'; kind: 'worked'; from: number; to: number; note: string } | { key: 'gap'; kind: 'off' | 'unsure' }
 
 /** What was found, in one line. The answers say the rest. */
@@ -35,7 +35,7 @@ const COPY: Record<Key, { options: Option[] }> = {
   },
 }
 
-function Choices({ options, value, onChange, label, name, extra }: { options: Option[]; value: string; onChange: (v: string) => void; label: string; name: string; extra?: (v: string) => React.ReactNode }) {
+export function Choices({ options, value, onChange, label, name, extra }: { options: Option[]; value: string; onChange: (v: string) => void; label: string; name: string; extra?: (v: string) => React.ReactNode }) {
   return (
     <Radio.Group value={value} onChange={onChange} name={name} aria-label={label}>
       <Stack gap={8}>
@@ -43,7 +43,7 @@ function Choices({ options, value, onChange, label, name, extra }: { options: Op
           <div key={o.value}>
             <Radio.Card value={o.value} className="choice">
               <Radio.Indicator />
-              <span className="choice-text"><b>{o.title}</b>{o.hint && <small>{o.hint}</small>}</span>
+              <span className="choice-text">{o.tag && <small className="choice-tag">{o.tag}</small>}<b>{o.title}</b>{o.hint && <small>{o.hint}</small>}{o.bar}</span>
               {o.side && <span className="choice-side">{o.side}</span>}
             </Radio.Card>
             {value === o.value && extra?.(o.value)}
@@ -113,7 +113,7 @@ export function Question({ k, onDraft, onAnswer, effect, onCancel, onLater, devi
   )
 }
 /** Restarts the shake on every try. */
-const shake = (form: HTMLElement) => {
+export const shake = (form: HTMLElement) => {
   const el = form.querySelector('[role=radiogroup]')
   if (!el) return
   el.classList.remove('is-shaking'); void (el as HTMLElement).offsetWidth
@@ -129,9 +129,16 @@ export const CONFLICT: Record<Key, string> = {
   overlap: 'Two switch times saved',
   gap: 'Two answers saved',
 }
+/** What one answer does to the day. The two bars share a scale, so the difference can be seen. */
+function AnswerBar({ fix, other }: { fix: Fix; other: Fix }) {
+  const ends = [fix, other].map((f) => ('end' in f && typeof f.end === 'number' ? f.end : 0)), on = (f: Fix) => 'end' in f && f.end === 'running'
+  const [from, to] = 'end' in fix ? [TIMER_START, Math.max(TIMER_START + 30, ...ends) + (on(fix) || on(other) ? 30 : 0)] : 'switchAt' in fix ? [13 * 60, 14 * 60 + 30] : [GAP.from, GAP.to]
+  const parts = 'end' in fix ? (fix.end === null ? [] : [[from, fix.end === 'running' ? to : fix.end]]) : 'switchAt' in fix ? [[from, fix.switchAt], [fix.switchAt, to]] : fix.kind === 'worked' ? [[fix.from, fix.to]] : []
+  return <span className="answer-bar" aria-hidden="true">{parts.map(([a, b], i) => <i key={i} style={{ left: `${((a - from) / (to - from)) * 100}%`, width: `${((b - a) / (to - from)) * 100}%` }} />)}</span>
+}
+
 /** Same question on both devices. Neither version wins by being newer. */
-export function Conflict({ k, conflicts, device, onChoose, onOther, onLater }: { onLater?: () => void; k: Key; conflicts: Conflicts; device: Device; onChoose: (from: Device) => void; onOther: () => void }) {
-  const [value, setValue] = useState('')
+export function Conflict({ k, conflicts, device, value, onPick, onChoose, onOther, onLater }: { value: string; onPick: (from: Device) => void; onLater?: () => void; k: Key; conflicts: Conflicts; device: Device; onChoose: (from: Device) => void; onOther: () => void }) {
   const [tried, setTried] = useState(false)
   const pair = conflicts[k]!
   const title = CONFLICT[k]
@@ -139,12 +146,13 @@ export function Conflict({ k, conflicts, device, onChoose, onOther, onLater }: {
     const f = pair[d] as Fix
     const time = 'end' in f ? (f.end === 'running' ? 'Still running' : f.end === null ? 'Remove this entry' : when(f.end)) : 'switchAt' in f ? clock(f.switchAt) : f.kind === 'worked' ? `Worked ${clock(f.from)} to ${clock(f.to)}` : f.kind === 'off' ? 'Not worked' : 'Not sure'
     const side = 'end' in f ? (f.end === 'running' ? undefined : dur((f.end ?? TIMER_START) - TIMER_START)) : 'kind' in f && f.kind === 'worked' ? dur(f.to - f.from) : undefined
-    return { value: d, title: time, hint: `Saved on ${d === device ? 'this' : 'another'} device at ${clock(f.at)}${f.offline ? ', offline' : ''}`, side }
+    return { value: d, title: time, tag: `${d === device ? 'This' : 'Another'} device · ${clock(f.at)}${f.offline ? ' · Offline' : ''}`, side, bar: device === 'phone' && <AnswerBar fix={f} other={pair[d === 'laptop' ? 'phone' : 'laptop'] as Fix} /> }
   }
   return (
     <form data-conflict className={tried && !value ? 'question bad' : 'question'} noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (value) onChoose(value as Device); else shake(e.currentTarget) }}>
       <h2 tabIndex={-1} data-question>{title}</h2>
-      <Choices options={[row('laptop'), row('phone')]} value={value} onChange={(v) => { setValue(v); setTried(false) }} name={`conflict-${k}-${device}`} label={title} />
+      {device === 'phone' && <p className="subject">{problem(k, true, 0).text}</p>}
+      <Choices options={device === 'phone' ? [row('phone'), row('laptop')] : [row('laptop'), row('phone')]} value={value} onChange={(v) => { onPick(v as Device); setTried(false) }} name={`conflict-${k}-${device}`} label={title} />
       {tried && !value && <p className="err" role="alert">Select an option.</p>}
       <Group gap={8} mt="md" className="actions">{onLater && <Button size="md" variant="default" onClick={onLater}>Later</Button>}<Button type="submit" size="md" flex={1}>Save</Button></Group>
       <Button variant="subtle" fullWidth mt={4} onClick={onOther}>Neither is correct</Button>

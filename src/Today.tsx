@@ -1,10 +1,12 @@
 import { Hello } from './Hello'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, Group } from '@mantine/core'
-import { IconCalendarOff, IconSparkles } from '@tabler/icons-react'
+import { IconCalendarOff } from '@tabler/icons-react'
 import { Grip, type Edge, type Live } from './Adjust'
 import { Effect, Reminder, type ReviewState } from './Review'
 import { TimeWheel } from './Wheel'
+import { Why } from './Why'
+import { Choices, shake } from './Question'
 import { Voice } from './Voice'
 import { CLIENT, clock, dur, MIDNIGHT as DAY, money, planned, type Block } from './model'
 import { overlapIn, splitBlock, twoTasks } from './plan'
@@ -20,12 +22,14 @@ export function useToday(r: ReviewState, auto: boolean) {
   const [picked, setPicked] = useState<string | null>(null)
   const [times, setTimes] = useState<{ from: number; to: number } | null>(null)
   const [cut, setCut] = useState<number | null>(null)
+  /** The answer to the suggestion. Nothing is chosen at first, like in Check yesterday. */
+  const [choice, setChoice] = useState<'' | 'half' | 'other' | 'one'>('')
   // Opens a block as it is, without the suggestion to split it.
   const [whole, setWhole] = useState(false)
   const [proposal, setProposal] = useState<Block[] | null>(null)
   const [chat, setChat] = useState(false)
   const [last, setLast] = useState<{ before: Block[]; after: Block[] } | null>(null)
-  const clear = () => { setTimes(null); setCut(null) }
+  const clear = () => { setTimes(null); setCut(null); setChoice('') }
   // A draft belongs to the plan it was made from.
   useEffect(clear, [plan])
   const block = proposal ? undefined : plan.find((b) => b.id === picked) ?? (auto ? hint : undefined)
@@ -36,6 +40,7 @@ export function useToday(r: ReviewState, auto: boolean) {
   const draft = (live: Live = null): Block[] => {
     if (proposal) return proposal
     if (!block) return plan
+    if (mode === 'split' && choice === 'one') return plan
     if (mode === 'split') return splitBlock(plan, block, live?.at ?? at)
     return plan.map((b) => (b.id === block.id ? { ...b, start: live?.edge === 'from' ? live.at : from, end: live?.edge === 'to' ? live.at : to } : b))
   }
@@ -48,10 +53,10 @@ export function useToday(r: ReviewState, auto: boolean) {
     ? [{ edge: 'switch', label: 'Start of the second task', at: live?.at ?? at, min: block.start + STEP, max: block.end - STEP, stop: ['15m minimum', '15m minimum'] }]
     : [{ edge: 'from', label: `Start of ${block.label}`, at: live?.edge === 'from' ? live.at : from, min: Math.max(lo, Math.ceil(first / STEP) * STEP), max: to - STEP, stop: [`Now ${clock(r.at)}. Earlier has passed`, '15m minimum'] }, { edge: 'to', label: `End of ${block.label}`, at: live?.edge === 'to' ? live.at : to, min: from + STEP, max: hi, stop: ['15m minimum', 'End of the day'] }]
   return {
-    grips, first, chat, setChat, forget: () => setLast(null),
+    choice, choose: (v: 'half' | 'other' | 'one') => { setCut(null); setChoice(v) }, setCut, grips, first, chat, setChat, forget: () => setLast(null),
     r, plan, hint, block, mode, at, from, to, draft, send, save, proposal, setProposal, changed: !!times,
     pick: (id: string | null, asIs = false) => { clear(); if (id) setChat(false); setPicked(id); setWhole(asIs) },
-    move: (edge: Edge, v: number) => (edge === 'switch' ? setCut(v) : setTimes({ from: edge === 'from' ? v : from, to: edge === 'to' ? v : to })),
+    move: (edge: Edge, v: number) => (edge === 'switch' ? (setCut(v), setChoice('other')) : setTimes({ from: edge === 'from' ? v : from, to: edge === 'to' ? v : to })),
     setTimes, undo: last && last.after === plan ? () => { send(last.before, 'Plan change undone'); setLast(null) } : null,
   }
 }
@@ -98,16 +103,16 @@ function Calendar({ t, onTotal }: { t: Today; onTotal: (total: number) => void }
         {room > 0 && <div className="tl-body" style={{ height: y(end) }}>
           <div className="tl-hours" aria-hidden="true">{hours.map((h) => <span key={h} style={{ top: y(h) }}>{clock(h)}</span>)}</div>
           <ul className="tl-col tl-plan" aria-label="Planned" aria-hidden={!review || undefined}>
-            {plan.map((b) => { const height = Math.max(14, (b.end - b.start) * px - air * 2); return <li key={b.id} className={`block plan${height < 46 ? ' short' : ''}${shown.some((s) => s.id === b.id && s.start === b.start && s.end === b.end && s.label === b.label) ? ' away' : ' now'}`} style={{ top: y(b.start) + air, height }}><strong>{b.label}</strong><span>{clock(b.start)} to {clock(b.end)}<i className="len"> · {dur(b.end - b.start)}</i></span></li> })}
+            {plan.map((b) => { const height = Math.max(14, (b.end - b.start) * px - air * 2); return <li key={b.id} className={`block plan${height < 46 ? ' short faded' : ''}${shown.some((s) => s.id === b.id && s.start === b.start && s.end === b.end && s.label === b.label) ? ' away' : ' now'}`} style={{ top: y(b.start) + air, height }}><strong>{b.label}</strong><span>{clock(b.start)} to {clock(b.end)}<i className="len"> · {dur(b.end - b.start)}</i></span></li> })}
           </ul>
           <ul className="tl-col" aria-label={review ? 'Suggestion' : 'Planned today'}>
             {shown.map((b, i) => {
               const height = Math.max(14, (b.end - b.start) * px - air * 2)
-              return <li key={b.id} className={`block plan${lane(b, i)}${height < 46 ? ' short' : ''}${block ? (ours(b) ? ' now' : ' away') : review && same(b) ? ' away' : ''}${same(b) ? '' : ' preview'}`} style={{ top: y(b.start) + air, height }}><strong>{b.label}</strong><span>{clock(b.start)} to {clock(b.end)}<i className="len"> · {dur(b.end - b.start)}</i></span></li>
+              return <li key={b.id} className={`block plan${lane(b, i)}${height < 46 ? ' short faded' : ''}${block ? (ours(b) ? ' now' : ' away') : review && same(b) ? ' away' : ''}${same(b) ? '' : ' preview'}`} style={{ top: y(b.start) + air, height }}><strong>{b.label}</strong><span>{clock(b.start)} to {clock(b.end)}<i className="len"> · {dur(b.end - b.start)}</i></span></li>
             })}
             {t.r.at < end && <li className="now-line" aria-label={`Now, ${clock(t.r.at)}`} style={{ top: y(t.r.at) }} />}
             {t.r.linked && !t.proposal && plan.filter((b) => b.id !== block?.id).map((b) => (
-              <li key={b.id} className={b === t.hint ? 'pin tip' : 'pin settled'} style={{ top: y(b.start) + air, height: Math.max(44, (b.end - b.start) * px - air * 2) }}><button aria-label={`${b === t.hint ? 'Split' : 'Adjust'}: ${b.label}`} onClick={() => t.pick(b.id)}>{b === t.hint && <i aria-hidden="true"><IconSparkles size={14} /></i>}</button></li>
+              <li key={b.id} className={b === t.hint ? 'pin tip' : 'pin settled'} style={{ top: y(b.start) + air, height: Math.max(44, (b.end - b.start) * px - air * 2) }}><button aria-label={`${b === t.hint ? 'Split' : 'Adjust'}: ${b.label}`} onClick={() => t.pick(b.id)}>{b === t.hint && <Why ai title="AI suggestion" text="2 tasks planned in one block" />}</button></li>
             ))}
             {block && grips.map((g) => <Grip key={g.edge} {...g} set y={y} px={px} step={STEP} snap={STEP} say={clock} live={live} setLive={setLive} commit={t.move} length={mode === 'edit' ? grips[1].at - grips[0].at : 0} />)}
           </ul>
@@ -118,16 +123,23 @@ function Calendar({ t, onTotal }: { t: Today; onTotal: (total: number) => void }
 }
 
 export function Form({ t, onCancel }: { t: Today; onCancel?: () => void }) {
-  const { block, mode, plan, r } = t
+  const { block, mode, plan, r } = t, [tried, setTried] = useState(false)
   if (!block) return null
   const next = t.draft(), warn = overlapIn(next)
   if (mode === 'split') {
-    const [first, second] = twoTasks(block)!
+    const [one, two] = twoTasks(block)!, half = Math.round((block.start + block.end) / 2 / STEP) * STEP, title = '2 tasks planned in one block'
     return (
-      <form className="question" data-form="split" onSubmit={(e) => { e.preventDefault(); t.save(next, `${block.label} split into 2 tasks`) }}>
-        <h2 tabIndex={-1} data-question>2 tasks planned in one block</h2>
-        <ul className="halves">{[[first, block.start, t.at], [second, t.at, block.end]].map(([label, a, b]) => <li key={String(label)}><span><b>{label}</b><small>{clock(+a)} to {clock(+b)}</small></span><span>{dur(+b - +a)}</span></li>)}</ul>
-        <Group gap={8} mt="md" className="actions"><Button size="md" variant="default" onClick={() => { r.keep(block.label); t.pick(null) }}>Keep as one</Button><Button type="submit" size="md" flex={1}>Split into 2 tasks</Button></Group>
+      <form className={tried && !t.choice ? 'question bad' : 'question'} data-form="split" noValidate onSubmit={(e) => {
+        e.preventDefault(); setTried(true)
+        if (t.choice === 'one') { r.keep(block.label); t.pick(null) } else if (t.choice) t.save(next, `${block.label} split into 2 tasks`); else shake(e.currentTarget)
+      }}>
+        <h2 tabIndex={-1} data-question>{title}</h2>
+        <Choices label={title} name={`split-${r.device}`} value={t.choice} onChange={(v) => { setTried(false); t.choose(v as 'half') }}
+          options={[{ value: 'half', title: `Split at ${clock(half)}`, hint: `${one}, then ${two}` }, { value: 'other', title: 'Split at another time' }, { value: 'one', title: 'Keep as one task' }]}
+          extra={(v) => v === 'other' && <TimeWheel label="Split at" value={t.at - DAY} min={block.start + STEP - DAY} max={block.end - STEP - DAY} why="Each task needs 15m." onChange={(v) => t.setCut(v + DAY)} />} />
+        {tried && !t.choice && <p className="err" role="alert">Select an option.</p>}
+        {t.choice && <div className="effects" role="status"><Effect day="Planned today" from={planned(plan)} to={planned(next)} /></div>}
+        <Group gap={8} mt="md" className="actions"><Button type="submit" size="md" flex={1}>Save</Button></Group>
       </form>
     )
   }
@@ -163,7 +175,7 @@ export function TodayHello({ r, phase, onClose }: { r: ReviewState; phase: Today
   return phase === 'planned' ? <Hello key="planned" text="Today is planned" note={`${dur(total)} · ${money(total)} for ${CLIENT}`} float turn="sunrise" done onDone={onClose} /> : null
 }
 
-export function TodayWork({ r, still, notice, onDone, onTotal }: { onTotal: (total: number) => void; still: boolean; r: ReviewState; notice: React.ReactNode; onDone: () => void }) {
+export function TodayWork({ r, still, onDone, onTotal }: { onTotal: (total: number) => void; still: boolean; r: ReviewState; onDone: () => void }) {
   const t = useToday(r, true)
   const root = useRef<HTMLDivElement>(null), first = useRef(true)
   useEffect(() => { if (first.current) { first.current = false; return } focusQuestion(root.current) }, [t.block?.id])
@@ -171,9 +183,9 @@ export function TodayWork({ r, still, notice, onDone, onTotal }: { onTotal: (tot
     <div className="work" inert={still}>
       <Calendar t={t} onTotal={onTotal} />
       <div className="panel" ref={root}>
-        {notice}
         <Undo t={t} />
         <Nothing t={t} />
+        {t.mode === 'split' && <p className="step">1 suggestion</p>}
         <Form key={t.block?.id} t={t} onCancel={() => t.pick(null)} />
         {!!t.plan.length && <Reminder r={r} />}
         {!t.proposal && <Button size="md" className="finish" variant={t.block ? 'default' : 'filled'} onClick={onDone}>Done</Button>}

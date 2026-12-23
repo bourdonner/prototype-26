@@ -4,6 +4,7 @@ import { IconAlertTriangleFilled, IconArrowBackUp, IconArrowRight, IconCloudChec
 import { Conflict, Question, type Answer } from './Question'
 import { conflictKeys, describe, dur, entries, KEYS, openKeys, GAP, TIMER_START, total, when, type Action, type Day, type Device, type Fix, type Key, type State } from './model'
 import { focusQuestion } from './focus'
+import type { Version } from './Timeline'
 
 const toFix = (a: Answer, by: Device, at: number): Fix => {
   const { key: _key, ...rest } = a
@@ -13,7 +14,7 @@ const SHORT: Record<Key, string> = { timer: 'Timer over 8h', overlap: 'Overlappi
 export const ENTRIES: Record<Key, string[]> = { timer: ['timer'], overlap: ['a', 'b'], gap: ['gap'] }
 
 /** The device that is offline says so. The other one also says that nothing was lost. */
-export const offlineText = (here: boolean) => (here ? 'A device is offline.' : 'Not synced. This device is offline.')
+export const offlineText = (here: boolean) => (here ? 'Another device is offline.' : 'Not synced. This device is offline.')
 export const SYNC_CONFLICT = 'Sync conflict'
 export const SAVED_OFFLINE = 'Changes are saved and will sync when it reconnects.'
 
@@ -24,6 +25,8 @@ export const Sync = ({ on, here }: { on: boolean; here: boolean }) => (
     {on ? 'All devices synced' : <span>{offlineText(here)}{here && ` ${SAVED_OFFLINE}`}</span>}
   </p>
 )
+/** A card of its own below Yesterday is checked, only when something is not synced. */
+export const OfflineNote = ({ here }: { here: boolean }) => <div className="offline-note"><Sync on={false} here={here} /></div>
 export const Effect = ({ day, from, to }: { day: string; from: number; to: number }) => (
   <p className="effect">{day} {dur(from) === dur(to) ? <b className="same">{dur(to)}, no change</b> : <><span>{dur(from)}</span><IconArrowRight size={16} aria-label="becomes" /><b>{dur(to)}</b></>}</p>
 )
@@ -33,6 +36,7 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
   const [editing, setEditing] = useState<Key | null>(null)
   const [draft, setDraft] = useState<Answer | null>(null)
   const [pulled, setPulled] = useState<Answer | null>(null)
+  const [picked, setSide] = useState<{ key: Key; from: Device } | null>(null)
   const [kept, setKept] = useState<string[]>([])
   const moved = useRef(false)
   const root = useRef<HTMLDivElement>(null)
@@ -70,6 +74,8 @@ export function useReview(state: State, dispatch: (a: Action) => void, now: numb
     /** An answer set on the timeline. It fills the form and saves nothing. */
     kept, keep: (label: string) => setKept((v) => [...v, label]),
     adjust: setPulled, pulled,
+    /** In a conflict, the answer chosen in the list or on the timeline, before it is saved. */
+    side: asking === 'conflict' && picked?.key === active ? picked.from : null, setSide: (from: Device) => active && setSide({ key: active, from }),
     /** Which question the timeline can answer now. */
     adjusting: asking === 'question' ? active : null,
     settled: KEYS.filter((k) => record[k] && !disputed.includes(k) && k !== active),
@@ -84,7 +90,14 @@ export type ReviewState = ReturnType<typeof useReview>
 export function calendar(r: ReviewState) {
   const { timer } = r.state.conflicts, call = r.list.find((e) => e.id === 'timer'), gap = r.day.gap?.kind
   const ends = timer && [timer.laptop.end, timer.phone.end].map((e) => (e === null ? 'removed' : e === 'running' ? 'still running' : when(e))).join(' or ')
+  const k = r.active, both = k && r.asking === 'conflict' ? r.conflicts[k] : null, other: Device = r.device === 'laptop' ? 'phone' : 'laptop'
+  const version = (from: Device): Version => {
+    const fix = both![from], day = { ...r.record, [k!]: fix } as Day
+    const text = 'kind' in fix ? (fix.kind === 'off' ? 'Not worked' : fix.kind === 'unsure' ? 'Not sure, not counted' : '') : 'end' in fix && fix.end === null ? 'Entry removed' : ''
+    return { from, name: from === r.device ? 'This device' : 'Another device', entries: entries(day, r.at, r.disputed.filter((d) => d !== k)).sort((a, b) => a.start - b.start), empty: text ? { ...(k === 'timer' ? { from: TIMER_START, to: TIMER_START + 30 } : GAP), text } : null }
+  }
   return {
+    versus: both && { k: k!, sides: [version(other), version(r.device)] as [Version, Version], side: r.side },
     entries: r.list, preview: r.current ? ENTRIES[r.current.key] : [], disputedText: { timer: `Ends ${ends}, not counted`, gap: 'Two answers, not counted' },
     dropped: r.active === 'timer' && r.asking === 'question' && !call?.running ? [call?.end ?? TIMER_START, r.at] as [number, number] : null,
     focus: gap === 'worked' || r.disputed.includes('gap') ? null : { ...GAP, text: gap === 'off' ? 'Not worked' : gap === 'unsure' ? 'Not sure, not counted' : 'Nothing recorded' },
@@ -96,8 +109,8 @@ export const waitingFor = (r: ReviewState) => KEYS.filter((k) => (r.open.include
 export const alerts = (n: number) => (n === 1 ? '1 alert' : `${n} alerts`)
 
 /** Takes the place of the other messages while two devices disagree. The laptop already says the name in its header. */
-export const ConflictAlert = ({ titled }: { titled?: boolean }) => (
-  <div className="conflict-alert" role="status"><IconAlertTriangleFilled size={20} aria-hidden="true" /><p>{titled && <b>{SYNC_CONFLICT}</b>}Two devices saved different answers. Not added to the total.</p></div>
+export const ConflictAlert = ({ k, titled }: { k: Key | null; titled?: boolean }) => (
+  <div className="conflict-alert" role="status"><IconAlertTriangleFilled size={20} aria-hidden="true" /><p>{titled && <b>{SYNC_CONFLICT}</b>}Two devices saved different answers.{k !== 'overlap' && ' Time excluded from the total until resolved.'}</p></div>
 )
 
 export function Reminder({ r }: { r: ReviewState }) {
@@ -113,7 +126,7 @@ export function Reminder({ r }: { r: ReviewState }) {
 export function Ask({ r, onSave, onLater }: { r: ReviewState; onSave?: (k: Key | null) => void; onLater?: () => void }) {
   const { active, asking, device, saved } = r
   if (!active) return null
-  if (asking === 'conflict') return <Conflict key={active} k={active} conflicts={r.conflicts} device={device} onLater={onLater} onOther={() => r.go(active)} onChoose={(from) => { onSave?.(null); r.act({ type: 'choose', key: active, from, by: device, at: r.at }) }} />
+  if (asking === 'conflict') return <Conflict key={active} k={active} conflicts={r.conflicts} device={device} value={r.side ?? ''} onPick={r.setSide} onLater={onLater} onOther={() => r.go(active)} onChoose={(from) => { onSave?.(null); r.act({ type: 'choose', key: active, from, by: device, at: r.at }) }} />
   return (
     <Question key={active + (r.editing ? '-edit' : '')} pulled={r.pulled} k={active} now={r.at} device={device} note={!r.editing ? undefined : r.disputed.includes(active) ? undefined : `Saved: ${describe(active, r.record).after}`} onDraft={r.setDraft} onAnswer={(a) => { onSave?.(active); r.answer(a) }} onCancel={r.editing ? () => r.go(null) : undefined} onLater={r.editing ? undefined : onLater}
       effect={r.current && <div className="effects" role="status"><Effect day="Yesterday" from={saved} to={r.next} /></div>} />

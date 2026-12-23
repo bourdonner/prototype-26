@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Button, CloseButton } from '@mantine/core'
-import { IconCheck, IconLayersIntersect, IconSparkles } from '@tabler/icons-react'
+import { Button, CloseButton, Tooltip } from '@mantine/core'
+import { IconLayersIntersect } from '@tabler/icons-react'
+import { CheckMark } from './Check'
 import { Adjust, Grip, withLive, type Live } from './Adjust'
 import { Ask, calendar, waitingFor, type ReviewState } from './Review'
+import { Why } from './Why'
 import { Form, useToday } from './Today'
 import { Total } from './Total'
 import { PlanSwitch } from './PlanSwitch'
@@ -127,6 +129,8 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
   }, [!!chosen, covered])
 
   const height = (from: number, to: number) => Math.max(14, (to - from) * px - 2)
+  /** Too short for its two lines: the text fades at the bottom, and a click shows all of it. */
+  const fade = (from: number, to: number) => (height(from, to) < 24 ? ' faded tiny' : height(from, to) < 42 ? ' faded' : '')
   const place = (from: number, to: number) => ({ top: y(from) + 1, height: height(from, to) })
   /** Where the icon of each problem sits */
   const span = (k: Key) => (k === 'timer' ? [TIMER_START, entries.find((e) => e.id === 'timer')?.end ?? DAY] : k === 'gap' ? [GAP.from, GAP.to] : [a.start, b.end])
@@ -172,7 +176,7 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
       <div className="wk-row wk-heads">
         <span />
         {head(OTHERS[0])}
-        <div className="wk-head" data-head="yesterday"><b>22</b><span>Tue<small>{twice && !live && <IconLayersIntersect size={14} role="img" aria-label="Overlapping entries" />}{!r.left && <IconCheck size={14} role="img" aria-label="Checked" />}<Total value={dur(r.saved)} /> / {dur(PLANNED)}</small></span>
+        <div className="wk-head" data-head="yesterday"><b>22</b><span>Tue<small>{twice && !live && <Tooltip classNames={{ tooltip: "why" }} label="Overlapping entries, 20m counted twice" withArrow><IconLayersIntersect size={14} role="img" aria-label="Overlapping entries" /></Tooltip>}{!r.left && <CheckMark size={14} label="Checked" />}<Total value={dur(r.saved)} /> / {dur(PLANNED)}</small></span>
           {r.left ? <Button size="xs" onClick={onReview}>Check yesterday, {r.left} left</Button> : <PlanSwitch hidden={noPlan} onChange={setNoPlan} />}</div>
         <div className="wk-head is-today" data-head="today"><b>23</b><span>Wed<small><strong>{task ? dur(task.until - task.start) : '0m'}</strong> / {dur(planned(r.today))}</small></span><Button size="xs" variant="default" onClick={onToday}>Check today</Button></div>
         {OTHERS.slice(1).map(head)}
@@ -182,12 +186,12 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
           <div className="wk-hours" aria-hidden="true">{HOURS.map((h) => <span key={h} style={{ top: y(h) }}>{clock(h)}</span>)}</div>
           {empty(OTHERS[0])}
           <div className="wk-day" data-day="yesterday">
-            <ul aria-label="Planned yesterday" aria-hidden={noPlan || undefined}>{PLAN.map((p) => <li key={p.id} className={`block plan${tone(entry === p.id)}`} style={place(p.start, p.end)}><strong>{p.label}</strong><span>{clock(p.start)} – {clock(p.end)}</span></li>)}{!covered && !noPlan && PLAN.map((p) => hit(p.id, `${p.label}, planned`, p.start, p.end, () => details(p.id)))}</ul>
+            <ul aria-label="Planned yesterday" aria-hidden={noPlan || undefined}>{PLAN.map((p) => <li key={p.id} className={`block plan${fade(p.start, p.end)}${tone(entry === p.id)}`} style={place(p.start, p.end)}><strong>{p.label}</strong><span>{clock(p.start)} – {clock(p.end)}</span></li>)}{!covered && !noPlan && PLAN.map((p) => hit(p.id, `${p.label}, planned`, p.start, p.end, () => details(p.id)))}</ul>
             <ul aria-label="Recorded yesterday">
               {cal.focus && !entries.some((e) => e.id === 'gap') && <li className={`hole${cal.focus.text === 'Nothing recorded' ? '' : ' answered'}${tone(key === 'gap')}`} style={place(cal.focus.from, cal.focus.to)}>{cal.focus.text}</li>}
               {entries.map((e) => {
                 const lane = twice && (e.id === 'a' || e.id === 'b') ? ` lane-${e.id}` : ''
-                return <li key={e.id} className={`block rec${height(e.start, e.end) < 24 ? ' tiny' : ''}${lane}${e.running ? ' running' : ''}${e.disputed ? ' disputed' : ''}${e.until > DAY ? ' over' : ''}${cal.preview.includes(e.id) ? ' preview' : ''}${tone(isKey(e.id))}`} style={place(e.start, e.end)}>
+                return <li key={e.id} className={`block rec${fade(e.start, e.end)}${lane}${e.running ? ' running' : ''}${e.disputed ? ' disputed' : ''}${e.until > DAY ? ' over' : ''}${cal.preview.includes(e.id) ? ' preview' : ''}${tone(isKey(e.id))}`} style={place(e.start, e.end)}>
                   <strong>{e.label}</strong><span>{e.disputed ? cal.disputedText[e.id as 'timer' | 'gap'] : e.running ? '16:30, still running' : `${clock(e.start)} – ${when(e.until)}`}</span>
                   {!e.disputed && !lane && height(e.start, e.end) > 60 && <span>{dur(e.until - e.start)}</span>}
                   {e.until > DAY && !e.disputed && <span className="past">Continues after midnight</span>}
@@ -197,15 +201,15 @@ export function Week({ late, r, now, covered, onReview, onToday, noPlan, setNoPl
               <li className={twice ? 'twice' : 'twice gone'} aria-hidden={!twice} style={{ top: y(b.start), height: Math.max(0, a.end - b.start) * px }}><span>{twice && `${dur(a.end - b.start)} counted twice`}</span></li>
               {!covered && entries.map((e) => hit(e.id, e.id === 'gap' ? `${e.label}, ${clock(e.start)} to ${clock(e.end)}` : e.label, e.start, e.end, () => details(e.id), twice && (e.id === 'a' || e.id === 'b') ? ` lane-${e.id}` : ''))}
               {!covered && !entries.some((e) => e.id === 'gap') && hit('gap', '14:30 to 16:30, not recorded', GAP.from, GAP.to, () => details('gap'))}
-              {!covered && flags.filter((k) => k !== key).map((k) => { const [from, to] = span(k); return <li key={k} className={`pin ${k}`} style={{ top: y(from), height: (to - from) * px }}><button aria-label={`Check: ${problem(k, r.disputed.includes(k), now).title}`} onClick={() => check(k)}><i aria-hidden="true">!</i></button></li> })}
+              {!covered && flags.filter((k) => k !== key).map((k) => { const [from, to] = span(k); return <li key={k} className={`pin ${k}`} style={{ top: y(from), height: (to - from) * px }}><button aria-label={`Check: ${problem(k, r.disputed.includes(k), now).title}`} onClick={() => check(k)}><Why {...problem(k, r.disputed.includes(k), now)} /></button></li> })}
               {key && r.adjusting === key && <Adjust key={key} k={key} entries={entries} y={y} px={px} live={live} setLive={setLive} onAdjust={entry ? r.setDraft : r.adjust} />}
             </ul>
           </div>
           <div className="wk-day is-today" data-day="today">
             <ul aria-label="Planned today">
-              {today.map((x) => <li key={x.id} className={`block plan${tone(!!block && (x.id === block.id || x.id === `${block.id}-2`))}${kept(x) ? '' : ' preview'}`} style={place(x.start, x.end)}><strong>{x.label}</strong><span>{clock(x.start)} – {clock(x.end)}</span></li>)}
+              {today.map((x) => <li key={x.id} className={`block plan${fade(x.start, x.end)}${tone(!!block && (x.id === block.id || x.id === `${block.id}-2`))}${kept(x) ? '' : ' preview'}`} style={place(x.start, x.end)}><strong>{x.label}</strong><span>{clock(x.start)} – {clock(x.end)}</span></li>)}
               {!covered && r.today.map((x) => x.id !== block?.id && hit(x.id, x.label, x.start - DAY, x.end - DAY, () => openToday(x.id, true)))}
-              {!covered && t.hint && t.hint.id !== block?.id && <li className="pin tip" style={{ top: y(t.hint.start - DAY), height: (t.hint.end - t.hint.start) * px }}><button aria-label={`Split: ${t.hint.label}`} onClick={() => openToday(t.hint!.id, false)}><i aria-hidden="true"><IconSparkles size={14} /></i></button></li>}
+              {!covered && t.hint && t.hint.id !== block?.id && <li className="pin tip" style={{ top: y(t.hint.start - DAY), height: (t.hint.end - t.hint.start) * px }}><button aria-label={`Split: ${t.hint.label}`} onClick={() => openToday(t.hint!.id, false)}><Why ai title="AI suggestion" text="2 tasks planned in one block" /></button></li>}
               {block && t.grips(live, DAY, DAY * 2 - 1).map((g) => <Grip key={g.edge} {...g} set y={(m) => y(m - DAY)} px={px} step={15} snap={15} say={clock} live={live} setLive={setLive} commit={t.move} length={t.mode === 'edit' ? t.to - t.from : 0} />)}
             </ul>
             <ul aria-label="Recorded today">

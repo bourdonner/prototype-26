@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ActionIcon, Button, CloseButton, Group, TextInput } from '@mantine/core'
-import { IconArrowRight, IconArrowUp, IconCheck, IconMicrophone, IconPlayerStopFilled, IconSparkles } from '@tabler/icons-react'
+import { IconArrowRight, IconArrowUp, IconMicrophone, IconPlayerStopFilled, IconSparkles } from '@tabler/icons-react'
+import { CheckMark } from './Check'
 import { VoiceBeam } from 'voice-glow'
 import { dur, planned, type Block } from './model'
 import { interpret, type Reading } from './plan'
@@ -107,7 +108,7 @@ function Card({ m, p, current, onApply, onDiscard, onUndo }: { m: Message; p: Pr
   const before = planned(p.before), after = planned(p.next), over = m.state && m.state !== 'open' && m.state !== 'applied' ? ENDED[m.state] : ''
   return (
     <div className={over ? 'msg voice-plan past' : 'msg voice-plan'} role="group" aria-label="Proposed change">
-      <b>{m.state === 'open' ? 'Proposed change, not applied' : over || <><IconCheck size={18} stroke={3} aria-hidden="true" />Plan updated</>}</b>
+      <b>{m.state === 'open' ? 'Proposed change, not applied' : over || <><CheckMark size={22} />Plan updated</>}</b>
       <ul>{p.changes.map((c) => <li key={c.id}>{c.before && <s>{c.before}</s>}<b>{c.after ?? 'Removed'}</b></li>)}</ul>
       <p className="effect">Planned today {before === after ? <b className="same">{dur(before)}, no change</b> : <><span>{dur(before)}</span><IconArrowRight size={16} aria-label="becomes" /><b>{dur(after)}</b></>}</p>
       {p.overlap && !over && <p className="voice-warn">{p.overlap}</p>}

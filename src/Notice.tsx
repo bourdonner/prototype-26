@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, CloseButton, Group } from '@mantine/core'
-import { IconArrowBackUp, IconCheck, IconDevices } from '@tabler/icons-react'
+import { IconArrowBackUp, IconClockFilled, IconDevices } from '@tabler/icons-react'
+import { CheckMark } from './Check'
 import { conflictKeys, describe, dur, openKeys, planned, type Day, type Device, type Key, type Notice, type State } from './model'
 
 /** Today's messages stay out of Check yesterday, and the other way round. */
@@ -10,9 +11,11 @@ export function Changes({ keys, day }: { keys: Key[]; day: Day }) {
   return <ul className="changes">{keys.map((k) => { const d = describe(k, day); return <li key={k}><s>{d.before}</s><b>{d.after}</b></li> })}</ul>
 }
 
-/** Says what another device changed. Stays until closed, and never reports what you did right here. */
+/** Says what another device changed, and never reports what was done right here. On the laptop it stays in the corner until closed.
+ *  On the phone it is a system notification: it leaves by itself, and a tap opens it with its actions. */
 export function NoticeCard({ notice: n, device, state, onUndo, onRedo, onDismiss }: { notice: Notice; device: Device; state: State; onUndo: () => void; onRedo: () => void; onDismiss: () => void }) {
-  const [open, setOpen] = useState(device === 'laptop')
+  const [open, setOpen] = useState(device === 'laptop'), ios = device === 'phone'
+  useEffect(() => { if (!ios || open || n.kind === 'undone') return; const t = setTimeout(onDismiss, 8000); return () => clearTimeout(t) }, [open])
   const day = device === 'phone' ? state.phone.view : state.cloud
   const left = openKeys(day).length + conflictKeys(state.conflicts).length
   const keys = 'keys' in n ? n.keys.filter((k) => day[k]) : []
@@ -23,10 +26,10 @@ export function NoticeCard({ notice: n, device, state, onUndo, onRedo, onDismiss
     if (left && device === 'phone' && !conflictKeys(state.conflicts).length) text += ` ${left} left to check.`
   } else if (n.kind === 'match') {
     title = 'Same change saved on two devices'
-    text = n.matched.length === 1 ? `${describe(n.matched[0], day).after}. Duplicate removed.` : `${n.matched.length} duplicates removed.`
+    text = n.matched.length === 1 ? `${describe(n.matched[0], day).after}. Counted once.` : `${n.matched.length} changes, each counted once.`
   } else if (n.kind === 'combined') {
-    title = 'Changes from two devices merged'
-    text = 'They affect different entries. Nothing was replaced.'
+    title = 'Changes to different entries merged'
+    text = 'Nothing was replaced.'
   } else if (n.kind === 'chosen') {
     title = 'Conflict resolved on another device'
     text = `${describe(n.key, day).after}.`
@@ -35,26 +38,25 @@ export function NoticeCard({ notice: n, device, state, onUndo, onRedo, onDismiss
     text = 'Original record restored. The timer is running.'
   } else if (n.kind === 'redone') {
     title = 'Changes restored on another device'
-    text = 'The previous answers are saved again.'
+    text = 'Previous answers saved again.'
   } else {
     title = 'Today’s plan changed on another device'
-    text = `${dur(planned(device === 'phone' ? state.phone.today : state.today))} planned today.`
+    text = `${dur(planned(device === 'phone' ? state.phone.today : state.today))} planned.`
   }
-  const Icon = n.kind === 'match' ? IconCheck : n.kind === 'undone' ? IconArrowBackUp : IconDevices
+  const Icon = n.kind === 'undone' ? IconArrowBackUp : IconDevices
   const canUndo = (n.kind === 'updated' || n.kind === 'redone') && !conflictKeys(state.conflicts).length
   const offline = device === 'phone' && !state.phone.online
+  const words = <><p className="n-title">{title}</p><p>{text}</p></>
   return (
-    <section className={`notice ${n.kind}`} role="status">
-      <Icon size={20} aria-hidden="true" />
+    <section className={`notice ${n.kind}${ios ? ' ios' : ''}`} role="status">
+      {ios ? <i className="n-app" aria-hidden="true"><IconClockFilled size={22} /></i> : n.kind === 'match' ? <CheckMark size={22} /> : <Icon size={20} aria-hidden="true" />}
       <div>
-        <p className="n-title">{title}</p>
-        <p>{text}</p>
+        {ios ? <button className="n-main" aria-expanded={open} onClick={() => setOpen(!open)}>{words}</button> : words}
         {open && keys.length > 0 && <Changes keys={keys} day={day} />}
-        {(keys.length > 0 && device === 'phone') || canUndo || (n.kind === 'undone' && state.undone)
+        {open && !offline && canUndo || (n.kind === 'undone' && state.undone && !offline)
             ? <Group gap={8} mt={10}>
-                {keys.length > 0 && device === 'phone' && <Button size="xs" variant="default" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide changes' : 'See changes'}</Button>}
-                {canUndo && !offline && <Button size="xs" variant="subtle" onClick={onUndo}>Undo</Button>}
-                {n.kind === 'undone' && state.undone && !offline && <Button size="xs" variant="default" onClick={onRedo}>Restore changes</Button>}
+                {canUndo && <Button size="xs" variant={ios ? 'default' : 'subtle'} onClick={onUndo}>Undo</Button>}
+                {n.kind === 'undone' && state.undone && <Button size="xs" variant="default" onClick={onRedo}>Restore changes</Button>}
               </Group> : null}
       </div>
       <CloseButton size="sm" aria-label="Close message" onClick={onDismiss} />

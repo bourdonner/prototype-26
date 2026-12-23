@@ -11,10 +11,10 @@ The laptop page and the phone app behind the check are modelled on the time trac
 ## What to try
 Use the dark bar at the top. It is not part of the product.
 
-1. **Phone online.** The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
+1. **3 alerts.** The check opens by itself on the laptop. On the phone, tap the notification on the lock screen. Answer the three questions on either device and watch the other one follow.
 2. **No problems yesterday.** Check yesterday does not open. Check today is offered.
-3. **Phone ended the timer offline: same time.** Check yesterday with 17:00, then turn the phone's signal on. The two edits join.
-4. **Phone ended the timer offline: other time.** Do the same. Both devices show "Sync conflict" and ask which time is right.
+3. **Same answer: merged.** Two devices gave the same answer while one was offline. It comes back after a moment and the two answers become one. There is one for each alert, and one for all three.
+4. **Different answers: conflict.** The same, with different answers. Both devices show "Sync conflict" and ask which one is right.
 5. **Your own conflict.** Turn the signal off, answer differently on each device, and turn it back on.
 
 ## Speaking to the AI
@@ -91,10 +91,13 @@ Both are simulated here. In a real product the notification would come from the 
 ## The phone
 The checks ask one thing at a time and only show the part of the day it is about. "Later" goes to the next question. Check today is a list, and a task opens on its own page. A first version kept the whole calendar behind every question and was too much for a small screen. The record and the rules are the same as on the laptop.
 
+## More than two entries at once
+"Overlap, 3 and 4 entries at once" in the prototype controls is a day of its own, apart from the main flow. Entries that overlap, directly or through another one, become one alert, and the number of answers does not grow with them: the last started counts, one entry counts, or each interval is set. The rules are in `src/stack.ts` and hold for any number of entries. In this test the two screens share the record at once, without the simulated delay.
+
 ## When something is not possible
 It is blocked, and the reason shows in the same place: the limit of a dragged edge, a time that has passed, the AI without a connection. A day without a plan says so.
 
 ## Credits
 The glow of the chat while it listens is [`voice-glow`](https://libraries.dev/voice.html), by Jakub Antalik (MIT).
 
-The error shake and the check mark use CSS from [transitions.dev](https://transitions.dev) by Jakub Antalik, under its own license (see `src/transitions.css`).
+The error shake uses CSS from [transitions.dev](https://transitions.dev) by Jakub Antalik, under its own license (see `src/transitions.css`).
